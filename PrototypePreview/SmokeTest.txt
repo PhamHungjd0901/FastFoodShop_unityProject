@@ -1,0 +1,18 @@
+Bếp Nhỏ — Play mode checks
+PASS: WASD moves player horizontally
+PASS: Tab switches to overview and disables FPS
+PASS: one active AudioListener in overview
+PASS: WASD cannot move FPS player in overview
+PASS: Tab returns to FPS
+PASS: one active AudioListener in FPS
+PASS: mouse rotates FPS camera
+PASS: Esc releases cursor
+PASS: left click locks cursor again
+PASS: wall collider blocks CharacterController
+PASS: raycast resolves grill and ignores player capsule
+PASS: E starts burger cooking
+PASS: busy grill rejects duplicate action
+PASS: cooking takes five game seconds
+PASS: finished burger replaces raw patty
+PASS: E collects burger and resets grill for another batch
+PASS: all Play mode checks completed.

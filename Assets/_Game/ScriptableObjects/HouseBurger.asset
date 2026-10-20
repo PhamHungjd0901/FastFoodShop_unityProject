@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f030c8a54cf6de642b6933af8cd2b337, type: 3}
+  m_Name: HouseBurger
+  m_EditorClassIdentifier: 
+  displayName: "Burger nh\xE0 l\xE0m"
+  secondsPerSide: 4
+  finishedBurgerPrefab: {fileID: 8693916561115940546, guid: 6a2a24ca085756240999ebe33e347548, type: 3}
+  ingredients:
+  - "V\u1ECF b\xE1nh"
+  - Rau
+  - "Th\u1ECBt n\u01B0\u1EDBng hai m\u1EB7t"
+  - "S\u1ED1t"

@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cbda69b90c742cf4c8d2e488b5712b84, type: 3}
+  m_Name: ShopCatalogue
+  m_EditorClassIdentifier: 
+  products:
+  - id: ingredient_0
+    title: "Th\u1ECBt b\xF2"
+    price: 80
+    ingredient: {fileID: 3604091308696471111, guid: aeaa54300008aa14baaf26678b0155fb, type: 3}
+    equipment: {fileID: 0}
+  - id: ingredient_1
+    title: "Rau x\xE0 l\xE1ch"
+    price: 25
+    ingredient: {fileID: 9018044574500293362, guid: 611c53bf3b1f1de42b51f205e83b75d4, type: 3}
+    equipment: {fileID: 0}
+  - id: ingredient_2
+    title: "B\xE1nh m\xEC burger"
+    price: 30
+    ingredient: {fileID: 5644431749834560485, guid: 0876cfd4ed22ed249bcb2f32d745f575, type: 3}
+    equipment: {fileID: 0}
+  - id: ingredient_3
+    title: "Ph\xF4 mai"
+    price: 40
+    ingredient: {fileID: 61421000683175375, guid: 13642e40bde475145b3e8656933f1402, type: 3}
+    equipment: {fileID: 0}
+  - id: ingredient_4
+    title: "C\xE0 chua"
+    price: 20
+    ingredient: {fileID: 7465188372663519358, guid: 49b80dbb50f6fc041bf294c677763e7c, type: 3}
+    equipment: {fileID: 0}
+  - id: ingredient_5
+    title: "S\u1ED1t ketchup"
+    price: 15
+    ingredient: {fileID: 9191821596895787654, guid: 2e9c34615206bf54c950b178fb7cedd2, type: 3}
+    equipment: {fileID: 0}
+  - id: equipment_0
+    title: "T\u1EE7 l\u1EA1nh tr\u1ED1ng"
+    price: 600
+    ingredient: {fileID: 0}
+    equipment: {fileID: 3375985873473191478, guid: dbbb73e882d0f2145ab6c690684286fd, type: 3}
+  - id: equipment_1
+    title: "B\xE0n s\u01A1 ch\u1EBF"
+    price: 250
+    ingredient: {fileID: 0}
+    equipment: {fileID: 8136193410479556902, guid: 92251ff4a483573499e26e08d39cdce3, type: 3}
+  - id: equipment_2
+    title: "B\u1EBFp n\u01B0\u1EDBng"
+    price: 450
+    ingredient: {fileID: 0}
+    equipment: {fileID: 8863026939628235182, guid: 36fcdd17b75fd864992afeb1294cd11d, type: 3}

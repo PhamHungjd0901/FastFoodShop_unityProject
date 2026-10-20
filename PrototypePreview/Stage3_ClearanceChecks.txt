@@ -1,0 +1,1 @@
+PASS: placement rejects the player capsule even on IgnoreRaycast layer.

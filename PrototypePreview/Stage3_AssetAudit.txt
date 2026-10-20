@@ -1,0 +1,24 @@
+PASS: Stage 3 is the first build scene
+PASS: all nine purchase products have valid prices and native prefabs
+PASS: PC controls and modal HUD references are saved
+PASS: exactly one EventSystem
+PASS: 60 native equipment/furniture units are configured for moving
+PASS: initial pantry stock restored after tests
+PASS: placement areas, protected walkways, 3-second hold and 0.5m grid are saved
+PASS: receiving area has eight food positions and three equipment bays
+PASS: URP material 94f6b4c4acb31224cae25ff7bfaa07a5_2100000
+PASS: source base texture/color preserved for Keyboard
+PASS: URP material 05965a8670262d24a992849f3ced96f7_2100000
+PASS: source base texture/color preserved for Monitor
+PASS: URP material 9866fda0e61a7904087eb0ec5ab17e03_2100000
+PASS: source base texture/color preserved for Panda Mat
+PASS: URP material e585d3420961316438c99355478f2400_2100000
+PASS: source base texture/color preserved for Mouse
+PASS: URP material Placement Green
+PASS: URP material Placement Red
+PASS: URP material Reserved Amber
+PASS: active scene materials use URP or TMP shaders: 
+PASS: no test placement preview remains in the saved scene
+Scene: Assets/_Game/Scenes/Restaurant_Stage3.unity
+Material copies verified: 4
+Saved scene dirty=False

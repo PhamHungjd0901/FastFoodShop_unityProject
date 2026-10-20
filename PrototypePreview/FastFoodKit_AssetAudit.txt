@@ -1,0 +1,6 @@
+PASS: Fast Food Restaurant Kit environment is assigned.
+PASS: native 3D Food Asset Pack recipe meshes and food displays are assigned.
+PASS: no Retro Diner asset dependency in the new scene.
+PASS: 57 copied URP materials preserve original base textures and colors.
+Scene: Assets/_Game/Scenes/Restaurant_FastFoodKit.unity
+Saved scene dirty=False

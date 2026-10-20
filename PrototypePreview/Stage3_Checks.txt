@@ -1,0 +1,46 @@
+Stage 3 — input, purchasing, truck delivery and grid placement
+PASS: shop starts closed with $2500
+PASS: six ingredients and three equipment products available
+PASS: one EventSystem for interactive PC UI
+PASS: reticle targets a movable kitchen appliance
+PASS: open shop prevents moving equipment
+PASS: releasing F before three seconds does not move equipment
+PASS: holding F three seconds enters grid placement / ĐỎ · Trùng ô với DỤNG CỤ BẾP
+R / T xoay 90 độ · Esc hủy
+PASS: cannot open shop while moving equipment
+PASS: out-of-bounds position is red and cannot be placed
+PASS: reserved customer aisle is red and protected
+PASS: occupied equipment cells are red
+PASS: free interior grid position turns green
+PASS: cancel preserves original equipment pose
+PASS: equipment can be selected again
+PASS: R rotates preview ninety degrees
+PASS: T rotates in the opposite direction
+PASS: second F places equipment on the snapped green grid
+PASS: insufficient funds reject order without charging
+PASS: empty order is rejected without charging
+PASS: full receiving area rejects purchase before charging
+PASS: E ray reaches imported office computer
+PASS: E opens PC and unlocks the mouse
+PASS: UI pointer reaches Plus
+PASS: uGUI pointer-click on plus adds one beef item
+PASS: cart contains food, refrigerator and worktable
+PASS: UI pointer reaches Checkout
+PASS: checkout charges exact $930 and dispatches one truck
+PASS: pending delivery cannot be double-ordered or double-charged
+PASS: delivery truck moves along the rear road
+PASS: truck unloads each ordered item exactly once
+PASS: ordered native beef appears in a receiving slot
+PASS: purchased equipment appears in receiving bays
+PASS: delivered ingredient can be picked up with E
+PASS: delivered ingredient returns safely to receiving slot
+PASS: new refrigerator slots are empty and wired for food interaction
+PASS: received refrigerator can enter placement while shop is closed
+PASS: purchased refrigerator can be moved from receiving yard into shop
+PASS: delivery completes without spawning duplicate items
+PASS: customer route remains clear after furniture placement / ended (-2.51, 0.14, 15.40)
+PASS: kitchen to staff corridor remains clear / ended (-7.50, 0.14, 19.10)
+PASS: restaurant connects to office through open doorway / ended (-7.50, 0.14, 23.00)
+PASS: office connects to receiving apron / ended (-2.50, 0.14, 30.00)
+PASS: opening shop locks customization again
+PASS: all stage 3 checks completed.

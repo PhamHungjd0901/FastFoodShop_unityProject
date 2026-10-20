@@ -1,0 +1,72 @@
+Milestone 2 — natural-frame gameplay checks
+PASS: clean initial state
+PASS: Retro Diner burger recipe and three order trays are wired
+PASS: recipe mesh comes from 3D Food Asset Pack: burgerbreaddown
+PASS: recipe mesh comes from 3D Food Asset Pack: salad
+PASS: recipe mesh comes from 3D Food Asset Pack: burgermeat
+PASS: recipe mesh comes from 3D Food Asset Pack: ketchuponbread
+PASS: recipe mesh comes from 3D Food Asset Pack: burgerbreadtop
+PASS: new restaurant scene has no Retro Diner asset dependencies
+PASS: cannot deliver without a burger
+PASS: cannot skip straight to sauce
+PASS: overview hides roof and disables FPS
+PASS: W input moves the player along the kitchen aisle
+PASS: kitchen aisle is traversable between supply, grill and assembly stations
+PASS: station collider exists: RawPatty
+PASS: FPS raycast reaches RawPatty without hitting other furniture or carried food
+PASS: burger 1: RawPatty -> RawHeld
+PASS: station collider exists: Grill
+PASS: FPS raycast reaches Grill without hitting other furniture or carried food
+PASS: burger 1: Grill -> FirstSide
+PASS: cannot flip or remove meat before this side is cooked
+PASS: cannot pick up raw or partly cooked meat
+PASS: grill waits for manual flip instead of auto-cooking second side
+PASS: station collider exists: Grill
+PASS: FPS raycast reaches Grill without hitting other furniture or carried food
+PASS: side 1 respects recipe cooking time
+PASS: station collider exists: Grill
+PASS: FPS raycast reaches Grill without hitting other furniture or carried food
+PASS: burger 1: Grill -> SecondSide
+PASS: cannot flip or remove meat before this side is cooked
+PASS: cannot pick up raw or partly cooked meat
+PASS: side 2 respects recipe cooking time
+PASS: station collider exists: Grill
+PASS: FPS raycast reaches Grill without hitting other furniture or carried food
+PASS: burger 1: Grill -> TrayAtGrill
+PASS: station collider exists: PickupTray
+PASS: FPS raycast reaches PickupTray without hitting other furniture or carried food
+PASS: burger 1: PickupTray -> TrayHeld
+PASS: cooked patty moves from grill tray into carried tray
+PASS: station collider exists: Workbench
+PASS: FPS raycast reaches Workbench without hitting other furniture or carried food
+PASS: burger 1: Workbench -> TrayOnTable
+PASS: carried tray is placed on assembly table
+PASS: station collider exists: Bun
+PASS: FPS raycast reaches Bun without hitting other furniture or carried food
+PASS: burger 1: Bun -> Bun
+PASS: sauce cannot bypass lettuce and cooked patty
+PASS: station collider exists: Lettuce
+PASS: FPS raycast reaches Lettuce without hitting other furniture or carried food
+PASS: burger 1: Lettuce -> Lettuce
+PASS: station collider exists: Patty
+PASS: FPS raycast reaches Patty without hitting other furniture or carried food
+PASS: burger 1: Patty -> Patty
+PASS: patty transfers from tray into burger
+PASS: station collider exists: Sauce
+PASS: FPS raycast reaches Sauce without hitting other furniture or carried food
+PASS: burger 1: Sauce -> Sauce
+PASS: sauce is visibly placed above the cooked patty
+PASS: station collider exists: Workbench
+PASS: FPS raycast reaches Workbench without hitting other furniture or carried food
+PASS: burger 1: Workbench -> CompleteOnTable
+PASS: complete burger contains bun, lettuce, patty, sauce and top bun
+PASS: station collider exists: Workbench
+PASS: FPS raycast reaches Workbench without hitting other furniture or carried food
+PASS: burger 1: Workbench -> CompleteHeld
+PASS: station collider exists: Order
+PASS: FPS raycast reaches Order without hitting other furniture or carried food
+PASS: burger 1: Order -> Empty
+PASS: delivery counts one burger and occupies one serving tray
+PASS: station collider exists: Order
+PASS: FPS raycast reaches Order without hitting other furniture or carried food
+PASS: recipe visuals, input, two-sided cooking, assembly and delivery completed.

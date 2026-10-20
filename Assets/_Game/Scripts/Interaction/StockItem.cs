@@ -1,0 +1,27 @@
+using UnityEngine;
+
+namespace FastFoodPrototype
+{
+    public enum FoodStorage { Dry, Chilled, Frozen, Utensil }
+    public sealed class StockItem : MonoBehaviour
+    {
+        public string displayName;
+        public FoodStorage storage;
+        public bool canHeat, canFry, canCut, canWash;
+        public GameObject cookedVisual, cutVisual;
+        public GameObject visual;
+        public bool processed, washed;
+        public string Status => displayName + (processed ? " · đã sơ chế" : "") + (washed ? " · sạch" : "");
+
+        public void ReplaceVisual(GameObject prefab)
+        {
+            if (!prefab) return;
+            if (visual) Destroy(visual);
+            visual = Instantiate(prefab, transform);
+            visual.transform.localPosition = Vector3.zero;
+            visual.transform.localRotation = Quaternion.identity;
+            foreach (var c in visual.GetComponentsInChildren<Collider>()) Destroy(c);
+            foreach (var t in visual.GetComponentsInChildren<Transform>()) t.gameObject.layer = gameObject.layer;
+        }
+    }
+}

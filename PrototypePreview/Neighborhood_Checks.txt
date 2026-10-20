@@ -1,0 +1,143 @@
+Neighborhood interaction and traversal checks
+PASS: at least 50 native food and utensil instances
+PASS: closed fridge blocks pickup: TỦ MÁT / RAU & MÓN ĂN
+PASS: FPS ray reaches TỦ MÁT / RAU & MÓN ĂN
+PASS: E opens native fridge doors: TỦ MÁT / RAU & MÓN ĂN
+PASS: closed fridge blocks pickup: TỦ ĐÔNG / KEM
+PASS: FPS ray reaches TỦ ĐÔNG / KEM
+PASS: E opens native fridge doors: TỦ ĐÔNG / KEM
+PASS: closed fridge blocks pickup: TỦ MÁT / THỊT & TRỨNG
+PASS: FPS ray reaches TỦ MÁT / THỊT & TRỨNG
+PASS: E opens native fridge doors: TỦ MÁT / THỊT & TRỨNG
+PASS: ray reaches Sữa at (-15.44, 0.95, 18.90)
+PASS: ray reaches Cà rốt at (-15.44, 1.66, 16.86)
+PASS: ray reaches Utensils empty at (-9.35, 1.65, 17.78)
+PASS: ray reaches Mì ramen at (-9.52, 1.10, 20.55)
+PASS: ray reaches Rau xà lách at (-15.44, 1.66, 19.82)
+PASS: ray reaches Refrigerator empty at (-15.44, 1.30, 18.90)
+PASS: ray reaches Thịt sống at (-15.44, 0.60, 19.82)
+PASS: ray reaches Worktop empty at (-5.10, 1.26, 30.25)
+PASS: ray reaches Worktop empty at (-11.75, 1.24, 14.60)
+PASS: ray reaches Croissant at (-12.64, 1.10, 20.55)
+PASS: ray reaches Dao cắt pizza at (-9.35, 1.10, 17.26)
+PASS: ray reaches Khoai tây at (-9.52, 1.65, 20.55)
+PASS: ray reaches Freezer empty at (-15.44, 1.30, 14.62)
+PASS: ray reaches Đĩa at (-9.35, 0.55, 16.22)
+PASS: ray reaches Trứng at (-15.44, 0.60, 19.46)
+PASS: ray reaches Freezer empty at (-15.44, 1.30, 14.26)
+PASS: ray reaches Chảo at (-9.35, 0.55, 17.26)
+PASS: ray reaches Burger mẫu at (-15.44, 1.66, 16.30)
+PASS: ray reaches DryShelf empty at (-12.12, 0.55, 20.55)
+PASS: ray reaches Freezer empty at (-15.44, 0.95, 14.62)
+PASS: ray reaches Miếng pizza at (-15.44, 1.30, 17.22)
+PASS: ray reaches Utensils empty at (-9.35, 1.65, 17.26)
+PASS: ray reaches Dâu tây at (-15.44, 0.60, 17.22)
+PASS: ray reaches Đường viên at (-10.04, 0.55, 20.55)
+PASS: ray reaches Bát at (-9.35, 0.55, 16.74)
+PASS: ray reaches Sốt ketchup at (-10.04, 1.65, 20.55)
+PASS: ray reaches DryShelf empty at (-10.56, 1.65, 20.55)
+PASS: ray reaches Bánh kem at (-15.44, 0.60, 16.30)
+PASS: ray reaches DryShelf empty at (-13.68, 0.55, 20.55)
+PASS: ray reaches Chanh at (-15.44, 0.60, 16.86)
+PASS: ray reaches Cây cán bột at (-9.35, 1.10, 17.78)
+PASS: ray reaches Hộp pizza at (-12.12, 1.10, 20.55)
+PASS: ray reaches Xẻng lật burger at (-9.35, 1.10, 16.22)
+PASS: ray reaches Worktop empty at (-12.85, 1.24, 14.60)
+PASS: ray reaches Freezer empty at (-15.44, 0.95, 14.26)
+PASS: ray reaches Cà chua at (-15.44, 1.66, 19.46)
+PASS: ray reaches Worktop empty at (-5.85, 1.26, 30.25)
+PASS: ray reaches DryShelf empty at (-11.08, 1.65, 20.55)
+PASS: ray reaches Khoai tây chiên at (-12.64, 0.55, 20.55)
+PASS: ray reaches Refrigerator empty at (-15.44, 1.30, 19.46)
+PASS: ray reaches Kẹo que at (-13.68, 1.65, 20.55)
+PASS: ray reaches Nồi at (-9.35, 0.55, 17.78)
+PASS: ray reaches Ức gà at (-15.44, 0.60, 18.90)
+PASS: ray reaches Refrigerator empty at (-15.44, 1.30, 16.30)
+PASS: ray reaches Pancake at (-13.68, 1.10, 20.55)
+PASS: ray reaches Freezer empty at (-15.44, 1.66, 14.26)
+PASS: ray reaches Trứng ramen at (-15.44, 1.66, 17.22)
+PASS: ray reaches Cốc at (-9.35, 1.65, 16.74)
+PASS: ray reaches Freezer empty at (-15.44, 1.66, 14.62)
+PASS: ray reaches Bánh éclair at (-15.44, 0.95, 17.22)
+PASS: ray reaches Set sushi at (-15.44, 0.95, 16.86)
+PASS: ray reaches Dao at (-9.35, 1.10, 16.74)
+PASS: ray reaches Worktop empty at (-6.60, 1.26, 30.25)
+PASS: ray reaches Refrigerator empty at (-15.44, 1.66, 18.90)
+PASS: ray reaches Refrigerator empty at (-15.44, 1.30, 19.82)
+PASS: ray reaches Worktop empty at (-5.85, 1.26, 30.70)
+PASS: ray reaches Worktop empty at (-5.10, 1.26, 30.70)
+PASS: ray reaches Macaron at (-12.12, 1.65, 20.55)
+PASS: ray reaches Kem chocolate at (-15.44, 0.60, 13.70)
+PASS: ray reaches Kẹo at (-12.64, 1.65, 20.55)
+PASS: ray reaches Kem vani at (-15.44, 0.60, 14.62)
+PASS: ray reaches Worktop empty at (-12.30, 1.24, 14.60)
+PASS: ray reaches Freezer empty at (-15.44, 1.66, 13.70)
+PASS: ray reaches Đậu hộp at (-10.56, 1.10, 20.55)
+PASS: ray reaches Worktop empty at (-7.35, 1.26, 30.25)
+PASS: ray reaches Chocolate at (-13.16, 1.65, 20.55)
+PASS: ray reaches Bánh mì at (-10.56, 0.55, 20.55)
+PASS: ray reaches Freezer empty at (-15.44, 1.30, 13.70)
+PASS: ray reaches Thịt ramen at (-15.44, 0.95, 16.30)
+PASS: ray reaches Lọ muối at (-11.08, 0.55, 20.55)
+PASS: ray reaches Worktop empty at (-6.60, 1.26, 30.70)
+PASS: ray reaches Kem dâu at (-15.44, 0.60, 14.26)
+PASS: ray reaches Snack khoai at (-13.16, 0.55, 20.55)
+PASS: ray reaches Worktop empty at (-7.35, 1.26, 30.70)
+PASS: ray reaches Hạt cà phê at (-11.08, 1.10, 20.55)
+PASS: ray reaches Phới đánh at (-9.35, 1.65, 16.22)
+PASS: ray reaches Bánh quy at (-13.16, 1.10, 20.55)
+PASS: ray reaches Bơ at (-15.44, 0.95, 19.82)
+PASS: ray reaches Rong biển at (-10.04, 1.10, 20.55)
+PASS: ray reaches Refrigerator empty at (-15.44, 1.30, 16.86)
+PASS: ray reaches Freezer empty at (-15.44, 0.95, 13.70)
+PASS: ray reaches Túi bột at (-9.52, 0.55, 20.55)
+PASS: ray reaches Phô mai at (-15.44, 0.95, 19.46)
+PASS: E picks up actual meat instance
+PASS: burger workflow rejects a second carried item
+PASS: occupied slot rejects placement without loss
+PASS: raw meat cannot be stored on dry shelf
+PASS: chilled item cannot use ice cream freezer
+PASS: E puts meat on worktable
+PASS: meat can be returned to refrigerator
+PASS: Q restores original slot without duplicating stock
+PASS: E places item at Heat
+PASS: cannot retrieve before process completes
+PASS: real-time Heat completes
+PASS: E retrieves processed item from Heat
+PASS: processed state is retained
+PASS: processed item can be placed on worktable
+PASS: E places item at Fry
+PASS: cannot retrieve before process completes
+PASS: real-time Fry completes
+PASS: E retrieves processed item from Fry
+PASS: processed state is retained
+PASS: processed item can be placed on worktable
+PASS: E places item at Cut
+PASS: cannot retrieve before process completes
+PASS: real-time Cut completes
+PASS: E retrieves processed item from Cut
+PASS: processed state is retained
+PASS: processed item can be placed on worktable
+PASS: E places item at Wash
+PASS: cannot retrieve before process completes
+PASS: real-time Wash completes
+PASS: E retrieves processed item from Wash
+PASS: processed state is retained
+PASS: processed item can be placed on worktable
+PASS: closed office door blocks walking
+PASS: FPS ray reaches CỬA VĂN PHÒNG
+PASS: E opens CỬA VĂN PHÒNG
+Door pose: (0.00, 100.00, 0.00) collider Center: (-8.23, 1.65, 20.49), Extents: (0.15, 1.40, 0.71)
+PASS: walk through CỬA VĂN PHÒNG ended (-7.51, 0.14, 22.75)
+PASS: closed office door blocks walking
+PASS: FPS ray reaches CỬA NHẬN HÀNG
+PASS: E opens CỬA NHẬN HÀNG
+Door pose: (0.00, 100.00, 0.00) collider Center: (-3.27, 1.65, 27.99), Extents: (0.19, 1.40, 0.71)
+PASS: walk through CỬA NHẬN HÀNG ended (-2.51, 0.14, 30.25)
+PASS: burger kitchen to staff corridor ended (-7.50, 0.14, 19.10)
+PASS: staff corridor to pantry entrance ended (-7.50, 0.14, 15.45)
+PASS: pantry access from restaurant ended (-12.00, 0.14, 15.45)
+PASS: empty office interior is traversable ended (-2.50, 0.14, 27.00)
+PASS: receiving apron clear beside trailer ended (2.30, 0.14, 30.00)
+PASS: no stock duplicated or lost during interactions
+PASS: all neighborhood checks complete.
