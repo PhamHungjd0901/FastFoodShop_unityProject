@@ -289,7 +289,7 @@ namespace FastFoodPrototype.Editor
             // The vendor's broad ground plane is retained as the continuous pavement under the town.
         }
 
-        private static Material ConvertMaterial(Material source)
+        internal static Material ConvertMaterial(Material source)
         {
             if(!source||source.shader.name.StartsWith("Universal Render Pipeline/"))return source;
             if(converted.TryGetValue(source,out var prior))return prior;
