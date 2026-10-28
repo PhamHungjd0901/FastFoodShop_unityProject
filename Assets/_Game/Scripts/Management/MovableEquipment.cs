@@ -9,6 +9,10 @@ namespace FastFoodPrototype
         public Vector3 size = Vector3.one;
         public bool CanMove(out string reason)
         {
+            foreach(var flow in GetComponentsInChildren<BurgerWorkflow>())
+                if(flow.Step!=BurgerStep.Empty||flow.EmployeeOwns){reason="Hoàn tất món trên bếp trước khi di dời.";return false;}
+            foreach(var station in GetComponentsInChildren<SideDishStation>())
+                if(station.busy||station.owner){reason="Lấy món ra và chờ trạm ngừng hoạt động trước khi di dời.";return false;}
             foreach (var fridge in GetComponentsInChildren<KitchenFridge>())
                 if (fridge.IsOpen) { reason = "Đóng cửa tủ trước khi di dời."; return false; }
             foreach (var appliance in GetComponentsInChildren<KitchenAppliance>())

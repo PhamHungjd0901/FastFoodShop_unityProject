@@ -6,12 +6,17 @@ namespace FastFoodPrototype
     public sealed class StockItem : MonoBehaviour
     {
         public string displayName;
+        public IngredientKind ingredient;
+        public int units = 1;
+        public float portionCost;
+        public int visualState;
+        public GameObject rawVisual;
         public FoodStorage storage;
         public bool canHeat, canFry, canCut, canWash;
         public GameObject cookedVisual, cutVisual;
         public GameObject visual;
         public bool processed, washed;
-        public string Status => displayName + (processed ? " · đã sơ chế" : "") + (washed ? " · sạch" : "");
+        public string Status => displayName + (ingredient != IngredientKind.None ? " · " + units + " phần" : "") + (processed ? " · đã sơ chế" : "") + (washed ? " · sạch" : "");
 
         public void ReplaceVisual(GameObject prefab)
         {

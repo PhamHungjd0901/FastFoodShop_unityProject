@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/_Game/Scenes/Restaurant_Stage4.unity
+    guid: 03ea738a801a68f4daa6112a4dfc99f0
+  - enabled: 1
     path: Assets/_Game/Scenes/Restaurant_Stage3.unity
     guid: 4095841759ebb544caae6f360748815c
   - enabled: 1

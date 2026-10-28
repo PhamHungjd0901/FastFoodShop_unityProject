@@ -9,18 +9,22 @@ namespace FastFoodPrototype
         public BurgerWorkflow burger;
         public PrototypeHUD hud;
         public StockItem Held { get; private set; }
+        public StockSlot Origin => origin;
+        public void RestoreHeld(StockItem value, StockSlot previous) { Held = value; origin = previous; if (Held) AttachToHand(); }
         private StockSlot origin;
-        public bool BurgerInHands => burger && (burger.Step == BurgerStep.RawHeld || burger.Step == BurgerStep.TrayHeld || burger.Step == BurgerStep.CompleteHeld);
-        public bool HandsFree => !Held && !BurgerInHands;
+        public bool BurgerInHands => burger && !burger.EmployeeOwns && (burger.Step == BurgerStep.RawHeld || burger.Step == BurgerStep.TrayHeld || burger.Step == BurgerStep.CompleteHeld);
+        public bool HandsFree => !Held && !BurgerInHands && (!MealService.Current||MealService.Current.Held==MealKind.None);
         public void Tell(string text) { if (hud) hud.Notify(text); }
 
         private void Update()
         {
+            if(StaffTaskUI.IsModal)return;
             if (Cursor.lockState == CursorLockMode.Locked && hand.gameObject.activeInHierarchy && Keyboard.current != null && Keyboard.current.qKey.wasPressedThisFrame) ReturnToOrigin();
         }
 
         public bool Take(StockSlot slot)
         {
+            if(slot.reserved){Tell("Nhân viên đang xử lý ô này.");return false;}
             if (!HandsFree) { Tell("Tay đang bận. Đặt món đang cầm xuống trước."); return false; }
             if (!slot.IsAccessible || !slot.item) return false;
             origin = slot; Held = slot.item; slot.item = null; slot.reserved = true;

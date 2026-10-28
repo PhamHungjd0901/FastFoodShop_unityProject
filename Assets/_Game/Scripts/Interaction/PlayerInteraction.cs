@@ -22,6 +22,7 @@ namespace FastFoodPrototype
 
         private void Update()
         {
+            if(StaffTaskUI.IsModal){Target=null;return;}
             RefreshTarget();
             if (placement && placement.IsPlacing || computer && computer.IsVisible) return;
             if (Target && Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame) Target.Interact();

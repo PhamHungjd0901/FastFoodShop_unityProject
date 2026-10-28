@@ -12,6 +12,8 @@ namespace FastFoodPrototype
         public StockItem Item { get; private set; }
         public bool Ready { get; private set; }
         private float elapsed;
+        public float Elapsed => elapsed;
+        public void Restore(StockItem value, bool ready, float time) { Item = value; Ready = ready; elapsed = time; if (Item) { Item.transform.SetParent(workPoint, false); Item.transform.localPosition = Vector3.zero; } }
         public override string Prompt => Item ? Ready ? "[E] Lấy " + Item.Status : "Đang xử lý · " + Mathf.CeilToInt(duration - elapsed) + " giây"
             : "[E] Đặt món phù hợp để " + (process == KitchenProcess.Heat ? "nướng / hâm nóng" : process == KitchenProcess.Fry ? "chiên" : process == KitchenProcess.Cut ? "sơ chế" : "rửa dụng cụ");
         public override void Interact()
@@ -39,6 +41,7 @@ namespace FastFoodPrototype
             else
             {
                 Item.processed = true;
+                Item.visualState = process == KitchenProcess.Cut ? 2 : 1;
                 Item.ReplaceVisual(process == KitchenProcess.Cut ? Item.cutVisual : Item.cookedVisual);
                 if (Item.storage == FoodStorage.Frozen) Item.storage = FoodStorage.Chilled;
             }

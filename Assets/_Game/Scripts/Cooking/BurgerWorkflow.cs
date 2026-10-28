@@ -15,6 +15,38 @@ namespace FastFoodPrototype
         public BurgerStep Step { get; private set; }
         public int DeliveredCount { get; private set; }
         public int PendingOrders { get; private set; }
+        public FoodInventory inventory;
+        public CustomerDirector customers;
+        public float Elapsed => elapsed;
+        public float batchCost;
+        public BurgerWorkflow orderOwner;
+        [System.NonSerialized] public StockSlot ingredientSource;
+        public bool EmployeeOwns { get; private set; }
+        bool employeeAction;
+        public bool ClaimEmployee()
+        {
+            if(EmployeeOwns)return false;
+            if(Step==BurgerStep.RawHeld||Step==BurgerStep.TrayHeld||Step==BurgerStep.CompleteHeld)return false;
+            EmployeeOwns=true;RefreshVisuals();return true;
+        }
+        public bool TryEmployeeAction(BurgerAction action,int slot=-1)
+        {
+            if(!EmployeeOwns)return false;employeeAction=true;
+            try{return TryAction(action,slot);}finally{employeeAction=false;}
+        }
+        public void ReleaseEmployee()
+        {
+            if(!EmployeeOwns)return;
+            // Park carried food at a real station before handing the workflow back or saving the day.
+            if(Step==BurgerStep.RawHeld)SetStep(BurgerStep.FirstSide);
+            else if(Step==BurgerStep.TrayHeld)SetStep(BurgerStep.TrayOnTable);
+            else if(Step==BurgerStep.CompleteHeld)SetStep(BurgerStep.CompleteOnTable);
+            EmployeeOwns=false;RefreshVisuals();
+        }
+        public float[] orderCosts = new float[3];
+        public void Restore(BurgerStep step, float time, int delivered, bool[] trays, float cost, float[] costs)
+        { Step = step; elapsed = time; DeliveredCount = delivered; batchCost = cost; orderCosts = costs ?? new float[3]; PendingOrders = 0; for (int i=0;i<orderBurgers.Length;i++) { bool active = trays != null && i<trays.Length && trays[i]; orderBurgers[i].SetActive(active); if(active)PendingOrders++; } RefreshVisuals(); }
+        public bool TakeOrder(int slot) { if(slot<0||slot>=orderBurgers.Length||!orderBurgers[slot].activeSelf)return false; orderBurgers[slot].SetActive(false); PendingOrders--; return true; }
         public float SideProgress => Mathf.Clamp01(elapsed / recipe.secondsPerSide);
         public GameObject grillPatty, pickupPatty, heldRaw, heldPattyTray, heldBurgerTray;
         public GameObject assemblyTray, assemblyTrayPatty, bottomBun, lettuce, assembledPatty, sauce, topBun;
@@ -62,6 +94,10 @@ namespace FastFoodPrototype
 
         private void Awake()
         {
+            if(!grillPatty)return;InitializeVisuals();
+        }
+        public void InitializeVisuals()
+        {
             pattyRotation = grillPatty.transform.localRotation;
             pattyPosition = grillPatty.transform.localPosition;
             RefreshVisuals();
@@ -83,7 +119,7 @@ namespace FastFoodPrototype
 
         public string Prompt(BurgerAction action, int orderSlot = -1)
         {
-            if (action == BurgerAction.ClearOrder) return "[E] Dọn mâm thử nghiệm ở quầy";
+            if (action == BurgerAction.ClearOrder) return customers ? "[E] Xem đơn đang chờ" : "[E] Dọn mâm thử nghiệm ở quầy";
             if (action == BurgerAction.RawPatty && Step == BurgerStep.Empty) return "[E] Lấy 1 miếng thịt sống";
             if (action == BurgerAction.Grill)
             {
@@ -111,6 +147,7 @@ namespace FastFoodPrototype
                     if (orderSlot >= 0 && orderSlot < orderBurgers.Length && orderBurgers[orderSlot].activeSelf) return "Mâm này đã có burger · Chọn một mâm trống";
                     return "[E] Đặt burger lên mâm order này";
                 }
+                if (customers) return customers.OrderSummary;
                 if (PendingOrders > 0) return "[E] Dọn các mâm thử nghiệm ở quầy";
                 return "Mâm trống · Đem burger hoàn chỉnh tới đây";
             }
@@ -119,23 +156,29 @@ namespace FastFoodPrototype
 
         public bool TryAction(BurgerAction action, int orderSlot = -1)
         {
-            if (carry && carry.Held) { Tell("Đặt đồ đang cầm lên bàn hoặc nhấn Q trả lại trước khi làm burger."); return false; }
-            if (action == BurgerAction.ClearOrder) { ClearOrderTrays(); return true; }
+            if(EmployeeOwns&&!employeeAction){Tell("Lan đang dùng trạm bếp. Chờ nhân viên làm xong nhé.");return false;}
+            if (!employeeAction && carry && carry.Held) { Tell("Đặt đồ đang cầm lên bàn hoặc nhấn Q trả lại trước khi làm burger."); return false; }
+            if (action == BurgerAction.ClearOrder) { if (customers) { Tell(customers.OrderSummary); return false; } ClearOrderTrays(); return true; }
             if (action == BurgerAction.Order)
             {
                 if (Step == BurgerStep.CompleteHeld)
                 {
-                    if (PendingOrders >= orderBurgers.Length) { Tell("Quầy đã đầy. Nhìn mâm khác và dọn mâm trước."); return false; }
+                    var counter=orderOwner?orderOwner:this;var trays=counter.orderBurgers;
+                    if (counter.PendingOrders >= trays.Length) { Tell("Quầy đã đầy. Nhìn mâm khác và dọn mâm trước."); return false; }
                     int slot = orderSlot;
-                    if (slot < 0) slot = System.Array.FindIndex(orderBurgers, burger => !burger.activeSelf);
-                    if (slot < 0 || slot >= orderBurgers.Length || orderBurgers[slot].activeSelf) { Tell("Mâm này đã có burger. Hãy chọn mâm còn trống."); return false; }
-                    orderBurgers[slot].SetActive(true);
-                    PendingOrders++;
-                    DeliveredCount++;
+                    if (slot < 0) slot = System.Array.FindIndex(trays, burger => !burger.activeSelf);
+                    if (slot < 0 || slot >= trays.Length || trays[slot].activeSelf) { Tell("Mâm này đã có burger. Hãy chọn mâm còn trống."); return false; }
+                    if(MealService.Current&&!MealService.Current.CanPlace(slot,MealKind.Burger)){Tell("Mâm này chưa nhận order hoặc không cần thêm burger.");return false;}
+                    trays[slot].SetActive(true);
+                    if (slot < counter.orderCosts.Length) counter.orderCosts[slot] = batchCost;
+                    batchCost = 0;
+                    counter.PendingOrders++;
+                    counter.DeliveredCount++;
                     SetStep(BurgerStep.Empty);
                     Tell("Đã đặt burger lên mâm order. Có thể bắt đầu burger tiếp theo.");
                     return true;
                 }
+                if (customers) { Tell(customers.OrderSummary); return false; }
                 if (PendingOrders > 0)
                 {
                     ClearOrderTrays();
@@ -156,6 +199,8 @@ namespace FastFoodPrototype
             else if (action == BurgerAction.Workbench && Step == BurgerStep.Sauce) next = BurgerStep.CompleteOnTable;
             else if (action == BurgerAction.Workbench && Step == BurgerStep.CompleteOnTable) next = BurgerStep.CompleteHeld;
             if (!next.HasValue) { Tell(Prompt(action).Replace("Chưa thể dùng · ", "")); return false; }
+            IngredientKind use = action == BurgerAction.RawPatty ? IngredientKind.Beef : action == BurgerAction.Bun ? IngredientKind.Bun : action == BurgerAction.Lettuce ? IngredientKind.Lettuce : action == BurgerAction.Sauce ? IngredientKind.Sauce : IngredientKind.None;
+            if (inventory && use != IngredientKind.None) { float old = inventory.day.ingredientCost;var source=ingredientSource;ingredientSource=null;if(!inventory.Consume(use,source))return false; batchCost += inventory.day.ingredientCost-old; }
             SetStep(next.Value);
             return true;
         }
@@ -184,9 +229,9 @@ namespace FastFoodPrototype
             if (pattyMaterial) foreach (var renderer in grillPatty.GetComponentsInChildren<Renderer>(true)) renderer.sharedMaterial = pattyMaterial;
             if (Step < BurgerStep.SecondSide) { grillPatty.transform.localRotation = pattyRotation; grillPatty.transform.localPosition = pattyPosition; }
             pickupPatty.SetActive(Step == BurgerStep.TrayAtGrill);
-            heldRaw.SetActive(Step == BurgerStep.RawHeld);
-            heldPattyTray.SetActive(Step == BurgerStep.TrayHeld);
-            heldBurgerTray.SetActive(Step == BurgerStep.CompleteHeld);
+            heldRaw.SetActive(!EmployeeOwns && Step == BurgerStep.RawHeld);
+            heldPattyTray.SetActive(!EmployeeOwns && Step == BurgerStep.TrayHeld);
+            heldBurgerTray.SetActive(!EmployeeOwns && Step == BurgerStep.CompleteHeld);
             bool onTable = Step >= BurgerStep.TrayOnTable && Step <= BurgerStep.CompleteOnTable;
             assemblyTray.SetActive(onTable);
             assemblyTrayPatty.SetActive(onTable && Step < BurgerStep.Patty);

@@ -1,0 +1,85 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cbda69b90c742cf4c8d2e488b5712b84, type: 3}
+  m_Name: ShopCatalogue
+  m_EditorClassIdentifier: 
+  products:
+  - id: ingredient_0
+    title: "Th\u1ECBt b\xF2"
+    price: 80
+    ingredient: {fileID: 3840756346605973924, guid: 18842c3b5644ea9418ff3a5023cfebb1, type: 3}
+    equipment: {fileID: 0}
+  - id: ingredient_1
+    title: "Rau x\xE0 l\xE1ch"
+    price: 25
+    ingredient: {fileID: 4687033685329916272, guid: b02ecb47d0251024fb480c6d54dcda13, type: 3}
+    equipment: {fileID: 0}
+  - id: ingredient_2
+    title: "B\xE1nh m\xEC burger"
+    price: 30
+    ingredient: {fileID: 8043164785224304513, guid: 6eb759bced86af943b98d68efff40b0b, type: 3}
+    equipment: {fileID: 0}
+  - id: ingredient_3
+    title: "Ph\xF4 mai"
+    price: 40
+    ingredient: {fileID: 7713895507189915781, guid: 10b1d31d72467d741a0bd4dc4d840cfe, type: 3}
+    equipment: {fileID: 0}
+  - id: ingredient_4
+    title: "C\xE0 chua"
+    price: 20
+    ingredient: {fileID: 4341674779941957428, guid: 3af5d8ac96457054d984b21541e4a9df, type: 3}
+    equipment: {fileID: 0}
+  - id: ingredient_5
+    title: "S\u1ED1t ketchup"
+    price: 15
+    ingredient: {fileID: 3642566814114394722, guid: 9758bcecc882cc94082b71289cf547dd, type: 3}
+    equipment: {fileID: 0}
+  - id: equipment_0
+    title: "T\u1EE7 l\u1EA1nh tr\u1ED1ng"
+    price: 600
+    ingredient: {fileID: 0}
+    equipment: {fileID: 3375985873473191478, guid: dbbb73e882d0f2145ab6c690684286fd, type: 3}
+  - id: equipment_1
+    title: "B\xE0n s\u01A1 ch\u1EBF"
+    price: 250
+    ingredient: {fileID: 0}
+    equipment: {fileID: 8136193410479556902, guid: 92251ff4a483573499e26e08d39cdce3, type: 3}
+  - id: equipment_2
+    title: "B\u1EBFp n\u01B0\u1EDBng"
+    price: 450
+    ingredient: {fileID: 0}
+    equipment: {fileID: 4154974317309625494, guid: d840352fa2e15a641ab8abfc147fc385, type: 3}
+  - id: ingredient_6
+    title: "Khoai t\xE2y / 12 ph\u1EA7n"
+    price: 36
+    ingredient: {fileID: 2026463585101858930, guid: a8362f35c97fd564e94c8230070bdbbc, type: 3}
+    equipment: {fileID: 0}
+  - id: ingredient_7
+    title: "N\u01B0\u1EDBc n\u1EC1n / 16 ph\u1EA7n"
+    price: 24
+    ingredient: {fileID: 2147855622001600994, guid: 141a773d7a1f37548919788e433d9928, type: 3}
+    equipment: {fileID: 0}
+  - id: ingredient_8
+    title: "Ly gi\u1EA5y / 16 c\xE1i"
+    price: 16
+    ingredient: {fileID: 335498919778852309, guid: 765f08eb6704557448ce55edb4e885b7, type: 3}
+    equipment: {fileID: 0}
+  - id: equipment_fryer
+    title: "M\xE1y chi\xEAn khoai"
+    price: 500
+    ingredient: {fileID: 0}
+    equipment: {fileID: 5763769436009508573, guid: 8740f163303c6a349b615d8ed6789315, type: 3}
+  - id: equipment_drink
+    title: "B\xE0n m\xE1y n\u01B0\u1EDBc"
+    price: 400
+    ingredient: {fileID: 0}
+    equipment: {fileID: 4902537238138029287, guid: 42c089df8792c944481abe22eb7e7fb9, type: 3}

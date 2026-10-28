@@ -19,7 +19,7 @@ namespace FastFoodPrototype
         public PrototypeHUD hud;
         public Zone[] zones;
         public Passage[] passages;
-        public float gridSize = .5f, floorHeight = .1f, holdSeconds = 3;
+        public float gridSize = .5f, floorHeight = .1f, holdSeconds = 2;
         public Material validMaterial, invalidMaterial, pathMaterial;
         public MovableEquipment Selected { get; private set; }
         public MovableEquipment Target { get; private set; }
@@ -39,12 +39,15 @@ namespace FastFoodPrototype
         private Quaternion lastCellRotation;
         private Material lastCellMaterial;
         private readonly List<Renderer> previewRenderers = new List<Renderer>();
+        int beganFrame;
         public string Hint => IsPlacing ? (IsValid ? "XANH · F đặt thiết bị" : "ĐỎ · " + Reason) + "\nR / T xoay 90 độ · Esc hủy"
-            : Target ? shop.IsOpen ? "Đóng quán (O) để dời " + Target.displayName : "Giữ F 3 giây để dời " + Target.displayName + (heldTime > 0 ? $"  {HoldProgress:P0}" : "") : "";
+            : Target ? shop.IsOpen ? "Đóng quán (O) để dời " + Target.displayName : $"Giữ F {holdSeconds:0} giây để dời " + Target.displayName + (heldTime > 0 ? $"  {HoldProgress:P0}" : "") : "";
 
         private void Update()
         {
+            if(StaffTaskUI.IsModal||StaffTaskUI.Current&&StaffTaskUI.Current.Target){heldTime=0;holdTarget=null;return;}
             var keys = Keyboard.current;
+            if (keys != null && keys.shiftKey.isPressed || ShopDay.Current && ShopDay.Current.GetComponent<DemolitionTool>() && ShopDay.Current.GetComponent<DemolitionTool>().IsActive) { heldTime = 0; holdTarget = null; return; }
             if (computer && computer.IsVisible || modes.IsBuildMode || Cursor.lockState != CursorLockMode.Locked) { heldTime = 0; holdTarget = null; return; }
             if (IsPlacing)
             {
@@ -53,7 +56,7 @@ namespace FastFoodPrototype
                 if (keys != null && keys.tKey.wasPressedThisFrame) Rotate(-90);
                 if (keys != null && keys.gKey.wasPressedThisFrame) Rotate(180);
                 UpdateGroundTarget(); UpdatePreview();
-                if (keys != null && keys.fKey.wasPressedThisFrame) Confirm();
+                if(Time.frameCount>beganFrame+1&&keys!=null&&keys.fKey.wasPressedThisFrame)Confirm();
                 return;
             }
             RefreshTarget();
@@ -70,6 +73,7 @@ namespace FastFoodPrototype
         public bool Begin(MovableEquipment item)
         {
             if (IsPlacing || shop.IsOpen || !item) return false;
+            if(ShopDay.Current&&((ShopDay.Current.tasks&&ShopDay.Current.tasks.AnyBusy)||ShopDay.Current.employee&&ShopDay.Current.employee.IsBusy)){hud.Notify("Chờ nhân viên làm xong rồi di dời thiết bị.");return false;}
             if (!carry.HandsFree || burger.Step != BurgerStep.Empty) { hud.Notify("Đặt đồ đang cầm xuống và hoàn tất burger trước khi di dời."); return false; }
             if (!item.CanMove(out string why)) { hud.Notify(why); return false; }
             Selected = item; originalPosition = item.transform.position; originalRotation = item.transform.rotation;
@@ -90,7 +94,7 @@ namespace FastFoodPrototype
                 p.transform.SetParent(paths.transform); p.transform.position = (passage.a + passage.b) / 2 + Vector3.up * .015f; p.transform.rotation = Quaternion.LookRotation(d);
                 p.transform.localScale = new Vector3(passage.width, .012f, d.magnitude + passage.width); p.GetComponent<Renderer>().sharedMaterial = pathMaterial;
             }
-            groundTarget = true; UpdatePreview(); return true;
+            beganFrame=Time.frameCount;groundTarget = true; UpdatePreview(); return true;
         }
         private void UpdateGroundTarget()
         {
@@ -108,7 +112,7 @@ namespace FastFoodPrototype
             if (!zones.Any(z => z.Contains(box))) { reason = "Vượt khu vực được bố trí."; return false; }
             var playerBody = carry.GetComponent<CharacterController>();
             if (playerBody && playerBody.enabled && box.Intersects(playerBody.bounds)) { reason = "Vướng người chơi. Lùi ra khỏi vị trí đặt."; return false; }
-            foreach (var passage in passages)
+            foreach (var passage in passages.Where(p=>box.max.y>floorHeight+.15f))
             {
                 var min = Vector3.Min(passage.a, passage.b) - Vector3.one * (passage.width / 2); var max = Vector3.Max(passage.a, passage.b) + Vector3.one * (passage.width / 2);
                 if (box.min.x < max.x && box.max.x > min.x && box.min.z < max.z && box.max.z > min.z) { reason = "Chặn lối đi của khách / nhân viên."; return false; }
@@ -117,6 +121,7 @@ namespace FastFoodPrototype
             {
                 if (other == item) continue;
                 var b = other.Footprint(other.transform.position, other.transform.rotation);
+                if(box.max.y<=b.min.y+.06f||b.max.y<=box.min.y+.06f)continue;
                 if (box.min.x < b.max.x - .015f && box.max.x > b.min.x + .015f && box.min.z < b.max.z - .015f && box.max.z > b.min.z + .015f) { reason = "Trùng ô với " + other.displayName; return false; }
             }
             var half = item.size / 2 - Vector3.one * .02f; half = Vector3.Max(half, Vector3.one * .03f);
@@ -125,6 +130,7 @@ namespace FastFoodPrototype
                 if (collider.transform.IsChildOf(item.transform) || collider.bounds.max.y <= floorHeight + .08f) continue;
                 reason = "Vướng tường, đồ vật hoặc người chơi."; return false;
             }
+            if(!PlacementRouteGuard.Allows(item,position,rotation)){reason="Chặn đường tới quầy, bếp hoặc kho.";return false;}
             reason = "Có thể đặt"; return true;
         }
         private void UpdatePreview()
@@ -148,9 +154,9 @@ namespace FastFoodPrototype
         public bool Confirm()
         {
             if (!Selected || !groundTarget || !Validate(Selected, Candidate, CandidateRotation, out string why)) { if (Selected) hud.Notify("Chưa đặt được: " + Reason); return false; }
-            Selected.transform.SetPositionAndRotation(Candidate, CandidateRotation); Physics.SyncTransforms(); Finish(); hud.Notify("Đã đặt thiết bị. Các lối đi được giữ trống."); return true;
+            Selected.transform.SetPositionAndRotation(Candidate, CandidateRotation); Physics.SyncTransforms();Finish();if(ShopDay.Current)ShopDay.Current.customers.InvalidateNavigation();hud.Notify("Đã dời thiết bị. Các lối đi được giữ trống."); return true;
         }
-        public void Cancel() { if (!Selected) return; Selected.transform.SetPositionAndRotation(originalPosition, originalRotation); Finish(); hud.Notify("Đã hủy di dời."); }
+        public void Cancel() { if (!Selected) return; Selected.transform.SetPositionAndRotation(originalPosition, originalRotation);Finish();hud.Notify("Đã hủy di dời. Thiết bị trở về vị trí cũ."); }
         private void Finish() { Destroy(ghost); Destroy(cells); Destroy(paths); Selected = null; previewRenderers.Clear(); }
         private void OnDisable() { if (Selected) Cancel(); }
     }

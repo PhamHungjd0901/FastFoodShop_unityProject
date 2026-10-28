@@ -1,0 +1,18 @@
+PASS: construction scripts deleted
+PASS: construction UI removed from scene
+PASS: wall/floor catalogue products removed; 14 food and equipment products remain
+PASS: game advances after removing construction
+PASS: B no longer opens any building mode or inventory
+PASS: existing fryer remains a movable F target
+PASS: short F hold cannot move equipment
+PASS: holding F for two seconds still starts equipment movement
+PASS: Escape cancels existing equipment movement
+PASS: PC orders beef plus fryer with exact purchase charge
+PASS: ingredients and equipment still arrive in sealed native boxes
+PASS: warehouse worker opens beef and reveals a full-sized movable fryer without build inventory
+PASS: received equipment and stock save/load without construction data
+PASS: cashier and cook still complete full combo with exact payment and ingredient use
+PASS: sofa sleep still saves next day
+PASS: 06:00 autosave still works
+PASS: scene has no missing scripts after deleting construction components
+PASS: normal startup restored and scene saved clean

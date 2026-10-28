@@ -1,0 +1,22 @@
+{
+  "scene": "Assets/_Game/Scenes/Restaurant_Stage4.unity",
+  "dirty": false,
+  "playing": false,
+  "employeeAsset": "Assets/npc_casual_set_00/Prefabs/npc_csl_00_character_01f_01.prefab",
+  "policeAsset": "Assets/Low Poly Character Series 1_SWAT/Prefabs/Characters/Character_SWAT_A_1.prefab",
+  "carAsset": "Assets/Police Car & Helicopter/Prefabs/Interceptor.prefab",
+  "commandGrammar": true,
+  "mediumRms": 0.04,
+  "highRms": 0.12,
+  "requiredHighSeconds": 1.2,
+  "minimumRecordingSeconds": 1.5,
+  "loadOnStart": true,
+  "saveOverride": "",
+  "clockSpeed": 2.0,
+  "customersEnabled": true,
+  "moveHoldSeconds": 2.0,
+  "microphones": [
+    "Microphone (Realtek(R) Audio)"
+  ],
+  "backup": true
+}

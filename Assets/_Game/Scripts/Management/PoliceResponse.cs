@@ -1,0 +1,73 @@
+using System.Collections;
+using UnityEngine;
+namespace FastFoodPrototype
+{
+    public enum PoliceState { Idle, Driving, Approaching, Responding, Returning, Leaving, Cooldown }
+    public sealed class PoliceResponse : MonoBehaviour
+    {
+        public ShopDay day; public GameObject car,driver,officer; public NpcMotor motor;
+        public GameObject carSourceAsset, officerSourceAsset;
+        public Light redLight,blueLight; public AudioSource siren;
+        public float driveSpeed=9,respondSeconds=10,cooldownSeconds=25;
+        public Vector3 roadStart=new Vector3(-34,.12f,-8.75f),roadTurn=new Vector3(-3.75f,.12f,-8.75f),parking=new Vector3(-3.75f,.12f,-3.7f);
+        public PoliceState State {get;private set;}
+        public int AcceptedCalls {get;private set;}
+        public string Status {get;private set;}="Cảnh sát: chưa có cuộc gọi";
+        public bool IsResponding => State!=PoliceState.Idle&&State!=PoliceState.Cooldown;
+        Coroutine routine;
+        void Awake(){car.SetActive(false);officer.SetActive(false);CreateSiren();}
+        void CreateSiren()
+        {
+            const int rate=22050;var audio=new float[rate*2];float phase=0;
+            for(int i=0;i<audio.Length;i++){float freq=(i/(rate/2))%2==0?660:880;phase+=freq/rate;audio[i]=Mathf.Sin(phase*Mathf.PI*2)*.12f;}
+            siren.clip=AudioClip.Create("Prototype police siren",audio.Length,1,rate,false);siren.clip.SetData(audio,0);siren.loop=true;siren.spatialBlend=1;siren.minDistance=8;siren.maxDistance=65;siren.volume=.5f;
+        }
+        void Update()
+        {
+            bool flash=car.activeSelf&&IsResponding;redLight.enabled=flash&&Mathf.Sin(Time.time*12)>0;blueLight.enabled=flash&&!redLight.enabled;
+            if(officer.activeSelf)motor.label.text=Status;
+        }
+        public bool RequestHelp()
+        {
+            if(State!=PoliceState.Idle){day.hud.Notify(State==PoliceState.Cooldown?"Cảnh sát vừa rời quán; đợi một chút trước khi gọi lại.":"Cảnh sát đã nhận cuộc gọi và đang xử lý.");return false;}
+            if(!day.customers.EnsureNavigation()){day.hud.Notify("Cảnh sát chưa tới được vì lối vào bị chặn.");return false;}
+            AcceptedCalls++;routine=StartCoroutine(Respond());return true;
+        }
+        IEnumerator Drive(Vector3 to)
+        {
+            while(Vector3.Distance(car.transform.position,to)>.05f)
+            {
+                Vector3 delta=to-car.transform.position;
+                car.transform.rotation=Quaternion.RotateTowards(car.transform.rotation,Quaternion.LookRotation(delta),Time.deltaTime*150);
+                car.transform.position=Vector3.MoveTowards(car.transform.position,to,driveSpeed*Time.deltaTime);yield return null;
+            }
+        }
+        IEnumerator Respond()
+        {
+            State=PoliceState.Driving;Status="Cảnh sát: đã nghe tiếng kêu, xe đang tới quán";day.hud.Notify(Status);
+            car.transform.SetPositionAndRotation(roadStart,Quaternion.Euler(0,90,0));car.SetActive(true);driver.SetActive(true);siren.Play();
+            yield return Drive(roadTurn);yield return Drive(parking);siren.Stop();driver.SetActive(false);
+            State=PoliceState.Approaching;Status="Cảnh sát: đang vào kiểm tra quán";officer.SetActive(true);
+            if(motor.Place(new Vector3(-5.1f,.1f,-2.4f)))
+            {
+                Vector3 goal=day.burger.carry.transform.position;
+                if(goal.z>16||goal.z<1)goal=new Vector3(-2.5f,.1f,12);
+                yield return motor.WalkTo(goal);
+                Status=motor.Arrived?"Cảnh sát Minh: Chúng tôi đã nghe tiếng kêu. Có chuyện gì?":"Cảnh sát Minh: Tôi đang ở cửa quán. Lối đi bên trong bị chặn.";
+            }
+            else Status="Cảnh sát Minh: Đã tới trước quán, kiểm tra lối vào.";
+            State=PoliceState.Responding;day.hud.Notify(Status);yield return new WaitForSeconds(respondSeconds);
+            State=PoliceState.Returning;Status="Cảnh sát: tiếp tục tuần tra, có việc hãy gọi lớn";
+            if(motor.agent.enabled&&motor.agent.isOnNavMesh)yield return motor.WalkTo(new Vector3(-5.1f,.1f,-2.4f));
+            motor.Halt();motor.agent.enabled=false;officer.SetActive(false);driver.SetActive(true);State=PoliceState.Leaving;
+            yield return Drive(roadTurn);yield return Drive(new Vector3(30,roadStart.y,roadStart.z));
+            car.SetActive(false);State=PoliceState.Cooldown;yield return new WaitForSeconds(cooldownSeconds);
+            State=PoliceState.Idle;Status="Cảnh sát: đang tuần tra khu phố";routine=null;
+        }
+        public void ResetResponse()
+        {
+            if(routine!=null)StopCoroutine(routine);routine=null;motor.Halt();motor.agent.enabled=false;officer.SetActive(false);car.SetActive(false);siren.Stop();State=PoliceState.Idle;Status="Cảnh sát: đang tuần tra khu phố";
+        }
+        void OnDestroy(){if(siren&&siren.clip)Destroy(siren.clip);}
+    }
+}

@@ -14,6 +14,8 @@ namespace FastFoodPrototype
         public Transform[] equipmentBays;
         public KitchenCarry carry;
         public float driveSeconds = 8, turnSeconds = 2, unloadSeconds = 2, departureSeconds = 5;
+        public bool boxedDelivery;
+        bool boxedTrip;
         public bool IsBusy { get; private set; }
         public int DeliveredItems { get; private set; }
         public int CompletedDeliveries { get; private set; }
@@ -23,7 +25,15 @@ namespace FastFoodPrototype
         private Transform[] reservedEquipment;
         private float elapsed;
         private bool unloaded;
-        private void Start() { truck.gameObject.SetActive(false); }
+        private void Start() { if(!IsBusy)truck.gameObject.SetActive(false); }
+        public DeliveryState Capture() => new DeliveryState { busy=IsBusy,boxed=boxedTrip,unloaded=unloaded,elapsed=elapsed,delivered=DeliveredItems,completed=CompletedDeliveries,manifest=manifest.ToArray(),food=reservedFood?.Select(s=>PersistIdentity.Id(s)).ToArray(),equipment=reservedEquipment?.Select(t=>System.Array.IndexOf(equipmentBays,t)).ToArray() };
+        public void Restore(DeliveryState state, Dictionary<string,PersistIdentity> map)
+        {
+            if(state==null)return; IsBusy=state.busy;boxedTrip=state.boxed;unloaded=state.unloaded;elapsed=state.elapsed;DeliveredItems=state.delivered;CompletedDeliveries=state.completed;manifest.Clear();if(state.manifest!=null)manifest.AddRange(state.manifest);
+            reservedFood=state.food?.Where(id=>map.ContainsKey(id)).Select(id=>map[id].GetComponent<StockSlot>()).ToArray()??new StockSlot[0];
+            reservedEquipment=state.equipment?.Where(i=>i>=0&&i<equipmentBays.Length).Select(i=>equipmentBays[i]).ToArray()??new Transform[0];
+            foreach(var slot in reservedFood)slot.reserved=IsBusy&&!unloaded;truck.gameObject.SetActive(IsBusy);Status=IsBusy?"Đã khôi phục chuyến giao đang tới":"Xe sẵn sàng";
+        }
         public bool TryOrder(int[] cart, out string message)
         {
             message = "";
@@ -32,14 +42,16 @@ namespace FastFoodPrototype
             int count = cart.Sum(); if (count == 0 || count > 8) { message = "Mỗi chuyến nhận từ 1 tới 8 món, tối đa 3 mỗi loại."; return false; }
             long total = 0; int foods = 0, equipment = 0;
             for (int i = 0; i < cart.Length; i++) { total += (long)cart[i] * catalogue.products[i].price; if (catalogue.products[i].IsEquipment) equipment += cart[i]; else foods += cart[i]; }
+            if(boxedDelivery){foods=count;equipment=0;}
             if (total <= 0 || total > shop.Money) { message = "Không đủ tiền. Giỏ hàng được giữ nguyên."; return false; }
             var freeFood = receivingSlots.Where(s => !s.item && !s.reserved).Take(foods).ToArray();
             var freeEquipment = equipmentBays.Where(b => !Physics.OverlapBox(b.position + Vector3.up, new Vector3(.85f, 1, .65f), Quaternion.identity, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore).Any(c => c.GetComponentInParent<MovableEquipment>())).Take(equipment).ToArray();
             if (freeFood.Length < foods || freeEquipment.Length < equipment) { message = "Sân nhận hàng chưa đủ chỗ. Dọn đồ của chuyến trước rồi đặt tiếp."; return false; }
             if (!shop.Spend((int)total)) { message = "Không đủ tiền."; return false; }
+            if(ShopDay.Current){int a=0,b=0;for(int i=0;i<cart.Length;i++){if(catalogue.products[i].IsEquipment)b+=cart[i]*catalogue.products[i].price;else a+=cart[i]*catalogue.products[i].price;}ShopDay.Current.RecordPurchase(a,b);}
             manifest.Clear(); for (int i = 0; i < cart.Length; i++) for (int n = 0; n < cart[i]; n++) manifest.Add(i);
             reservedFood = freeFood; foreach (var s in reservedFood) s.reserved = true; reservedEquipment = freeEquipment;
-            IsBusy = true; elapsed = 0; unloaded = false; truck.gameObject.SetActive(true); truck.SetPositionAndRotation(start, Quaternion.Euler(0, 90, 0));
+            IsBusy = true;boxedTrip=boxedDelivery; elapsed = 0; unloaded = false; truck.gameObject.SetActive(true); truck.SetPositionAndRotation(start, Quaternion.Euler(0, 90, 0));
             message = $"Đã thanh toán ${total:N0}. Xe đang tới giao {count} món tại sân sau."; Status = message; shop.hud.Notify(message); return true;
         }
         private void Update()
@@ -70,16 +82,19 @@ namespace FastFoodPrototype
             foreach (int index in manifest)
             {
                 var product = catalogue.products[index];
+                if(boxedTrip)
+                {var package=CargoDelivery.Current.Create(index);ShopDay.Current.saves.Register(package.gameObject,index);reservedFood[food++].Put(package.stock);DeliveredItems++;continue;}
                 if (product.IsEquipment)
                 {
                     var bay = reservedEquipment[equipment++]; var item = Instantiate(product.equipment, bay.position, Quaternion.identity); item.name = product.title;
                     foreach (var f in item.GetComponentsInChildren<StockSlot>(true)) f.carry = carry;
                     foreach (var a in item.GetComponentsInChildren<KitchenAppliance>(true)) a.carry = carry;
+                    if(ShopDay.Current)ShopDay.Current.saves.Register(item.gameObject,index);
                 }
-                else { var item = Instantiate(product.ingredient); item.name = product.title; reservedFood[food++].Put(item); }
+                else { var item = Instantiate(product.ingredient); item.name = product.title; if(ShopDay.Current)ShopDay.Current.saves.Register(item.gameObject,index); reservedFood[food++].Put(item); }
                 DeliveredItems++;
             }
-            CompletedDeliveries++; Status = $"Đã giao {manifest.Count} món tại sân sau"; shop.hud.Notify(Status + ". E lấy nguyên liệu; giữ F để mang thiết bị vào quán."); manifest.Clear();
+            CompletedDeliveries++; Status = $"Đã giao {manifest.Count} món tại sân sau"; shop.hud.Notify(Status + (boxedTrip?". E lấy thùng rồi đặt vào ô kho để mở.":". E lấy nguyên liệu; giữ F để mang thiết bị vào quán.")); manifest.Clear();
         }
     }
 }

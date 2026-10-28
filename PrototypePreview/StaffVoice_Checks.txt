@@ -1,0 +1,50 @@
+Staff voice and police verification
+PASS: Play mode advances frames
+PASS: shared navigation builds
+Employee=(-5.70, 0.15, 18.90) agent=True
+NAV (-5.00, 0.10, 18.90) hit=(-5.00, 0.15, 18.90) path=True PathComplete corners=(-5.70, 0.15, 18.90);(-5.00, 0.15, 18.90)
+NAV (0.60, 0.10, 18.90) hit=(0.60, 0.15, 18.90) path=True PathComplete corners=(-5.70, 0.15, 18.90);(0.60, 0.15, 18.90)
+NAV (-13.90, 0.10, 19.30) hit=(-13.90, 0.15, 19.30) path=True PathComplete corners=(-5.70, 0.15, 18.90);(-6.60, 0.15, 18.80);(-6.80, 0.15, 18.60);(-8.30, 0.15, 16.10);(-8.60, 0.15, 15.70);(-8.90, 0.15, 15.50);(-9.80, 0.15, 15.50);(-13.90, 0.15, 19.30)
+NAV (-5.10, 0.10, -2.40) hit=(-5.10, 0.15, -2.40) path=True PathComplete corners=(-5.70, 0.15, 18.90);(-6.60, 0.15, 18.80);(-6.80, 0.15, 18.60);(-6.70, 0.15, 16.10);(-0.10, 0.15, 4.10);(-0.10, 0.15, 3.40);(-0.30, 0.15, 3.20);(-2.10, 0.15, 1.70);(-2.30, 0.15, 1.50);(-5.10, 0.15, -2.40)
+WORKTOPS Delivery ingredient slot@(-5.10, 1.26, 30.25) item=empty;Stock slot Worktop@(-12.30, 1.24, 14.60) item=empty;Delivery ingredient slot@(-6.60, 1.26, 30.25) item=empty;Delivery ingredient slot@(-6.60, 1.26, 30.70) item=empty;Stock slot Worktop@(-11.75, 1.24, 14.60) item=empty;Delivery ingredient slot@(-5.85, 1.26, 30.70) item=empty;Delivery ingredient slot@(-5.10, 1.26, 30.70) item=empty;Delivery ingredient slot@(-5.85, 1.26, 30.25) item=empty;Delivery ingredient slot@(-7.35, 1.26, 30.25) item=empty;Delivery ingredient slot@(-7.35, 1.26, 30.70) item=empty;Stock slot Worktop@(-12.85, 1.24, 14.60) item=empty
+VOSK cook {
+  "text" : "lan nướng thịt"
+}
+VOSK help {
+  "text" : "cứu với cứu với cứu với"
+}
+PASS: voice does not directly toggle shop
+PASS: voice does not directly open doors
+PASS: real Vosk cook transcript starts employee task
+PASS: employee owns workflow and blocks competing player action
+PASS: employee food does not occupy player hands
+PASS: spoken stop pauses employee movement
+PASS: paused worker waits for resume before flipping meat
+PASS: employee flips, cooks both sides, leaves tray, consumes one beef
+PASS: Casual employee assembles real burger on workbench
+PASS: assembly consumes bun, lettuce and sauce
+PASS: customer spawns for delivery test
+PASS: employee walks to order counter and places burger
+PASS: customer collects and pays exactly once
+PASS: employee walks to fridge and carries actual stock pack
+PASS: save handles employee carried stock
+PASS: save records employee stock ownership
+PASS: fetch puts stock on worktop without duplication or loss
+PASS: loading in-progress fetch safely returns stock to its source
+PASS: normal help does not call police
+PASS: medium help does not call police
+PASS: short high help does not call police
+PASS: single loud spike cannot call police
+PASS: separate short shouts cannot accumulate across long gap
+PASS: high amplitude held for two seconds measured correctly
+PASS: loud unrelated speech does not call police
+PASS: text help never reuses previous loud recording
+PASS: recognized help plus sustained high audio dispatches police
+PASS: Police Car is visible with SWAT driver
+PASS: police vehicle actually drives along road
+PASS: duplicate calls do not spawn extra police
+PASS: SWAT gets out and walks to player on navigation mesh
+PASS: officer reaches player
+PASS: officer returns to vehicle and patrol drives away
+PASS: 06:00 rollover still saves after staff and police additions
+PASS: staff workflow, audio gates, police arrival and save completed.

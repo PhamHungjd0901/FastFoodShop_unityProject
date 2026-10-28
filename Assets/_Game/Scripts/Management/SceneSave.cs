@@ -1,0 +1,131 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using UnityEngine;
+namespace FastFoodPrototype
+{
+    [Serializable] public sealed class LayoutState { public string id, product; public bool spawned, active; public Vector3 position; public Quaternion rotation; }
+    [Serializable] public sealed class StockState
+    { public string id, product, owner, employeeId; public bool spawned, active, held, employeeHeld, processed, washed,package,sealedBox; public int packageIndex,units, visualState; public IngredientKind ingredient; public float cost; public Vector3 position; public Quaternion rotation; }
+    [Serializable] public sealed class ApplianceState { public string id,item; public bool ready; public float elapsed; }
+    [Serializable] public sealed class DoorState { public string id; public bool open; }
+    [Serializable] public sealed class DeliveryState { public bool busy,unloaded,boxed; public float elapsed; public int delivered,completed; public int[] manifest,equipment; public string[] food; }
+    [Serializable] public sealed class DaySaveData
+    {
+        public int version=1; public string scene,report; public int day,money,revenue,purchases,equipmentPurchases,sales,missed,fixedExpenses,unpaid; public double minutes; public float ingredientCost;
+        public LayoutState[] layout; public StockState[] stock; public ApplianceState[] appliances; public DoorState[] doors;
+        public DeliveryState delivery; public int[] cart; public BurgerStep burgerStep; public float burgerElapsed,batchCost; public int delivered; public bool[] trays; public float[] trayCosts; public Vector3 player; public Quaternion playerRotation;
+        public RestaurantTaskSave restaurantTasks;
+        public MealSave meals;
+    }
+    public sealed class SceneSave : MonoBehaviour
+    {
+        public ShopDay day; public bool loadOnStart=true; public string pathOverride;
+        public string SavePath => string.IsNullOrEmpty(pathOverride) ? Path.Combine(Application.persistentDataPath,"RestaurantStage4","slot1.json") : pathOverride;
+        static T[] All<T>() where T:UnityEngine.Object => FindObjectsByType<T>(FindObjectsInactive.Include,FindObjectsSortMode.None);
+        Dictionary<string,PersistIdentity> Map() => All<PersistIdentity>().Where(p=>!string.IsNullOrEmpty(p.id)).GroupBy(p=>p.id).ToDictionary(g=>g.Key,g=>g.First());
+        public void Initialize()
+        {
+            if(loadOnStart&&File.Exists(SavePath))Load();
+            else day.lastSave="Bản lưu sẽ được tạo khi ngủ hoặc tới 06:00 hôm sau";
+        }
+        public void Register(GameObject go,int product)
+        {
+            PersistIdentity.Ensure(go);var identity=go.GetComponent<PersistIdentity>();identity.spawned=true;identity.productId=day.delivery.catalogue.products[product].id;
+            int n=0;foreach(var c in go.GetComponentsInChildren<StockSlot>(true)){PersistIdentity.Ensure(c.gameObject,identity.id+"/slot/"+n++);c.carry=day.burger.carry;}
+            n=0;foreach(var c in go.GetComponentsInChildren<KitchenAppliance>(true)){PersistIdentity.Ensure(c.gameObject,identity.id+"/appliance/"+n++);c.carry=day.burger.carry;}
+            n=0;foreach(var c in go.GetComponentsInChildren<KitchenFridge>(true))PersistIdentity.Ensure(c.gameObject,identity.id+"/fridge/"+n++);
+            var stock=go.GetComponent<StockItem>();if(stock&&!go.GetComponent<DeliveryPackage>()){stock.ingredient=FoodInventory.KindForProduct(product);stock.units=FoodInventory.PackSize(product);stock.portionCost=(float)day.delivery.catalogue.products[product].price/stock.units;}
+            var movable=go.GetComponent<MovableEquipment>();if(movable&&!go.GetComponent<DemolitionPart>()){var d=go.AddComponent<DemolitionPart>();d.title=movable.displayName;}
+            var kitchen=go.GetComponent<ExpandableKitchen>();if(kitchen)kitchen.RegisterNow();
+        }
+        public DaySaveData Capture()
+        {
+            var slots=All<StockSlot>();var appliances=All<KitchenAppliance>();var carry=day.burger.carry;var flow=day.burger;
+            var data=new DaySaveData{scene=gameObject.scene.path,day=day.day,minutes=day.minutes,money=day.shop.Money,revenue=day.revenue,purchases=day.purchases,equipmentPurchases=day.equipmentPurchases,sales=day.sales,missed=day.missed,fixedExpenses=day.fixedExpenses,unpaid=day.unpaid,ingredientCost=day.ingredientCost,report=day.lastReport,
+                player=carry.transform.position,playerRotation=carry.transform.rotation,burgerStep=flow.Step,burgerElapsed=flow.Elapsed,delivered=flow.DeliveredCount,trays=flow.orderBurgers.Select(g=>g.activeSelf).ToArray(),batchCost=flow.batchCost,trayCosts=flow.orderCosts,delivery=day.delivery.Capture(),cart=day.computer.Cart};
+            data.layout=All<PersistIdentity>().Where(p=>p.GetComponent<MovableEquipment>()||p.GetComponent<DemolitionPart>()).Select(p=>new LayoutState{id=p.id,product=p.productId,spawned=p.spawned,active=p.gameObject.activeSelf,position=p.transform.position,rotation=p.transform.rotation}).ToArray();
+            data.stock=All<StockItem>().Where(i=>i.GetComponent<PersistIdentity>()).Select(i=>
+            {
+                var p=i.GetComponent<PersistIdentity>();var slot=slots.FirstOrDefault(s=>s.item==i);
+                var employee=All<EmployeeWorker>().FirstOrDefault(e=>e.Held==i);bool staff=employee;
+                var package=i.GetComponent<DeliveryPackage>();return new StockState{id=p.id,product=p.productId,spawned=p.spawned,active=i.gameObject.activeSelf,held=carry.Held==i,employeeHeld=staff,employeeId=employee&&employee.GetComponent<StaffMember>()?employee.GetComponent<StaffMember>().id:null,owner=staff?PersistIdentity.Id(employee.Origin):carry.Held==i?PersistIdentity.Id(carry.Origin):PersistIdentity.Id(slot),units=i.units,ingredient=i.ingredient,cost=i.portionCost,processed=i.processed,washed=i.washed,visualState=i.visualState,position=i.transform.position,rotation=i.transform.rotation,package=package,sealedBox=package&&package.sealedBox,packageIndex=package?package.productIndex:0};
+            }).ToArray();
+            data.appliances=appliances.Select(a=>new ApplianceState{id=PersistIdentity.Id(a),item=PersistIdentity.Id(a.Item),ready=a.Ready,elapsed=a.Elapsed}).ToArray();
+            data.doors=All<InteractiveDoor>().Select(d=>new DoorState{id=PersistIdentity.Id(d),open=d.IsOpen}).Concat(All<KitchenFridge>().Select(f=>new DoorState{id=PersistIdentity.Id(f),open=f.IsOpen})).ToArray();
+            if(day.tasks)data.restaurantTasks=day.tasks.Capture();
+            if(MealService.Current)data.meals=MealService.Current.Capture();
+            return data;
+        }
+        public bool Save(string reason)
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(SavePath));string temp=SavePath+".tmp";
+                File.WriteAllText(temp,JsonUtility.ToJson(Capture(),true));
+                if(File.Exists(SavePath)){try{File.Replace(temp,SavePath,SavePath+".bak");}catch(PlatformNotSupportedException){File.Copy(SavePath,SavePath+".bak",true);File.Copy(temp,SavePath,true);File.Delete(temp);}}
+                else File.Move(temp,SavePath);
+                day.lastSave=reason+" · "+DateTime.Now.ToString("HH:mm:ss");return true;
+            }
+            catch(Exception e){day.lastSave="Lưu thất bại: "+e.Message;Debug.LogError(day.lastSave);return false;}
+        }
+        public bool Load()
+        {
+            if(!File.Exists(SavePath))return false;
+            DaySaveData data;
+            try{data=JsonUtility.FromJson<DaySaveData>(File.ReadAllText(SavePath));if(data==null||data.version!=1||data.scene!=gameObject.scene.path||data.layout==null||data.stock==null)throw new Exception("Bản lưu không đúng scene hoặc phiên bản.");}
+            catch(Exception e){day.lastSave="Không tải được bản lưu: "+e.Message;Debug.LogWarning(day.lastSave);return false;}
+            Apply(data);day.lastSave="Đã tải ngày "+day.day+" · "+day.Clock;return true;
+        }
+        void Apply(DaySaveData data)
+        {
+            if(day.tasks){day.tasks.ui.Close();day.tasks.EndDay();}else if(day.employee)day.employee.EndShift();if(day.police)day.police.ResetResponse();
+            day.customers.ClearForLoad();if(day.placement.IsPlacing)day.placement.Cancel();if(day.computer.IsVisible)day.computer.Close();
+            var carry=day.burger.carry;carry.Release();
+            foreach(var item in All<StockItem>().Where(i=>i.GetComponent<PersistIdentity>()&&!i.GetComponent<PersistIdentity>().spawned))item.transform.SetParent(transform,true);
+            foreach(var s in All<StockSlot>()){s.item=null;s.reserved=false;}
+            foreach(var a in All<KitchenAppliance>())a.Restore(null,false,0);
+            foreach(var old in All<PersistIdentity>().Where(p=>p.spawned).ToArray())
+            {foreach(var id in old.GetComponentsInChildren<PersistIdentity>(true))id.id="discard/"+Guid.NewGuid().ToString("N");old.gameObject.SetActive(false);Destroy(old.gameObject);}
+            var map=Map();
+            foreach(var item in data.layout.Where(x=>x.spawned))
+            {
+                int index=Array.FindIndex(day.delivery.catalogue.products,p=>p.id==item.product);if(index<0)continue;
+                var go=Instantiate(day.delivery.catalogue.products[index].equipment.gameObject);Register(go,index);go.GetComponent<PersistIdentity>().id=item.id;
+                int n=0;foreach(var slot in go.GetComponentsInChildren<StockSlot>(true))slot.GetComponent<PersistIdentity>().id=item.id+"/slot/"+n++;
+                n=0;foreach(var a in go.GetComponentsInChildren<KitchenAppliance>(true))a.GetComponent<PersistIdentity>().id=item.id+"/appliance/"+n++;
+                n=0;foreach(var f in go.GetComponentsInChildren<KitchenFridge>(true))f.GetComponent<PersistIdentity>().id=item.id+"/fridge/"+n++;
+            }
+            map=Map();foreach(var item in data.layout)if(map.TryGetValue(item.id,out var p)){p.transform.SetPositionAndRotation(item.position,item.rotation);p.gameObject.SetActive(item.active);}
+            foreach(var item in data.stock.Where(x=>x.spawned))
+            {
+                int index=Array.FindIndex(day.delivery.catalogue.products,p=>p.id==item.product);if(index<0)continue;
+                var go=item.package?CargoDelivery.Current.Create(index,item.sealedBox).gameObject:Instantiate(day.delivery.catalogue.products[index].ingredient.gameObject);Register(go,index);go.GetComponent<PersistIdentity>().id=item.id;
+            }
+            map=Map();
+            foreach(var state in data.stock)
+            {
+                if(!map.TryGetValue(state.id,out var p))continue;var item=p.GetComponent<StockItem>();if(!item)continue;
+                int previousVisual=item.visualState;
+                item.units=state.units;item.ingredient=state.ingredient;item.portionCost=state.cost;item.processed=state.processed;item.washed=state.washed;item.visualState=state.visualState;
+                if(state.visualState==0&&previousVisual>0&&item.rawVisual)item.ReplaceVisual(item.rawVisual);
+                if(state.visualState>0)item.ReplaceVisual(state.visualState==2?item.cutVisual:item.cookedVisual);
+                item.gameObject.SetActive(state.active);
+                StockSlot owner=null;if(!string.IsNullOrEmpty(state.owner)&&map.TryGetValue(state.owner,out var host))owner=host.GetComponent<StockSlot>();
+                if(state.employeeHeld&&day.employee){var employee=day.tasks?day.tasks.staff.FirstOrDefault(s=>s.id==state.employeeId)?.worker:null;(employee?employee:day.employee).RestoreHeld(item,owner);}
+                else if(state.held){if(owner)owner.reserved=true;carry.RestoreHeld(item,owner);}
+                else if(owner&&state.active)owner.Put(item);
+                else {item.transform.SetParent(transform,true);item.transform.SetPositionAndRotation(state.position,state.rotation);}
+            }
+            foreach(var state in data.appliances)if(map.TryGetValue(state.id,out var p)&&p.TryGetComponent<KitchenAppliance>(out var appliance))appliance.Restore(!string.IsNullOrEmpty(state.item)&&map.TryGetValue(state.item,out var item)?item.GetComponent<StockItem>():null,state.ready,state.elapsed);
+            foreach(var state in data.doors)if(map.TryGetValue(state.id,out var p)){var door=p.GetComponent<InteractiveDoor>();if(door)door.SetOpen(state.open);var fridge=p.GetComponent<KitchenFridge>();if(fridge)fridge.SetOpen(state.open);}
+            day.day=data.day;day.minutes=data.minutes;day.shop.RestoreMoney(data.money);day.shop.SetOpen(false);day.revenue=data.revenue;day.purchases=data.purchases;day.equipmentPurchases=data.equipmentPurchases;day.sales=data.sales;day.missed=data.missed;day.fixedExpenses=data.fixedExpenses;day.unpaid=data.unpaid;day.ingredientCost=data.ingredientCost;day.lastReport=data.report;
+            day.burger.Restore(data.burgerStep,data.burgerElapsed,data.delivered,data.trays,data.batchCost,data.trayCosts);day.computer.RestoreCart(data.cart);day.delivery.Restore(data.delivery,map);
+            var cc=carry.GetComponent<CharacterController>();cc.enabled=false;carry.transform.SetPositionAndRotation(data.player,data.playerRotation);cc.enabled=true;
+            day.customers.InvalidateNavigation();Physics.SyncTransforms();
+            if(day.tasks)day.tasks.Restore(data.restaurantTasks);
+            if(MealService.Current)MealService.Current.Restore(data.meals);
+        }
+    }
+}

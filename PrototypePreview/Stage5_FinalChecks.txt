@@ -1,0 +1,58 @@
+Stage 5 final verification on 2026-10-26
+Last recorded result for each check. Full attempts retained in Stage5_Checks.txt.
+
+PASS: Play mode advances frames
+PASS: 3 Casual employees and 3 independent cooking lanes exist
+PASS: shared navmesh builds including stockroom and rear receiving area
+PASS: path to (-5.00, 0.15, 18.90)
+PASS: path to (-5.20, 0.15, 18.90)
+PASS: path to (-0.65, 0.15, 18.90)
+PASS: path to (3.16, 0.15, 4.90)
+PASS: path to (4.40, 0.15, 8.35)
+PASS: path to (-3.30, 0.15, 10.00)
+PASS: path to (-3.30, 0.15, 10.60)
+PASS: path to (7.50, 0.15, 4.60)
+PASS: path to (3.40, 0.15, 25.90)
+PASS: path to (-6.60, 0.15, 29.15)
+PASS: one EventSystem
+PASS: task board unlocks cursor and blocks player movement
+PASS: board buttons assign selected employee to cleaning
+PASS: Shift+V opens assignment board without recording microphone
+PASS: customers wait for order reception before tickets exist
+PASS: unreceived orders recommend one cashier
+PASS: one order with three stoves recommends one cook
+PASS: each customer gets one physical printed ticket on tray
+PASS: 3 orders / 3 stoves / 1 cook shows +2 advisory without blocking
+PASS: one cook completes three paid orders with exact ingredient and cash totals
+PASS: paid tickets leave queue and empty queue has no shortage marker
+PASS: three cooks own distinct tickets and cooking workflows concurrently
+PASS: parallel service completes without duplicate or orphan tickets
+PASS: all four cleaning types expose actual dirty work
+PASS: cleaning removes visible dirt including mop step after sweeping
+PASS: warehouse pack is not counted as immediately usable kitchen stock
+PASS: refill places real beef pack into compatible kitchen fridge
+PASS: board can add another functional Casual employee
+PASS: save writes staff assignments and dirty state
+PASS: load restores roster, role, pause and cleaning state
+PASS: voice and UI share the same role assignment system
+PASS: voice pause applies to autonomous duty
+PASS: voice resume restores autonomous duty
+PASS: 06:00 safely stops work and saves without orphan tasks
+PASS: Escape closes task board
+PASS: looking at nearby employee selects F conversation target
+PASS: F opens face-to-face dialogue and pauses only that NPC
+PASS: conversation topics produce NPC responses
+PASS: dialogue role choices assign cleaning and resume NPC
+PASS: baseline save stores three staff
+PASS: loading a smaller roster removes later prototype recruits
+PASS: loading a larger roster respawns saved staff and duties
+PASS: legacy save cannot inherit future roster or unfinished extra-lane food
+PASS: changing duty requeues carried receipt and safely releases active kitchen lane
+PASS: replacement cook resumes existing meat without consuming a second beef portion
+PASS: relocated printer tray has complete kitchen access
+PASS: printed receipt fits tray and uses readable text size
+PASS: final physical receipt service still pays and clears once
+PASS: task board hides underlying gameplay HUD
+PASS: closing task board restores gameplay HUD
+PASS: Vosk still decodes cook audio after role commands added
+PASS: Vosk still decodes help audio after role commands added

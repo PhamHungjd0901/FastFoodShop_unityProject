@@ -18,6 +18,7 @@ namespace FastFoodPrototype
         public override string Prompt => IsOpen ? "[E] Đóng cửa" : "[E] Mở cửa";
         public override void Interact() => SetOpen(!IsOpen);
         public void SetOpen(bool value) { IsOpen = value; }
+        public void SnapOpen(bool value) { IsOpen = value; leaf.localRotation = closed * Quaternion.Euler(0,value?openAngle:0,0); }
         private void Update() { leaf.localRotation = Quaternion.RotateTowards(leaf.localRotation, closed * Quaternion.Euler(0, IsOpen ? openAngle : 0, 0), 180 * Time.deltaTime); }
     }
 }

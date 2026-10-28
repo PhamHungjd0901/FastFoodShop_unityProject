@@ -16,6 +16,7 @@ namespace FastFoodPrototype
         private void Start() => ApplyMode();
         private void Update()
         {
+            if(StaffTaskUI.IsModal)return;
             if (computer && computer.IsVisible || placement && placement.IsPlacing) return;
             if (Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame)
                 SetBuildMode(!IsBuildMode);

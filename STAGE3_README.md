@@ -1,5 +1,7 @@
 # Giai đoạn 3 — Máy tính, mua hàng và bố trí quán
 
+Bản mới nhất có khách, thu chi, ngủ/lưu và Vosk ở `Restaurant_Stage4.unity`. Xem [STAGE4_README.md](STAGE4_README.md). Nội dung dưới đây mô tả scene giai đoạn 3.
+
 Mở `Assets/_Game/Scenes/Restaurant_Stage3.unity`, nhấn **Play**. Scene mới giữ khu phố, kho, văn phòng và quy trình burger từ các mốc trước. Các scene cũ vẫn còn để đối chiếu.
 
 ## Đóng / mở cửa hàng
@@ -30,6 +32,12 @@ Tủ lạnh và kệ di chuyển cùng đồ bên trong. Các bàn burger di chu
 Các dải màu vàng khi di dời là lối đi dự phòng: cửa chính, khu order, hành lang nhân viên, kho, văn phòng và cửa nhận hàng. Không thể đặt thiết bị vào các dải này. Hiện chưa có NPC; đây là các tuyến không được phép bị người chơi chặn, để dành cho khách và nhân viên sau này.
 
 ## Phạm vi prototype
+
+### Phòng kho kế bên văn phòng
+
+Scene giai đoạn 3 đã có phòng kho trống khoảng **7,5 × 7,5 m**, nối với văn phòng bằng cửa **E**. Phòng dùng module Fast Food Kit, có sàn, tường, trần, mái, đèn và biển KHO. Có thể dời thiết bị vào kho khi quán đóng; lối qua cửa được giữ trống. Trong Hierarchy: `Neighborhood Expansion > STORAGE / Empty stockroom`.
+
+Kiểm tra cửa, di chuyển người chơi và vùng bố trí: `PrototypePreview/StorageRoom_Checks.txt`. Tổng hợp mô hình giọng nói: [VOICE_MODELS_RESEARCH.md](VOICE_MODELS_RESEARCH.md).
 
 Tiền, giỏ hàng, đơn hàng, hàng mua và bố trí có hiệu lực trong phiên Play hiện tại; chưa có lưu game giữa các lần Play. Chưa có doanh thu tự động, khách hàng hoặc hệ thống đặt hàng của khách. Xe tải dùng chuyển động theo tuyến mẫu, chưa có mô phỏng lái xe giao thông. Nguyên liệu mua vào kho mới chưa tự trừ vào nguồn nguyên liệu vô hạn của công thức burger cũ.
 

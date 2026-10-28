@@ -36,7 +36,7 @@ namespace FastFoodPrototype
         {
             bool build = modes.IsBuildMode;
             bool locked = Cursor.lockState == CursorLockMode.Locked;
-            if (managementText && shop) managementText.text = $"{(shop.IsOpen ? "MỞ QUÁN" : "ĐÓNG QUÁN")}   ·   ${shop.Money:N0}\nO đổi trạng thái · Giữ F 3s để dời đồ";
+            if (managementText && shop) managementText.text = $"{(shop.IsOpen ? "MỞ QUÁN" : "ĐÓNG QUÁN")}   ·   ${shop.Money:N0}\nO đổi trạng thái · Giữ F {(placement ? placement.holdSeconds : 2):0}s để dời đồ";
             modeText.text = build ? "02 / TỔNG QUAN QUÁN\nTAB  Quay về góc nhìn thứ nhất" : "01 / GÓC NHÌN THỨ NHẤT\nTAB  Xem quán từ trên xuống";
             crosshair.SetActive(!build && locked);
             if (burgerWorkflow)
@@ -72,6 +72,7 @@ namespace FastFoodPrototype
             }
             else if (placement && placement.Target && !build && locked && Time.unscaledTime >= notificationUntil) promptText.text += "\n" + placement.Hint;
             if (computer && computer.IsVisible) crosshair.SetActive(false);
+            if(MealService.Current&&MealService.Current.Held!=MealKind.None){heldText.text="ĐANG CẦM: "+(MealService.Current.Held==MealKind.Fries?"Khoai chiên":"Nước uống");objectiveText.text="GIAO MÓN\nE tại đúng mâm order để đặt món.\nĐủ tất cả món trên phiếu thì khách mới thanh toán.";}
         }
     }
 }

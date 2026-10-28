@@ -1,0 +1,21 @@
+{
+  "date": "2026-10-26",
+  "scene": "Assets/_Game/Scenes/Restaurant_Stage4.unity",
+  "dirty": false,
+  "playing": false,
+  "staff": 3,
+  "maxStaff": 8,
+  "lanes": 3,
+  "warehouseSlots": 12,
+  "cleaningSpots": 5,
+  "loadOnStart": true,
+  "saveOverride": "",
+  "clockSpeed": 2.0,
+  "customersEnabled": true,
+  "patienceSeconds": 300.0,
+  "moveHoldSeconds": 2.0,
+  "taskBoardHidden": true,
+  "dialogueHidden": true,
+  "missingScripts": 0,
+  "sourceBackup": true
+}

@@ -1,0 +1,13 @@
+{
+  "scene": "Assets/_Game/Scenes/Restaurant_Stage4.unity",
+  "playing": false,
+  "dirty": false,
+  "holdSeconds": 2.0,
+  "loadOnStart": true,
+  "testPath": "",
+  "gameSpeed": 2.0,
+  "customersEnabled": true,
+  "wallModules": 16,
+  "duplicateIds": 0,
+  "firstBuild": "Assets/_Game/Scenes/Restaurant_Stage4.unity"
+}

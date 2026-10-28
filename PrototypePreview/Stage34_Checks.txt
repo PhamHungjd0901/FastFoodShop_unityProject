@@ -1,0 +1,70 @@
+HISTORICAL: Tests before construction was removed. Current checks: Stage34_FinalChecks.txt
+
+PASS: Play mode advances frames
+PASS: 16 products wired to native cardboard parcel delivery
+PASS: serving stocks seeded with priced potato, drink base and cups
+PASS: native fryer and drink stations exist
+PASS: restaurant entrance and all customer queues have complete paths
+PASS: staff can reach Chiên khoai tây
+PASS: staff can reach Rót nước uống
+PASS: B refuses construction while shop is open
+PASS: B opens owned inventory with overview camera and pauses worker jobs
+PASS: shop cannot open during construction
+PASS: B exits inventory and restores first person / worker jobs
+PASS: second PC page lists new stock and build materials
+PASS: mixed ingredient, material and equipment order charges exact total
+PASS: second order is rejected while delivery truck is busy
+PASS: in-flight boxed manifest survives save/load
+PASS: truck unloads all six purchased products as sealed native boxes
+PASS: loading in-flight order cannot duplicate unloading
+PASS: putting a delivered box outside warehouse does not unwrap it
+PASS: warehouse placement removes cardboard and reveals matching purchased contents
+PASS: opened equipment stays physically owned on warehouse shelf
+PASS: unaffordable purchase cannot create goods
+PASS: closed, empty shop can enter build mode
+PASS: owned wall is held as grid preview
+PASS: outside area is red and cannot consume owned wall
+PASS: wall cannot obstruct reserved customer passage
+PASS: locked side courtyard rejects placement
+PASS: cancel preserves wall and releases warehouse reservation
+PASS: paying expansion unlocks defined side courtyard
+PASS: expansion cannot charge twice
+PASS: unpacked wall can be selected again
+PASS: legal wall position is green
+PASS: confirm installs owned wall
+PASS: successful installation consumes exactly one warehouse package
+PASS: installed wall cannot be placed again for free
+PASS: owned fryer can be selected
+PASS: purchased fryer installs with interaction station
+PASS: owned grill can be selected
+PASS: purchased grill registers a functional employee cooking lane
+PASS: navigation remains connected after paid construction
+PASS: layout and expansion save
+PASS: built layout and inventory load
+PASS: load restores expansion and placed objects without duplicating packages
+PASS: load recreates exactly one purchased employee lane
+PASS: printed receipts contain every combo item
+PASS: burger alone cannot complete or charge a full combo order
+PASS: combo orders pay once for full menus: 72 + 60 + 54
+PASS: three combos consume exactly three burgers, two fries and two drinks
+PASS: actual recipe costs accrue and paid receipts clear
+PASS: player starts fries using real potato inventory
+PASS: player carries native fries visual and hands become occupied
+PASS: wrong tray rejects player side dish
+PASS: E delivery logic accepts requested side at correct tray
+PASS: player fries uses one portion
+PASS: drink starts before held-item persistence test
+PASS: save/load accepts a held prepared drink
+PASS: held drink and consumed cup survive load without charging again
+PASS: Q returns carried drink to a free station without losing it
+PASS: sofa sleep closes day, computes report and saves next morning
+PASS: daily report counts full orders and food cost
+PASS: 06:00 automatically saves when player skips sleep
+PASS: floor material fixture unwraps only in warehouse
+PASS: floor tile selected from owned bag
+PASS: mouse pointer maps to a legal grid cell in overview camera
+PASS: left mouse click installs floor tile, consumes one material and returns to bag
+PASS: reserved stock cannot produce a free dish
+PASS: employee claims purchased grill as the only available cooking lane
+PASS: purchased grill and fryer complete paid burger + fries order
+

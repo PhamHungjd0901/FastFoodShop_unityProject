@@ -19,13 +19,16 @@ namespace FastFoodPrototype
         public TMP_Text[] quantityTexts;
         public UnityEngine.UI.Button[] addButtons, removeButtons;
         public UnityEngine.UI.Button checkoutButton, clearButton, closeButton, toggleButton;
+        public TMP_Text pageText;
+        public int page;
         public bool IsVisible { get; private set; }
         public int[] Cart { get; private set; }
+        public void RestoreCart(int[] values) { if(Cart==null)return; System.Array.Clear(Cart,0,Cart.Length);if(values!=null)System.Array.Copy(values,Cart,System.Math.Min(values.Length,Cart.Length)); }
         public override string Prompt => "[E] Dùng máy tính · Mua nguyên liệu và thiết bị";
         private void Awake()
         {
             Cart = new int[catalogue.products.Length];
-            for (int i = 0; i < addButtons.Length; i++) { int n = i; addButtons[i].onClick.AddListener(() => Add(n)); removeButtons[i].onClick.AddListener(() => Remove(n)); }
+            for (int i = 0; i < addButtons.Length; i++) { int n = i; addButtons[i].onClick.AddListener(() => Add(n+page*addButtons.Length)); removeButtons[i].onClick.AddListener(() => Remove(n+page*addButtons.Length)); }
             checkoutButton.onClick.AddListener(Checkout); clearButton.onClick.AddListener(Clear); closeButton.onClick.AddListener(Close); toggleButton.onClick.AddListener(() => shop.ToggleOpen());
             panel.SetActive(false);
         }
@@ -39,10 +42,14 @@ namespace FastFoodPrototype
         public void Remove(int index) { if (index >= 0 && index < Cart.Length && Cart[index] > 0) Cart[index]--; Refresh(); }
         public void Clear() { System.Array.Clear(Cart, 0, Cart.Length); Refresh(); }
         public void Checkout() { if (delivery.TryOrder(Cart, out string message)) Clear(); messageText.text = message; Refresh(); }
+        public void ChangePage(int amount){page=(page+amount+(catalogue.products.Length+addButtons.Length-1)/addButtons.Length)%((catalogue.products.Length+addButtons.Length-1)/addButtons.Length);Refresh();}
         private void Update() { if (!IsVisible) return; if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) Close(); else Refresh(); }
         private void Refresh()
         {
-            int total = 0; for (int i = 0; i < Cart.Length; i++) { total += Cart[i] * catalogue.products[i].price; quantityTexts[i].text = Cart[i].ToString(); addButtons[i].interactable = Cart[i] < 3 && Cart.Sum() < 8; removeButtons[i].interactable = Cart[i] > 0; }
+            int total = 0; for (int i = 0; i < Cart.Length; i++)total+=Cart[i]*catalogue.products[i].price;
+            for(int i=0;i<quantityTexts.Length;i++)
+            {int index=page*quantityTexts.Length+i;var row=quantityTexts[i].transform.parent;row.gameObject.SetActive(index<Cart.Length);if(index>=Cart.Length)continue;var product=catalogue.products[index];quantityTexts[i].text=Cart[index].ToString();addButtons[i].interactable=Cart[index]<3&&Cart.Sum()<8;removeButtons[i].interactable=Cart[index]>0;foreach(var text in row.GetComponentsInChildren<TMP_Text>(true)){if(text.name=="Name")text.text=product.title+(product.IsEquipment?" / THIẾT BỊ":" / NGUYÊN LIỆU");if(text.name=="Price")text.text="$"+product.price;}}
+            if(pageText)pageText.text=$"TRANG {page+1}/{(Cart.Length+quantityTexts.Length-1)/quantityTexts.Length} · Hàng giao trong thùng";
             walletText.text = $"SỐ DƯ   ${shop.Money:N0}"; cartText.text = $"{Cart.Sum()} / 8 MÓN     ·     TỔNG ${total:N0}"; deliveryText.text = delivery.Status;
             stateText.text = shop.IsOpen ? "ĐANG MỞ QUÁN · Bấm để đóng" : "ĐANG ĐÓNG QUÁN · Bấm để mở"; checkoutButton.interactable = total > 0 && !delivery.IsBusy;
         }

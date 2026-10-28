@@ -1,0 +1,88 @@
+PASS: day system initialized
+PASS: isolated test save
+PASS: moving equipment uses 2 seconds
+PASS: Play frames advance
+PASS: all three queues have complete NavMesh paths
+PASS: shop opens after path validation
+PASS: Survivalist customer spawned
+PASS: buy beef and preparation table: Đã thanh toán $330. Xe đang tới giao 2 món tại sân sau.
+PASS: checkout deducts exactly 330
+PASS: customer physically advances along path
+PASS: receiving-yard beef does not count before storage
+PASS: delivered beef pack has eight portions
+PASS: pick up delivered beef
+PASS: store beef inside chilled storage
+PASS: stock count increases only after storage
+PASS: customer orders at assigned tray
+PASS: burger action RawPatty
+PASS: burger action Grill
+PASS: burger action Grill
+PASS: burger action Grill
+PASS: burger action PickupTray
+PASS: burger action Workbench
+PASS: burger action Bun
+PASS: burger action Lettuce
+PASS: burger action Patty
+PASS: burger action Sauce
+PASS: burger action Workbench
+PASS: burger action Workbench
+PASS: burger action Order
+PASS: correct customer pays exactly once
+PASS: customer collects burger from tray
+PASS: recipe deducts one portion of every ingredient
+PASS: test tray clearing cannot create sales
+PASS: customer leaves after payment
+PASS: pick purchased equipment
+PASS: place purchased table inside storage
+PASS: remove marked storage wall
+PASS: undo wall removal
+PASS: remove wall for persistence check
+PASS: sofa enters sleep state
+PASS: sleep advances to next 06:00
+PASS: sleep writes JSON save
+PASS: fixed daily expense deducted once
+PASS: daily report contains revenue and profit/loss
+PASS: load saved morning
+PASS: money and inventory restored
+PASS: purchased layout and removed wall restored
+PASS: repeat load
+PASS: repeat load does not duplicate stock
+PASS: start second delivery
+PASS: save incoming paid order
+PASS: reload incoming order
+PASS: restored paid delivery unloads once
+PASS: burger action RawPatty
+PASS: burger action Grill
+PASS: save partly cooked burger
+PASS: reload cooking state
+PASS: cooking step restored
+PASS: 06:00 autosave without sleeping
+PASS: autosave contains new day
+PASS: Vosk decodes Vietnamese WAV sample
+PASS: Vietnamese intents dispatch
+PASS: save final tested state
+PASS: all stage4 business, sleep, save and Vosk checks completed.
+PASS: fresh Play session loads day and wallet automatically
+PASS: fresh session restores every saved layout and demolition state
+PASS: fresh session restores all stock portions without duplication
+PASS: saved demolition and layout still permit customer route
+
+PASS: fresh Play autoload and all saved layouts checked.
+PASS: reticle targets purchased table for F hold
+PASS: short F hold does not pick equipment
+PASS: holding F two seconds picks equipment
+PASS: reticle targets purchased table for F hold
+PASS: short F hold does not pick equipment
+PASS: holding F two seconds picks equipment
+PASS: second F candidate valid: Có thể đặt
+PASS: second F press places equipment: Có thể đặt
+PASS: reticle targets sofa
+PASS: Shift plus F actually starts sofa sleep
+PASS: sleep hotkey advances day and saves
+PASS: sunlight changes between noon and night
+PASS: sleep puts viewpoint down onto sofa
+PASS: sleep restores standing camera and saves next morning
+PASS: wake point has capsule clearance from sofa and walls
+PASS: gameplay overlays hide while PC report is open
+PASS: final sleep, lighting and HUD verification completed.
+PASS: demolition undo rejects overlapping objects and succeeds after clearance.

@@ -1,0 +1,11 @@
+PASS: door can be targeted from office
+PASS: closed door blocks player
+PASS: E interaction opens storage door fully
+PASS: player crosses office into storage
+PASS: player walks around empty storage and returns to office
+PASS: equipment can be placed inside storage: Có thể đặt
+PASS: storage doorway cannot be blocked by equipment
+PASS: storage room is empty
+PASS: native kit room materials use URP
+PASS: Play mode frames advance during physical checks
+PASS: storage checks completed.
