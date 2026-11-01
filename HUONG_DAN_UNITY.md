@@ -162,6 +162,8 @@ Lưu vào `Assets/_Game/Models/Neighborhood/`. Unity tự phát hiện file mớ
 5. Xuất `SM_StreetLamp_01.fbx` vào `Assets/_Game/Models/Neighborhood/`.
 6. Trong Unity: đặt dọc vỉa hè, cách nhau 12 mét, thêm Point Light nhỏ làm con của đèn (bước bật/tắt theo ngày đêm sẽ làm ở bước chuyển động).
 
+**Đã làm xong:** đèn đường có sẵn trong project, đặt bằng menu *Fast Food Prototype → Build Town Street Lamps*. Chi tiết xem mục *Đèn đường* trong `TOWN_README.md`. Lưu ý: vì đèn dùng lại `PandaMat.png` đã có trong project nên khi xuất FBX chọn Path Mode = **Strip Path** (không nhúng texture), tránh tạo bản sao texture; vật liệu URP gán ở prefab.
+
 ### 5.7. Xuất hàng loạt bằng script
 
 Khi có nhiều vật, có thể chạy Blender không giao diện để xuất tất cả `.blend` trong `ArtSource/Neighborhood/` ra FBX:

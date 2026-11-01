@@ -6,12 +6,13 @@ namespace FastFoodPrototype
     // Ambient cars circling the outer ring road in the right-hand lane, keeping a gap to the car ahead.
     public sealed class TownTraffic : MonoBehaviour
     {
-        // Scene vehicle models (facing +z) that are cloned without drivers, lights, sound or colliders.
+        // Vehicle models (facing +z) that are cloned without drivers, lights, sound or colliders.
+        // Children named *_Wheel_* spin about their local x axis as the car rolls.
         public Transform[] templates;
         public int cars = 4;
         public float lane = 1.6f, cornerRadius = 8, minSpeed = 6, maxSpeed = 9, followGap = 9;
 
-        sealed class Car { public Transform body; public float at, speed, cruise; }
+        sealed class Car { public Transform body; public Transform[] wheels; public float at, speed, cruise, wheelRadius; }
         readonly List<Car> traffic = new List<Car>();
         RoadPath ring;
 
@@ -25,6 +26,8 @@ namespace FastFoodPrototype
             for (int i = 0; i < cars; i++)
             {
                 var car = new Car { body = Clone(models[i % models.Length]), at = ring.Length * i / cars, cruise = Random.Range(minSpeed, maxSpeed) };
+                car.wheels = car.body.GetComponentsInChildren<Transform>().Where(t => t.name.Contains("_Wheel_")).ToArray();
+                car.wheelRadius = car.wheels.Length > 0 ? Mathf.Max(.1f, car.wheels[0].GetComponent<Renderer>().bounds.extents.y) : 1;
                 car.speed = car.cruise; traffic.Add(car); Place(car);
             }
         }
@@ -65,6 +68,8 @@ namespace FastFoodPrototype
                 car.speed = Mathf.MoveTowards(car.speed, target, (target < car.speed ? 10 : 3) * Time.deltaTime);
                 car.at = Mathf.Repeat(car.at + car.speed * Time.deltaTime, ring.Length);
                 Place(car);
+                float roll = car.speed * Time.deltaTime / car.wheelRadius * Mathf.Rad2Deg;
+                foreach (var wheel in car.wheels) wheel.Rotate(roll, 0, 0, Space.Self);
             }
         }
     }

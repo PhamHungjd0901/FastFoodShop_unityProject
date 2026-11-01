@@ -19,8 +19,7 @@ namespace FastFoodPrototype.Editor
         {
             if (EditorApplication.isPlaying) throw new InvalidOperationException("Stop Play first.");
             var director = Object.FindFirstObjectByType<CustomerDirector>();
-            var police = Object.FindFirstObjectByType<PoliceResponse>(); var truck = Object.FindFirstObjectByType<TruckDelivery>();
-            if (!director || !police || !truck) throw new InvalidOperationException("Open Restaurant_Stage4 (needs customers, police and truck).");
+            if (!director) throw new InvalidOperationException("Open Restaurant_Stage4 (needs customers).");
             foreach (var old in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None).Where(t => t.name == RootName).ToArray()) Object.DestroyImmediate(old.gameObject);
             var root = new GameObject(RootName);
 
@@ -30,13 +29,10 @@ namespace FastFoodPrototype.Editor
             if (!people.controller) throw new InvalidOperationException("Walking animator not found: " + Walk);
             director.town = people;
 
+            // Ring-road traffic uses the Blender cars: one of each colour variant, taxi and patrol car included.
             var traffic = root.AddComponent<TownTraffic>();
-            traffic.templates = new[]
-            {
-                police.car.transform.Find("Interceptor"),
-                truck.truck.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Truck")
-            };
-            if (traffic.templates.Any(t => !t)) throw new InvalidOperationException("Vehicle models not found under the police car / truck rig.");
+            traffic.templates = TownCarBuilder.Build().Select(p => p.transform).ToArray();
+            traffic.cars = traffic.templates.Length;
 
             EditorUtility.SetDirty(director); EditorUtility.SetDirty(root);
             EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene()); EditorSceneManager.SaveScene(SceneManager.GetActiveScene());
