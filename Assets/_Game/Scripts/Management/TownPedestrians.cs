@@ -1,0 +1,156 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+namespace FastFoodPrototype
+{
+    // People walking the sidewalks of the street grid. Customers arrive on foot from the street and become
+    // regular CustomerActors at the shop door, so queues and orders keep using the shop's own navigation.
+    public sealed class TownPedestrians : MonoBehaviour
+    {
+        public CustomerDirector director;
+        public GameObject visualPrefab;
+        public RuntimeAnimatorController controller;
+        public int strollers = 10;
+        public float walkSpeed = 1.5f, sidewalkOffset = 4f, shopFrontZ = -4.75f;
+        public int PendingCustomers => walkers.Count(w => w.toShop);
+
+        sealed class Walker
+        {
+            public Transform body; public Animator animator;
+            public int from, to, previous = -1; public float along, speed, side; public bool toShop; public readonly Queue<int> route = new Queue<int>();
+        }
+        readonly List<Vector3> nodes = new List<Vector3>();
+        readonly List<List<int>> links = new List<List<int>>();
+        readonly HashSet<int> crossings = new HashSet<int>();
+        readonly List<Walker> walkers = new List<Walker>();
+        int shopFront = -1, shopDoor = -1;
+        static readonly int Speed = Animator.StringToHash("Speed"), MotionSpeed = Animator.StringToHash("MotionSpeed"), Grounded = Animator.StringToHash("Grounded");
+
+        void Start()
+        {
+            BuildGraph();
+            for (int i = 0; i < strollers; i++) Spawn(Random.Range(0, nodes.Count), false);
+        }
+
+        int Node(Vector3 position) { nodes.Add(position); links.Add(new List<int>()); return nodes.Count - 1; }
+        void Link(int a, int b, bool crossing = false)
+        {
+            links[a].Add(b); links[b].Add(a);
+            if (crossing) { crossings.Add(a * 4096 + b); crossings.Add(b * 4096 + a); }
+        }
+
+        void BuildGraph()
+        {
+            int nx = TownGrid.RoadX.Length, nz = TownGrid.RoadZ.Length;
+            var corner = new int[nx, nz, 2, 2]; float y = .12f;
+            for (int i = 0; i < nx; i++) for (int j = 0; j < nz; j++) for (int sx = 0; sx < 2; sx++) for (int sz = 0; sz < 2; sz++)
+            {
+                // Sidewalks outside the outermost roads are off the map.
+                bool outside = (i == 0 && sx == 0) || (i == nx - 1 && sx == 1) || (j == 0 && sz == 0) || (j == nz - 1 && sz == 1);
+                corner[i, j, sx, sz] = outside ? -1 : Node(new Vector3(TownGrid.RoadX[i] + (sx * 2 - 1) * sidewalkOffset, y, TownGrid.RoadZ[j] + (sz * 2 - 1) * sidewalkOffset));
+            }
+            void TryLink(int a, int b, bool crossing = false) { if (a >= 0 && b >= 0) Link(a, b, crossing); }
+            for (int i = 0; i < nx; i++) for (int j = 0; j < nz; j++) for (int s = 0; s < 2; s++)
+            {
+                if (j + 1 < nz) TryLink(corner[i, j, s, 1], corner[i, j + 1, s, 0]);
+                if (i + 1 < nx) TryLink(corner[i, j, 1, s], corner[i + 1, j, 0, s]);
+                TryLink(corner[i, j, 0, s], corner[i, j, 1, s], true);
+                TryLink(corner[i, j, s, 0], corner[i, j, s, 1], true);
+            }
+            // The shop's front sidewalk gets a node at the door, and the door itself is the last node of a customer's walk.
+            int west = corner[1, 1, 1, 1], east = corner[2, 1, 0, 1];
+            Vector3 door = director.entrance;
+            shopFront = Node(new Vector3(door.x, y, shopFrontZ));
+            links[west].Remove(east); links[east].Remove(west); Link(west, shopFront); Link(shopFront, east);
+            shopDoor = Node(new Vector3(door.x, door.y, door.z)); Link(shopFront, shopDoor);
+        }
+
+        Walker Spawn(int node, bool toShop)
+        {
+            var go = new GameObject(toShop ? "Khách đi bộ tới quán" : "Người đi đường"); go.layer = 2; go.transform.SetParent(transform);
+            var visual = Instantiate(visualPrefab, go.transform); visual.transform.localPosition = Vector3.zero; visual.transform.localScale *= Random.Range(.94f, 1.06f);
+            foreach (var c in visual.GetComponentsInChildren<Collider>()) Destroy(c);
+            var animator = visual.GetComponentInChildren<Animator>();
+            // The customer prefab ships with its animator off (a static pose); pedestrians need it running.
+            if (animator) { animator.runtimeAnimatorController = controller; animator.applyRootMotion = false; animator.enabled = true; }
+            var w = new Walker { body = go.transform, animator = animator, from = node, side = Random.Range(-.5f, .5f), toShop = toShop, speed = walkSpeed * Random.Range(.85f, 1.15f) };
+            w.to = Next(w); go.transform.position = nodes[node];
+            if (w.to >= 0) go.transform.rotation = Quaternion.LookRotation(Flat(nodes[w.to] - nodes[w.from]));
+            walkers.Add(w); return w;
+        }
+
+        static Vector3 Flat(Vector3 v) { v.y = 0; return v.sqrMagnitude < .0001f ? Vector3.forward : v.normalized; }
+
+        int Next(Walker w)
+        {
+            if (w.route.Count > 0) return w.route.Dequeue();
+            var options = links[w.from].Where(n => n != shopDoor).ToList();
+            if (options.Count == 0) return -1;
+            // Prefer not to turn back; a dead end is the only reason to.
+            var forward = options.Where(n => n != w.previous).ToList(); if (forward.Count == 0) forward = options;
+            return forward[Random.Range(0, forward.Count)];
+        }
+
+        // Called by the shop's customer timer: someone walks over from a nearby corner of the sidewalk network.
+        public bool SendCustomer()
+        {
+            if (shopFront < 0 || !director.day.shop.IsOpen) return false;
+            int free = director.actors.Count(a => !a) - PendingCustomers; if (free <= 0) return false;
+            var distance = new float[nodes.Count]; var previous = new int[nodes.Count];
+            for (int i = 0; i < nodes.Count; i++) { distance[i] = float.MaxValue; previous[i] = -1; }
+            var open = new List<int> { shopFront }; distance[shopFront] = 0;
+            while (open.Count > 0)
+            {
+                int best = open.OrderBy(n => distance[n]).First(); open.Remove(best);
+                foreach (int n in links[best])
+                {
+                    if (n == shopDoor) continue;
+                    float d = distance[best] + Vector3.Distance(nodes[best], nodes[n]);
+                    if (d < distance[n]) { distance[n] = d; previous[n] = best; if (!open.Contains(n)) open.Add(n); }
+                }
+            }
+            var starts = Enumerable.Range(0, nodes.Count).Where(n => n != shopFront && n != shopDoor && distance[n] > 25 && distance[n] < 60).ToList();
+            if (starts.Count == 0) return false;
+            int start = starts[Random.Range(0, starts.Count)];
+            var walker = Spawn(start, true); walker.route.Clear();
+            var path = new List<int>(); for (int n = previous[start]; n >= 0; n = previous[n]) path.Add(n);
+            walker.to = path.Count > 0 ? path[0] : shopFront; foreach (int n in path.Skip(1)) walker.route.Enqueue(n);
+            walker.route.Enqueue(shopDoor);
+            walker.body.rotation = Quaternion.LookRotation(Flat(nodes[walker.to] - nodes[walker.from]));
+            return true;
+        }
+
+        void Update()
+        {
+            for (int i = walkers.Count - 1; i >= 0; i--)
+            {
+                var w = walkers[i];
+                if (w.to < 0) { Remove(i); continue; }
+                Vector3 a = nodes[w.from], b = nodes[w.to]; float length = Vector3.Distance(a, b);
+                w.along += w.speed * Time.deltaTime;
+                if (w.along >= length)
+                {
+                    w.along -= length; w.previous = w.from; w.from = w.to;
+                    if (w.from == shopDoor) { Arrive(w); Remove(i); continue; }
+                    w.to = Next(w); if (w.to < 0) { Remove(i); continue; }
+                    a = nodes[w.from]; b = nodes[w.to]; length = Vector3.Distance(a, b);
+                }
+                Vector3 heading = Flat(b - a), right = Vector3.Cross(Vector3.up, heading);
+                bool crossing = crossings.Contains(w.from * 4096 + w.to) || w.from == shopFront || w.to == shopDoor || w.from == shopDoor || w.to == shopFront;
+                w.body.position = Vector3.Lerp(a, b, length > 0 ? w.along / length : 1) + (crossing ? Vector3.zero : right * w.side);
+                w.body.rotation = Quaternion.RotateTowards(w.body.rotation, Quaternion.LookRotation(heading), 360 * Time.deltaTime);
+                if (w.animator && w.animator.runtimeAnimatorController) { w.animator.SetFloat(Speed, 1.8f); w.animator.SetFloat(MotionSpeed, 1); w.animator.SetBool(Grounded, true); }
+            }
+        }
+
+        void Arrive(Walker w)
+        {
+            if (!w.toShop || !director.day.shop.IsOpen || director.day.Hour >= 22 || director.day.Hour < 6) return;
+            director.Spawn();
+        }
+
+        void Remove(int index) { Destroy(walkers[index].body.gameObject); walkers.RemoveAt(index); }
+
+        public void Clear() { foreach (var w in walkers.Where(w => w.toShop).ToArray()) { Destroy(w.body.gameObject); walkers.Remove(w); } }
+    }
+}

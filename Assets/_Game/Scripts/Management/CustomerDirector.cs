@@ -7,7 +7,7 @@ namespace FastFoodPrototype
     public sealed class CustomerDirector : MonoBehaviour
     {
         public ShopDay day; public GameObject visualPrefab; public TMPro.TMP_FontAsset font;
-        public NavMeshSurface surface; public Vector3 entrance = new Vector3(-2.7f,.1f,-.3f);
+        public TownPedestrians town; public NavMeshSurface surface; public Vector3 entrance = new Vector3(-2.7f,.1f,-.3f);
         public Vector3[] queues = { new Vector3(-5,.1f,15.6f), new Vector3(-2.5f,.1f,15.6f), new Vector3(0,.1f,15.6f) };
         public int burgerPrice = 42; public float spawnInterval = 24, patienceSeconds = 150;
         public CustomerActor[] actors = new CustomerActor[3];
@@ -46,7 +46,7 @@ namespace FastFoodPrototype
         void Update()
         {
             if(!day.ready || !day.shop.IsOpen || day.Hour>=22 || day.Hour<6)return;
-            spawnClock-=Time.deltaTime;if(spawnClock>0)return;spawnClock=spawnInterval;Spawn();
+            spawnClock-=Time.deltaTime;if(spawnClock>0)return;spawnClock=spawnInterval;if(town&&town.isActiveAndEnabled)town.SendCustomer();else Spawn();
         }
         public CustomerActor Spawn(int desired=-1)
         {
@@ -65,8 +65,8 @@ namespace FastFoodPrototype
             actor.label.text="Tới gọi món";actors[slot]=actor;agent.SetDestination(queues[slot]);return actor;
         }
         public void EndService()
-        { foreach(var a in actors)if(a){if(!a.leaving)day.missed++;a.gameObject.SetActive(false);Destroy(a.gameObject);}actors=new CustomerActor[3]; }
-        public void ClearForLoad() { foreach(var a in actors)if(a){a.gameObject.SetActive(false);Destroy(a.gameObject);}actors=new CustomerActor[3]; }
+        { if(town)town.Clear();foreach(var a in actors)if(a){if(!a.leaving)day.missed++;a.gameObject.SetActive(false);Destroy(a.gameObject);}actors=new CustomerActor[3]; }
+        public void ClearForLoad() { if(town)town.Clear();foreach(var a in actors)if(a){a.gameObject.SetActive(false);Destroy(a.gameObject);}actors=new CustomerActor[3]; }
         public string GreetNearest()
         { var a=actors.FirstOrDefault(c=>c&&c.IsWaiting);return a ? "Khách: Cho tôi "+a.order.Summary+". Mâm "+(a.slot+1)+" · $"+a.order.Price : "Chưa có khách đang chờ gọi món."; }
     }

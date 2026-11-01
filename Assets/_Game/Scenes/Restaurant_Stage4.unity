@@ -26149,6 +26149,79 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 3127807761391743757, guid: 77f6a103abe35be4988d429034fe818f, type: 3}
   m_PrefabInstance: {fileID: 337764629}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &338651912
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 338651915}
+  - component: {fileID: 338651914}
+  - component: {fileID: 338651913}
+  m_Layer: 0
+  m_Name: TOWN / Life (pedestrians and traffic)
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &338651913
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 338651912}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e808434f05b70dc4db7eab3bba914f7b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  templates:
+  - {fileID: 181410583}
+  - {fileID: 1917720470}
+  cars: 4
+  lane: 1.6
+  cornerRadius: 8
+  minSpeed: 6
+  maxSpeed: 9
+  followGap: 9
+--- !u!114 &338651914
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 338651912}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8d7620f399a465846a62017afa41a945, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  director: {fileID: 815316715}
+  visualPrefab: {fileID: 6735978336317508982, guid: 90148395b166815479e9e909512afc35, type: 3}
+  controller: {fileID: 9100000, guid: 035023331dbb59f40832fd4d54e4957e, type: 2}
+  strollers: 10
+  walkSpeed: 1.5
+  sidewalkOffset: 4
+  shopFrontZ: -4.75
+--- !u!4 &338651915
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 338651912}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &339086609
 GameObject:
   m_ObjectHideFlags: 0
@@ -66735,6 +66808,7 @@ MonoBehaviour:
   day: {fileID: 815316718}
   visualPrefab: {fileID: 6735978336317508982, guid: 90148395b166815479e9e909512afc35, type: 3}
   font: {fileID: 11400000, guid: 17a8f7636f57cd344808ca5ea1faade9, type: 2}
+  town: {fileID: 338651914}
   surface: {fileID: 738965813}
   entrance: {x: -2.7, y: 0.1, z: -0.3}
   queues:
@@ -179026,3 +179100,4 @@ SceneRoots:
   - {fileID: 1886356961}
   - {fileID: 815316719}
   - {fileID: 1706739415}
+  - {fileID: 338651915}
