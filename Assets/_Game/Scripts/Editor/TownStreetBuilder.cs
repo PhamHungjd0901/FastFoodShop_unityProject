@@ -17,8 +17,8 @@ namespace FastFoodPrototype.Editor
         const string City = "Assets/Pandazole_Ultimate_Pack/Pandazole City Town Pack/Prefabs/";
         const string Output = "Assets/_Game/Town/";
         // Road centre lines. The inner pair is the existing loop around the shop.
-        public static readonly float[] RoadX = { -51.25f, -21.25f, 18.75f, 48.75f };
-        public static readonly float[] RoadZ = { -38.75f, -8.75f, 41.25f, 71.25f };
+        public static readonly float[] RoadX = TownGrid.RoadX;
+        public static readonly float[] RoadZ = TownGrid.RoadZ;
         const float HalfRoad = 5, Setback = 1.5f, Margin = .5f, Gap = 1.5f, Kerb = .1f;
         enum Face { North, East, South, West }
         static Transform root;

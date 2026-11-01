@@ -33,20 +33,24 @@ namespace FastFoodPrototype
             if(!day.customers.EnsureNavigation()){day.hud.Notify("Cảnh sát chưa tới được vì lối vào bị chặn.");return false;}
             AcceptedCalls++;routine=StartCoroutine(Respond());return true;
         }
-        IEnumerator Drive(Vector3 to)
+        // Arrives from the south-west corner of the street grid, turns onto the shop's front road and pulls in.
+        RoadPath ArrivalRoute()
         {
-            while(Vector3.Distance(car.transform.position,to)>.05f)
-            {
-                Vector3 delta=to-car.transform.position;
-                car.transform.rotation=Quaternion.RotateTowards(car.transform.rotation,Quaternion.LookRotation(delta),Time.deltaTime*150);
-                car.transform.position=Vector3.MoveTowards(car.transform.position,to,driveSpeed*Time.deltaTime);yield return null;
-            }
+            float y=roadStart.y;
+            return RoadPath.Build(new[]{new Vector3(TownGrid.RoadX[0],y,TownGrid.RoadZ[0]),new Vector3(TownGrid.RoadX[0],y,roadTurn.z),roadTurn,parking},0,5);
+        }
+        // Backs out onto the front road, then leaves by the east road to the south-east corner.
+        RoadPath DepartureRoute()
+        {
+            float y=roadStart.y;
+            return RoadPath.Build(new[]{parking,roadTurn,new Vector3(TownGrid.RoadX[3],y,roadTurn.z),new Vector3(TownGrid.RoadX[3],y,TownGrid.RoadZ[0])},0,5);
         }
         IEnumerator Respond()
         {
             State=PoliceState.Driving;Status="Cảnh sát: đã nghe tiếng kêu, xe đang tới quán";day.hud.Notify(Status);
-            car.transform.SetPositionAndRotation(roadStart,Quaternion.Euler(0,90,0));car.SetActive(true);driver.SetActive(true);siren.Play();
-            yield return Drive(roadTurn);yield return Drive(parking);siren.Stop();driver.SetActive(false);
+            var arrival=ArrivalRoute();arrival.Sample(0,out var first,out var heading);
+            car.transform.SetPositionAndRotation(first,Quaternion.LookRotation(heading));car.SetActive(true);driver.SetActive(true);siren.Play();
+            yield return RoadPath.Drive(car.transform,arrival,driveSpeed);siren.Stop();driver.SetActive(false);
             State=PoliceState.Approaching;Status="Cảnh sát: đang vào kiểm tra quán";officer.SetActive(true);
             if(motor.Place(new Vector3(-5.1f,.1f,-2.4f)))
             {
@@ -60,7 +64,7 @@ namespace FastFoodPrototype
             State=PoliceState.Returning;Status="Cảnh sát: tiếp tục tuần tra, có việc hãy gọi lớn";
             if(motor.agent.enabled&&motor.agent.isOnNavMesh)yield return motor.WalkTo(new Vector3(-5.1f,.1f,-2.4f));
             motor.Halt();motor.agent.enabled=false;officer.SetActive(false);driver.SetActive(true);State=PoliceState.Leaving;
-            yield return Drive(roadTurn);yield return Drive(new Vector3(30,roadStart.y,roadStart.z));
+            yield return RoadPath.Drive(car.transform,DepartureRoute(),driveSpeed);
             car.SetActive(false);State=PoliceState.Cooldown;yield return new WaitForSeconds(cooldownSeconds);
             State=PoliceState.Idle;Status="Cảnh sát: đang tuần tra khu phố";routine=null;
         }
