@@ -25,7 +25,16 @@ namespace FastFoodPrototype
         private Transform[] reservedEquipment;
         private float elapsed;
         private bool unloaded;
-        private void Start() { if(!IsBusy)truck.gameObject.SetActive(false); }
+        // Arrives from the north-west corner of the street grid along the west and rear roads; leaves east, then north-east.
+        private RoadPath arrival, departure;
+        private const float DepartureSpeed = 9, TurnOutSeconds = 1.5f;
+        private void Start()
+        {
+            float y = dock.y;
+            arrival = RoadPath.Build(new[] { new Vector3(TownGrid.RoadX[0], y, TownGrid.RoadZ[3]), new Vector3(TownGrid.RoadX[0], y, dock.z), dock }, 0, 6);
+            departure = RoadPath.Build(new[] { dock, new Vector3(TownGrid.RoadX[3], y, dock.z), new Vector3(TownGrid.RoadX[3], y, TownGrid.RoadZ[3]) }, 0, 6);
+            if(!IsBusy)truck.gameObject.SetActive(false);
+        }
         public DeliveryState Capture() => new DeliveryState { busy=IsBusy,boxed=boxedTrip,unloaded=unloaded,elapsed=elapsed,delivered=DeliveredItems,completed=CompletedDeliveries,manifest=manifest.ToArray(),food=reservedFood?.Select(s=>PersistIdentity.Id(s)).ToArray(),equipment=reservedEquipment?.Select(t=>System.Array.IndexOf(equipmentBays,t)).ToArray() };
         public void Restore(DeliveryState state, Dictionary<string,PersistIdentity> map)
         {
@@ -51,7 +60,7 @@ namespace FastFoodPrototype
             if(ShopDay.Current){int a=0,b=0;for(int i=0;i<cart.Length;i++){if(catalogue.products[i].IsEquipment)b+=cart[i]*catalogue.products[i].price;else a+=cart[i]*catalogue.products[i].price;}ShopDay.Current.RecordPurchase(a,b);}
             manifest.Clear(); for (int i = 0; i < cart.Length; i++) for (int n = 0; n < cart[i]; n++) manifest.Add(i);
             reservedFood = freeFood; foreach (var s in reservedFood) s.reserved = true; reservedEquipment = freeEquipment;
-            IsBusy = true;boxedTrip=boxedDelivery; elapsed = 0; unloaded = false; truck.gameObject.SetActive(true); truck.SetPositionAndRotation(start, Quaternion.Euler(0, 90, 0));
+            IsBusy = true;boxedTrip=boxedDelivery; elapsed = 0; unloaded = false; truck.gameObject.SetActive(true); arrival.Sample(0, out var first, out var heading); truck.SetPositionAndRotation(first, Quaternion.LookRotation(heading));
             message = $"Đã thanh toán ${total:N0}. Xe đang tới giao {count} món tại sân sau."; Status = message; shop.hud.Notify(message); return true;
         }
         private void Update()
@@ -60,7 +69,7 @@ namespace FastFoodPrototype
             elapsed += Time.deltaTime;
             if (elapsed < driveSeconds)
             {
-                truck.position = Vector3.Lerp(start, dock, Mathf.Clamp01(elapsed / driveSeconds)); truck.rotation = Quaternion.Euler(0, 90, 0); Status = $"Xe đang tới · {Mathf.CeilToInt(driveSeconds + turnSeconds + unloadSeconds - elapsed)} giây";
+                arrival.Sample(arrival.Length * Mathf.Sin(Mathf.Clamp01(elapsed / driveSeconds) * Mathf.PI / 2), out var at, out var heading); truck.position = at; truck.rotation = Quaternion.LookRotation(heading); Status = $"Xe đang tới · {Mathf.CeilToInt(driveSeconds + turnSeconds + unloadSeconds - elapsed)} giây";
             }
             else if (elapsed < driveSeconds + turnSeconds)
             {
@@ -70,10 +79,14 @@ namespace FastFoodPrototype
             else
             {
                 if (!unloaded) Deliver();
-                float leaving = (elapsed - driveSeconds - turnSeconds - unloadSeconds) / departureSeconds;
-                truck.position = Vector3.Lerp(dock, start, Mathf.Clamp01(leaving));
-                truck.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(0,-90,0), Mathf.Clamp01(leaving*3));
-                if (leaving >= 1) { IsBusy = false; truck.gameObject.SetActive(false); Status = "Đã giao hàng · Lấy đồ ở sân sau"; }
+                float leaving = elapsed - driveSeconds - turnSeconds - unloadSeconds;
+                if (leaving < TurnOutSeconds) { truck.position = dock; truck.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(0, 90, 0), Mathf.SmoothStep(0, 1, leaving / TurnOutSeconds)); }
+                else
+                {
+                    float travelled = (leaving - TurnOutSeconds) * DepartureSpeed;
+                    departure.Sample(travelled, out var at, out var heading); truck.position = at; truck.rotation = Quaternion.LookRotation(heading);
+                    if (travelled >= departure.Length) { IsBusy = false; truck.gameObject.SetActive(false); Status = "Đã giao hàng · Lấy đồ ở sân sau"; }
+                }
             }
         }
         private void Deliver()
