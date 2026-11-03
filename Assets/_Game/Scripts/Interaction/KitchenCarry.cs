@@ -13,7 +13,7 @@ namespace FastFoodPrototype
         public void RestoreHeld(StockItem value, StockSlot previous) { Held = value; origin = previous; if (Held) AttachToHand(); }
         private StockSlot origin;
         public bool BurgerInHands => burger && !burger.EmployeeOwns && (burger.Step == BurgerStep.RawHeld || burger.Step == BurgerStep.TrayHeld || burger.Step == BurgerStep.CompleteHeld);
-        public bool HandsFree => !Held && !BurgerInHands && (!MealService.Current||MealService.Current.Held==MealKind.None);
+        public bool HandsFree => !Held && !BurgerInHands && (!MealService.Current||MealService.Current.Held==MealKind.None) && !(BuildSystem.Current && BuildSystem.Current.IsHolding);
         public void Tell(string text) { if (hud) hud.Notify(text); }
 
         private void Update()

@@ -14,6 +14,7 @@ namespace FastFoodPrototype
         float spawnClock = 3; bool navigationReady;
         public int ActiveCount => actors.Count(a=>a);
         public string OrderSummary => string.Join("  |  ",actors.Select((a,i)=>a ? $"Mâm {i+1}: {(a.IsWaiting ? a.order.Summary+" · $"+a.order.Price : "khách đang tới/rời quán")}" : $"Mâm {i+1}: trống"));
+        public int NavigationVersion { get; private set; }
         public void InvalidateNavigation() { navigationReady = false; }
         public bool EnsureNavigation()
         {
@@ -33,7 +34,7 @@ namespace FastFoodPrototype
                 sources.Add(new NavMeshBuildSource{shape=NavMeshBuildSourceShape.Box,transform=Matrix4x4.TRS(new Vector3(wall.x,1.5f,wall.y),Quaternion.identity,Vector3.one),size=new Vector3(wall.z,3,wall.w),area=1});
             var settings=NavMesh.GetSettingsByID(surface.agentTypeID);settings.agentRadius=.28f;settings.agentHeight=1.8f;settings.agentClimb=.25f;settings.overrideVoxelSize=true;settings.voxelSize=.1f;
             var data=NavMeshBuilder.BuildNavMeshData(settings,sources,region,Vector3.zero,Quaternion.identity);
-            surface.RemoveData();if(surface.navMeshData)Destroy(surface.navMeshData);surface.navMeshData=data;surface.AddData();
+            surface.RemoveData();if(surface.navMeshData)Destroy(surface.navMeshData);surface.navMeshData=data;surface.AddData();NavigationVersion++;
             if (!NavMesh.SamplePosition(entrance,out var start,2,NavMesh.AllAreas)) return false;
             for(int i=0;i<queues.Length;i++)
             {

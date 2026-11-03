@@ -32,6 +32,9 @@ Mở `Assets/_Game/Scenes/Restaurant_Stage4.unity`, nhấn Play. Đây là scene
 | Giữ V rồi thả | Ghi âm và nhận diện tiếng Việt bằng Vosk offline |
 | Page Up / Page Down | Tăng / giảm độ nhạy micro, từ 0,25x đến 4x |
 | Tab | Góc nhìn tổng quan |
+| Shift + Tab | Mở túi vật liệu xây dựng: cầm vật liệu, chọn cấu kiện, mua vật liệu, mở mặt bằng |
+| Chuột trái / phải khi cầm vật liệu | Lắp cấu kiện / gỡ cấu kiện đã xây và nhận lại vật liệu |
+| 1–5 hoặc lăn chuột, R, Q khi cầm vật liệu | Đổi cấu kiện, xoay 90°, cất vật liệu |
 
 ## Kho và thu chi
 
@@ -53,6 +56,56 @@ Mở `Assets/_Game/Scenes/Restaurant_Stage4.unity`, nhấn Play. Đây là scene
 - Khách là lượt phục vụ tạm. Tại mốc kết ngày, khách còn lại được cho rời quán trước khi lưu; ngày mới sẽ có lượt khách mới.
 - Vị trí mặc định: `%USERPROFILE%/AppData/LocalLow/DefaultCompany/DuAnUnity/RestaurantStage4/slot1.json`, có bản `.bak`. Không cần lưu lại scene Unity sau mỗi lần chơi.
 - Nếu thoát trước khi ngủ hoặc trước mốc 06:00, lần vào sau tiếp tục từ bản lưu gần nhất. Muốn bắt đầu lại, di chuyển/đổi tên thư mục `RestaurantStage4` khi game đã dừng; không trộn bản lưu thử ở `Temp/Stage4Checks` với tiến độ thật.
+
+## Xây nhà và mở rộng mặt bằng
+
+Người chơi tự chọn vật liệu và cấu kiện để xây. Chưa có asset riêng nên mỗi cấu kiện là một khối mang màu của vật liệu; logic, giá và lưu game đã chạy được.
+
+1. Đóng quán (O). Chế độ xây chỉ hoạt động khi quán đóng, đúng kịch bản.
+2. **Shift + Tab** mở bảng túi vật liệu, chuột được nhả để bấm. Tab riêng vẫn là camera tổng quan.
+3. Cột **MUA VẬT LIỆU**: mua theo gói, trừ tiền ngay và cộng vào túi (không qua xe tải).
+4. Cột **CẤU KIỆN MUỐN XÂY**: chọn kiểu khối. Cột **VẬT LIỆU ĐANG CÓ**: bấm vật liệu muốn cầm; bảng đóng, vật liệu hiện trên tay.
+5. Nhìn vào sàn, tường hoặc cấu kiện đã xây trong phạm vi 6 m. Khối xem trước màu **xanh** là lắp được, **đỏ** kèm lý do trên HUD. **Chuột trái** lắp, **chuột phải** gỡ (nhận lại đủ vật liệu). Lắp vào mặt trên / mặt bên của khối có sẵn thì thẳng hàng với khối đó, ngoài ra bám lưới 0,25 m tính từ mặt sàn.
+6. Đổi cấu kiện bằng 1–5 hoặc lăn chuột, R xoay 90°, Q cất vật liệu. Shift + Tab lúc đang cầm để đổi sang vật liệu khác.
+
+| Vật liệu | Gói | Giá |
+|---|---|---|
+| Gạch đỏ | 20 viên | $40 |
+| Gỗ | 20 tấm | $50 |
+| Bê tông | 20 bao | $30 |
+| Đá ốp | 20 tấm | $70 |
+| Kính (trong suốt) | 10 tấm | $60 |
+
+| Cấu kiện | Kích thước (rộng × cao × dày) | Vật liệu dùng |
+|---|---|---|
+| Tường | 1 × 1 × 0,2 m | 4 |
+| Nửa tường | 1 × 0,5 × 0,2 m | 2 |
+| Sàn / trần | 1 × 0,1 × 1 m | 2 |
+| Cột | 0,25 × 1 × 0,25 m | 1 |
+| Bậc | 1 × 0,25 × 0,5 m | 1 |
+
+Quy tắc vị trí hợp lệ:
+
+- Nằm trong vùng bố trí sẵn của quán hoặc phần mặt bằng đã mua; cao tối đa 3,6 m tính từ sàn.
+- Không trùng tường, thiết bị, đồ vật, cấu kiện khác, người chơi, nhân viên hay khách.
+- Khối cao ngang người không được đè lên các dải lối đi giữ trống và không được làm mất đường từ cửa tới ba vị trí order, các bếp, trạm khoai / nước, mọi tủ / kệ bếp, kho sau và bàn nhận hàng. Điểm tủ / kho nào đang tới được thì sau khi xây vẫn phải tới được, nên nhân viên vẫn mở được tủ và mang hàng qua cửa. Quy tắc này cũng áp dụng khi giữ F để dời thiết bị.
+- Sàn mỏng và bậc thấp không tính là vật cản đường đi.
+- Không gỡ được khối bên dưới khi còn khối đặt lên trên.
+
+**Mở rộng mặt bằng** (cột thứ tư trong bảng): cần đủ tiền và đạt mốc phục vụ, tính bằng tổng số đơn đã giao thành công từ đầu game.
+
+| Phần mặt bằng | Giá | Điều kiện |
+|---|---|---|
+| Sân hông phía đông (x 8,6–12, z 2–27,5) | $600 | 3 đơn |
+| Bãi sau phía đông (x 2,5–12, z 29–33,75) | $900 | 8 đơn |
+
+Khi đang cầm vật liệu, dời thiết bị hoặc xem tổng quan, khu chưa mở hiện màu đỏ kèm giá. Khu đã mở cho phép xây và đặt thiết bị (giữ F). Thiết bị đặt ra sân vẫn phải qua kiểm tra đường đi, nên cần mở lối (ví dụ tháo mảng tường bằng X) để nhân viên tới được.
+
+Báo cáo ngày có thêm dòng **Vật liệu xây và mặt bằng**. Bản lưu giữ số vật liệu trong túi, các cấu kiện đã xây (vật liệu, kiểu, vị trí, hướng), mặt bằng đã mở và tổng số đơn đã phục vụ. Bản lưu cũ chưa có phần xây vẫn tải được.
+
+Thay asset sau này: tạo asset **Fast Food → Build Catalogue**, đặt tên `BuildCatalog` trong một thư mục `Resources`, rồi gán `prefab` cho từng cấu kiện và `visual` (material) cho từng vật liệu. Không cần sửa code. Nếu không có asset này, game dùng danh mục mặc định trong `BuildCatalog.CreateDefault()`.
+
+Kiểm tra: Unity → **Fast Food Prototype → Run House Build Checks** (tự vào Play). Kết quả ghi ở `PrototypePreview/Build_Checks.txt`; bản lưu thử ở `Temp/BuildChecks/save.json`, không đụng tiến độ thật. File chính: `BuildCatalog.cs`, `BuildSystem.cs`, `BuildMenuUI.cs`, `PlacementRouteGuard.cs`, `Editor/BuildPlayModeChecks.cs`.
 
 ## Tháo dỡ tường và đồ đã lắp
 

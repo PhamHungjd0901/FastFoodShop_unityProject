@@ -18,6 +18,7 @@ namespace FastFoodPrototype
         public DeliveryState delivery; public int[] cart; public BurgerStep burgerStep; public float burgerElapsed,batchCost; public int delivered; public bool[] trays; public float[] trayCosts; public Vector3 player; public Quaternion playerRotation;
         public RestaurantTaskSave restaurantTasks;
         public MealSave meals;
+        public BuildSave build; public int totalSales,buildPurchases;
     }
     public sealed class SceneSave : MonoBehaviour
     {
@@ -56,6 +57,7 @@ namespace FastFoodPrototype
             data.doors=All<InteractiveDoor>().Select(d=>new DoorState{id=PersistIdentity.Id(d),open=d.IsOpen}).Concat(All<KitchenFridge>().Select(f=>new DoorState{id=PersistIdentity.Id(f),open=f.IsOpen})).ToArray();
             if(day.tasks)data.restaurantTasks=day.tasks.Capture();
             if(MealService.Current)data.meals=MealService.Current.Capture();
+            if(BuildSystem.Current)data.build=BuildSystem.Current.Capture();data.totalSales=day.totalSales;data.buildPurchases=day.buildPurchases;
             return data;
         }
         public bool Save(string reason)
@@ -122,6 +124,7 @@ namespace FastFoodPrototype
             foreach(var state in data.doors)if(map.TryGetValue(state.id,out var p)){var door=p.GetComponent<InteractiveDoor>();if(door)door.SetOpen(state.open);var fridge=p.GetComponent<KitchenFridge>();if(fridge)fridge.SetOpen(state.open);}
             day.day=data.day;day.minutes=data.minutes;day.shop.RestoreMoney(data.money);day.shop.SetOpen(false);day.revenue=data.revenue;day.purchases=data.purchases;day.equipmentPurchases=data.equipmentPurchases;day.sales=data.sales;day.missed=data.missed;day.fixedExpenses=data.fixedExpenses;day.unpaid=data.unpaid;day.ingredientCost=data.ingredientCost;day.lastReport=data.report;
             day.burger.Restore(data.burgerStep,data.burgerElapsed,data.delivered,data.trays,data.batchCost,data.trayCosts);day.computer.RestoreCart(data.cart);day.delivery.Restore(data.delivery,map);
+            day.totalSales=data.totalSales;day.buildPurchases=data.buildPurchases;if(BuildSystem.Current)BuildSystem.Current.Restore(data.build);
             var cc=carry.GetComponent<CharacterController>();cc.enabled=false;carry.transform.SetPositionAndRotation(data.player,data.playerRotation);cc.enabled=true;
             day.customers.InvalidateNavigation();Physics.SyncTransforms();
             if(day.tasks)day.tasks.Restore(data.restaurantTasks);

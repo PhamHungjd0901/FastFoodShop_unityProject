@@ -48,7 +48,7 @@ namespace FastFoodPrototype
             if(StaffTaskUI.IsModal||StaffTaskUI.Current&&StaffTaskUI.Current.Target){heldTime=0;holdTarget=null;return;}
             var keys = Keyboard.current;
             if (keys != null && keys.shiftKey.isPressed || ShopDay.Current && ShopDay.Current.GetComponent<DemolitionTool>() && ShopDay.Current.GetComponent<DemolitionTool>().IsActive) { heldTime = 0; holdTarget = null; return; }
-            if (computer && computer.IsVisible || modes.IsBuildMode || Cursor.lockState != CursorLockMode.Locked) { heldTime = 0; holdTarget = null; return; }
+            if (computer && computer.IsVisible || modes.IsBuildMode || Cursor.lockState != CursorLockMode.Locked || BuildSystem.Current && BuildSystem.Current.IsHolding) { heldTime = 0; holdTarget = null; return; }
             if (IsPlacing)
             {
                 if (keys != null && keys.escapeKey.wasPressedThisFrame) { Cancel(); return; }
@@ -106,17 +106,22 @@ namespace FastFoodPrototype
         }
         public void SetCandidate(Vector3 position, float yaw) { Candidate = position; CandidateRotation = Quaternion.Euler(0, yaw, 0); groundTarget = true; UpdatePreview(); }
         public void Rotate(float angle) { CandidateRotation *= Quaternion.Euler(0, angle, 0); }
+        public bool BlocksPassage(Bounds box)
+        {
+            foreach (var passage in passages)
+            {
+                var min = Vector3.Min(passage.a, passage.b) - Vector3.one * (passage.width / 2); var max = Vector3.Max(passage.a, passage.b) + Vector3.one * (passage.width / 2);
+                if (box.min.x < max.x && box.max.x > min.x && box.min.z < max.z && box.max.z > min.z) return true;
+            }
+            return false;
+        }
         public bool Validate(MovableEquipment item, Vector3 position, Quaternion rotation, out string reason)
         {
             var box = item.Footprint(position, rotation);
-            if (!zones.Any(z => z.Contains(box))) { reason = "Vượt khu vực được bố trí."; return false; }
+            if (!zones.Any(z => z.Contains(box)) && !(BuildSystem.Current && BuildSystem.Current.InUnlockedPlot(box))) { reason = "Vượt khu vực được bố trí hoặc mặt bằng chưa mở."; return false; }
             var playerBody = carry.GetComponent<CharacterController>();
             if (playerBody && playerBody.enabled && box.Intersects(playerBody.bounds)) { reason = "Vướng người chơi. Lùi ra khỏi vị trí đặt."; return false; }
-            foreach (var passage in passages.Where(p=>box.max.y>floorHeight+.15f))
-            {
-                var min = Vector3.Min(passage.a, passage.b) - Vector3.one * (passage.width / 2); var max = Vector3.Max(passage.a, passage.b) + Vector3.one * (passage.width / 2);
-                if (box.min.x < max.x && box.max.x > min.x && box.min.z < max.z && box.max.z > min.z) { reason = "Chặn lối đi của khách / nhân viên."; return false; }
-            }
+            if (box.max.y > floorHeight + .15f && BlocksPassage(box)) { reason = "Chặn lối đi của khách / nhân viên."; return false; }
             foreach (var other in FindObjectsByType<MovableEquipment>(FindObjectsSortMode.None))
             {
                 if (other == item) continue;

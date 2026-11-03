@@ -16,9 +16,10 @@ namespace FastFoodPrototype
         private void Start() => ApplyMode();
         private void Update()
         {
-            if(StaffTaskUI.IsModal)return;
+            if(StaffTaskUI.IsModal||BuildMenuUI.IsOpenNow||BuildMenuUI.JustClosed)return;
             if (computer && computer.IsVisible || placement && placement.IsPlacing) return;
-            if (Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame)
+            // Shift + Tab mở túi vật liệu xây dựng, không đổi camera.
+            if (Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame && !Keyboard.current.shiftKey.isPressed)
                 SetBuildMode(!IsBuildMode);
         }
 

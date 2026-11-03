@@ -1,6 +1,6 @@
 # Kinh doanh và giao hàng — cập nhật 27/10/2026
 
-Scene chính: `Assets/_Game/Scenes/Restaurant_Stage4.unity`. Đã gỡ tính năng xây dựng mới theo yêu cầu: không còn túi B, vật liệu tường / sàn và mua sân mở rộng. TAB vẫn là camera xem tổng quan; giữ F 2 giây vẫn dùng để dời thiết bị có sẵn khi quán đóng.
+Scene chính: `Assets/_Game/Scenes/Restaurant_Stage4.unity`. Túi B cũ đã gỡ. Chế độ xây nhà mới (Shift + Tab, tự chọn vật liệu, mở mặt bằng) xem tại `STAGE4_README.md` mục **Xây nhà và mở rộng mặt bằng**. TAB vẫn là camera xem tổng quan; giữ F 2 giây vẫn dùng để dời thiết bị có sẵn khi quán đóng.
 
 ## Hàng giao trong thùng
 
