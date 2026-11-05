@@ -21,7 +21,28 @@ namespace FastFoodPrototype
         public int Hour => (int)(minutes % 1440) / 60;
         public string Clock => $"NGÀY {day}  ·  {Hour:00}:{(int)minutes % 60:00}";
         void Awake() { Current = this; }
-        void Start() { saves.Initialize(); ready = true; }
+        void Start() { saves.Initialize(); ready = true; SetupSky(); }
+        // Bầu trời HDRI (Skybox/Panoramic) tối dần theo giờ; dùng bản sao để không sửa asset vật liệu.
+        Material skyInstance; float skyExposure = 1f; Color fogBase;
+        static readonly Color SkyNight = new Color(.2f, .25f, .45f), SkyDusk = new Color(.62f, .44f, .34f), SkyDay = new Color(.5f, .5f, .5f);
+        void SetupSky()
+        {
+            var source = RenderSettings.skybox;
+            if (!source || !source.HasProperty("_Exposure") || !source.HasProperty("_Tint")) return;
+            skyInstance = new Material(source) { name = source.name + " (runtime)" };
+            skyExposure = source.GetFloat("_Exposure");
+            RenderSettings.skybox = skyInstance;
+            fogBase = RenderSettings.fogColor;
+        }
+        void UpdateSky(float daylight)
+        {
+            if (!skyInstance) return;
+            float light = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(daylight * 1.6f));
+            skyInstance.SetFloat("_Exposure", skyExposure * Mathf.Lerp(.06f, 1f, light));
+            var tint = daylight < .2f ? Color.Lerp(SkyNight, SkyDusk, daylight / .2f) : Color.Lerp(SkyDusk, SkyDay, Mathf.Clamp01((daylight - .2f) / .3f));
+            skyInstance.SetColor("_Tint", tint);
+            RenderSettings.fogColor = fogBase * Mathf.Lerp(.12f, 1f, light);
+        }
         void OnDestroy() { if (Current == this) Current = null; }
         void Update() { if (ready && !sleeping && Time.timeScale > 0) Advance(Time.deltaTime * gameMinutesPerSecond); UpdateLighting(); }
         void UpdateLighting()
@@ -31,6 +52,7 @@ namespace FastFoodPrototype
             sun.transform.rotation=Quaternion.Euler(angle,-30,0);sun.intensity=daylight*1.3f;
             sun.color=Color.Lerp(new Color(1,.67f,.42f),new Color(1,.96f,.86f),Mathf.Clamp01(daylight*2));
             RenderSettings.ambientIntensity=.2f+daylight*.8f;
+            UpdateSky(daylight);
         }
         public void Advance(double amount)
         {
