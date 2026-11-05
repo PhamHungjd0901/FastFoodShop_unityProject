@@ -9,6 +9,7 @@ namespace FastFoodPrototype
         public float interactionDistance = 3f;
         public GridPlacement placement;
         public PurchasingComputer computer;
+        public PlayerActions actions;
         public KitchenStation Target { get; private set; }
 
         public void RefreshTarget()
@@ -25,7 +26,11 @@ namespace FastFoodPrototype
             if(StaffTaskUI.IsModal){Target=null;return;}
             RefreshTarget();
             if (placement && placement.IsPlacing || computer && computer.IsVisible) return;
-            if (Target && Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame) Target.Interact();
+            if (Keyboard.current == null || !Keyboard.current.eKey.wasPressedThisFrame) return;
+            // Góc nhìn thứ 3: mở/đóng cửa bằng động tác hai tay đẩy (PlayerActions), cửa bật ra khi tay chạm.
+            if (Target is InteractiveDoor door && actions && actions.isActiveAndEnabled) actions.PushDoor(door);
+            else if (Target) Target.Interact();
+            else if (actions && actions.isActiveAndEnabled && Cursor.lockState == CursorLockMode.Locked) actions.PushNearestDoor();
         }
     }
 }

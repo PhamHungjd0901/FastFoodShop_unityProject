@@ -164,7 +164,42 @@ Lưu vào `Assets/_Game/Models/Neighborhood/`. Unity tự phát hiện file mớ
 
 **Đã làm xong:** đèn đường có sẵn trong project, đặt bằng menu *Fast Food Prototype → Build Town Street Lamps*. Chi tiết xem mục *Đèn đường* trong `TOWN_README.md`. Lưu ý: vì đèn dùng lại `PandaMat.png` đã có trong project nên khi xuất FBX chọn Path Mode = **Strip Path** (không nhúng texture), tránh tạo bản sao texture; vật liệu URP gán ở prefab.
 
-### 5.7. Xuất hàng loạt bằng script
+### 5.7. Nhân vật người chơi góc nhìn thứ 3 (Adventure_Character)
+
+Người chơi trong `Restaurant_Stage4.unity` là nhân vật `Assets/Adventure_Character/Prefabs/Man_03.prefab`, camera đặt sau vai phải.
+
+| Phím | Hành động |
+| --- | --- |
+| W A S D | Đi bộ (1,6 m/s), nhân vật tự quay theo hướng đi |
+| Giữ Shift | Chạy (4 m/s) — dùng clip `HumanM@Run01_Forward` của gói Kevin Iglesias *Human Basic Motions FREE* |
+| Space | Nhảy / vượt chướng ngại phía trước (xem bảng dưới) |
+| Chuột | Xoay hướng nhìn; tâm màn hình là tia tương tác như trước |
+| E vào cửa | Nhân vật quay về phía cửa, hai tay đẩy ra, cửa bật mở về phía xa người đẩy (nhắm trượt vẫn mở được cửa gần trong 1,8 m) |
+| Click chuột trái | Đấm tay phải theo hướng ngắm; đứng yên thì đấm cả người, đang đi thì chỉ tay đấm, chân vẫn bước. Cú đấm đẩy vật có Rigidbody và gửi `OnPunched` cho vật bị trúng |
+
+Khi bấm Space, `PlayerActions` dò vật cản trong 1,3 m trước mặt (theo hướng đang đi, hoặc hướng nhân vật đang nhìn):
+
+| Vật cản (tính từ chân) | Động tác |
+| --- | --- |
+| Không có, hoặc thấp hơn 0,3 m | Nhảy thường (clip Jump/Fall/Land của Kevin Iglesias), cao khoảng 0,6 m |
+| 0,3 – 1,2 m (tới eo), dày ≤ 1 m, bên kia có chỗ đứng | **Vault**: tay trái chống lên mặt vật, hai chân đưa ngang qua rồi tiếp đất bên kia |
+| Cao hơn eo tới 2,6 m, dày ≤ 0,8 m (tường), bên kia có chỗ đứng | **Trèo qua**: với hai tay bám mép, đạp tường, kéo người lên đỉnh rồi nhảy xuống bên kia |
+| Cao hơn eo tới 2,6 m, dày hơn (bục, mái thấp) và trên đỉnh đủ chỗ | **Trèo lên** và đứng lại trên vật |
+| Cao hơn 2,6 m, hoặc bị chắn | Nhảy thường |
+
+Các ngưỡng nằm trong Inspector của `PlayerActions` (mục *Nhảy / vượt chướng ngại*). Animation vượt chướng ngại dựng cho vật mẫu (rào 0,9 m, tường 2,0 m). Trong game, quãng tiến và độ cao được co giãn theo vật thật, và IK ghim tay đúng mép vật.
+
+- **Animation làm bằng Blender:** script `ArtSource/Player/create_player_animations.py` mở `Man_Mesh.FBX` và dựng các action bằng IK tay/chân tự viết. Idle, Walk, PushDoor, Punch đứng tại chỗ; Vault, ClimbUp, ClimbDown có di chuyển thật của hông, Unity dùng làm root motion. Script lưu `ArtSource/Player/Player_Anims.blend` (có hai khối `REF_*` là vật cản mẫu để xem) và xuất `Assets/_Game/Models/Player/Player_Anims.fbx` (chỉ armature). Muốn chỉnh động tác: sửa các hàm `idle_specs / walk_specs / push_specs / punch_specs / vault_specs / climb_up_specs / climb_down_specs` (vị trí tay, chân, độ cúi người…) rồi chạy lại. Có thể chạy trong Blender đang mở (Scripting → mở file → Run Script) hoặc chạy nền:
+
+  ```bash
+  "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup --python ArtSource/Player/create_player_animations.py
+  ```
+
+  Hoặc mở `Player_Anims.blend`, chọn action trong Action Editor, chỉnh keyframe rồi xuất lại FBX (Armature, Add Leaf Bones tắt, Bake Animation → All Actions).
+- **Trong Unity:** menu *Fast Food Prototype → Build Third Person Player* sẽ: đổi vật liệu của gói nhân vật sang URP/Lit, đặt FBX animation là Humanoid, tạo `Assets/_Game/Animations/Player/PlayerThirdPerson.controller` (blend tree Idle/Walk/Run theo `Speed`; JumpStart → Fall → Land theo `Grounded`; Vault, ClimbUp → ClimbDown theo `ClimbOver`; trigger `Push`, `Punch`, `PunchMoving`, `Jump`, `Vault`, `ClimbUp`; lớp `ArmsActions` dùng mask chỉ tay + đầu; IK pass ở layer gốc). Menu cũng đặt Vault/Climb import với root motion (Y theo bàn chân), lưu đường cong tiến độ `RootT.z` của từng clip vào `PlayerActions`, rồi gắn nhân vật, `PlayerAnimatorRelay` và `PlayerActions` vào `Player` của scene đang mở. Camera `ThirdPersonCamera` có sẵn thì được giữ nguyên. Chạy lại menu sau mỗi lần xuất lại FBX.
+- Script liên quan: `Scripts/Player/FPSController.cs` (bật `thirdPerson`, nhảy, chạm đất), `ThirdPersonCamera.cs` (camera tránh xuyên tường), `PlayerActions.cs` (đấm, đẩy cửa, nhảy và vượt chướng ngại), `PlayerAnimatorRelay.cs` (chuyển root motion và IK từ Animator sang `PlayerActions`), `Interaction/InteractiveDoor.cs` (`OpenAwayFrom`).
+
+### 5.8. Xuất hàng loạt bằng script
 
 Khi có nhiều vật, có thể chạy Blender không giao diện để xuất tất cả `.blend` trong `ArtSource/Neighborhood/` ra FBX:
 
