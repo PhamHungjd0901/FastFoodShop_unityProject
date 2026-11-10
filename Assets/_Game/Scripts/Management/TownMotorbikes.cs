@@ -18,14 +18,21 @@ namespace FastFoodPrototype
         {
             float[] X = TownGrid.RoadX, Z = TownGrid.RoadZ; const float y = .12f;
             Vector3 P(int i, int j) => new Vector3(X[i], y, Z[j]);
-            var loops = new[]
+            // Loops round groups of blocks (column/row road indices i0..i1, j0..j1), each clockwise: north, east, south, west.
+            Vector3[] Loop(int i0, int j0, int i1, int j1) => new[] { P(i0, j0), P(i0, j1), P(i1, j1), P(i1, j0) };
+            // Only loops whose every side is a real road (the grid may leave segments out).
+            bool Drivable(int i0, int j0, int i1, int j1) =>
+                Enumerable.Range(j0, j1 - j0).All(j => TownGrid.HasRoadX(i0, j) && TownGrid.HasRoadX(i1, j)) &&
+                Enumerable.Range(i0, i1 - i0).All(i => TownGrid.HasRoadZ(i, j0) && TownGrid.HasRoadZ(i, j1));
+            var candidates = new[]
             {
-                new[] { P(1, 1), P(1, 2), P(2, 2), P(2, 1) }, // around the shop
-                new[] { P(1, 0), P(1, 1), P(2, 1), P(2, 0) }, // around the park
-                new[] { P(0, 0), P(0, 2), P(1, 2), P(1, 0) }, // cathedral and Bitexco
-                new[] { P(2, 0), P(2, 2), P(3, 2), P(3, 0) }, // palace, casino and tennis
-                new[] { P(0, 1), P(0, 3), P(3, 3), P(3, 1) }, // northern half, past the shop's front door
-            }.Select(c =>
+                (1, 2, 2, 3), // the shop's block
+                (0, 1, 3, 2), // the whole middle row
+                (0, 2, 3, 3), // the whole northern row
+                (0, 0, 1, 1), (1, 0, 2, 1), (2, 0, 3, 1), // southern blocks
+                (1, 1, 2, 2), (0, 1, 1, 3), (2, 1, 3, 3), // used when the middle row has its inner roads
+            };
+            var loops = candidates.Where(c => Drivable(c.Item1, c.Item2, c.Item3, c.Item4)).Select(c => Loop(c.Item1, c.Item2, c.Item3, c.Item4)).Select(c =>
             {
                 // Start and end mid-edge so the loop closes without a kink.
                 var start = (c[c.Length - 1] + c[0]) / 2;

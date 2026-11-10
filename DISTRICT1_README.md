@@ -3,27 +3,25 @@
 Scene: `Assets/_Game/Scenes/Restaurant_District1.unity` (bản sao của `Restaurant_Stage4`, nên Stage4 giữ nguyên).
 Công cụ dựng: menu **Fast Food Prototype > Build District 1 (Quận 1)**. Chạy lại được; mỗi lần chạy sẽ xoá bản cũ và dựng lại.
 
-## Bố cục (theo bản phác thảo thứ hai, hướng bắc ở trên)
+## Bố cục (hướng bắc ở trên)
 
-Quán phải giữ ô giữa lưới (xe tải, khách, NavMesh đều gắn vào đó), nên bản phác thảo được xếp quanh quán:
+Scene này có **lưới đường riêng** (component `TownLayout` trên nhóm `DISTRICT 1 / Quận 1`). Hàng giữa sâu 70 m và **không có đường cắt ngang**, nên Bitexco, Nhà thờ, công viên và Dinh liền thành một khu lớn. Toàn bộ cảnh Stage4 quanh bản đồ (block nhà kiểu Mỹ, hàng cây biên, nhà cao tầng nền) đã bị xóa; đường được dựng lại theo lưới mới. Quán, lối xe giao hàng, xe tải, cảnh sát, ô tô và người đi bộ vẫn chạy như cũ; scene Stage4 vẫn dùng lưới mặc định.
 
-| Khu (lưới 3×3) | Nội dung |
-|---|---|
-| A2, tây quán | Bitexco |
-| B2, giữa | **Quán** (không thay đổi) |
-| C2, đông quán | Từ đường trước quán lên phía bắc: hàng rong (xe bánh mì, xe nước, sạp thịt, phản gỗ, bảng menu, bàn ghế nhựa dưới dù), **Casino** (2 tầng, sảnh vàng, biển "CASINO"), **sân tennis** tự dựng (vạch, lưới, hàng rào, biển "SÂN TENNIS") |
-| A1, tây nam | Nhà thờ Đức Bà quay mặt về công viên, có bồn cỏ và tượng |
-| B1, trước quán | Công viên cây xanh: lối đi, đài phun nước, ghế đá, đèn đường, xe nước |
-| C1, đông nam | Dinh Độc Lập quay mặt về công viên |
-| A3, B3, C3 (trống trên bản vẽ) | Bãi cỏ, hàng cây, ghế đá, đèn đường |
-| Bên kia đường phía nam | Dãy nhà phố - cửa hàng (nửa tây: nhà low-poly và nhà ống, biển hiệu tiếng Việt, cột điện, xe máy đậu) và chung cư Bàu Cát 2 (nửa đông). Dãy này nằm sau tường vô hình của bản đồ: nhìn thấy từ đường nhưng không đi vào được |
-| Ngoài biên | Cụm nhà phố ở gần, chung cư Bàu Cát 2 phía sau |
+| Hàng | Tây | Giữa | Đông |
+|---|---|---|---|
+| Bắc | Bãi cỏ, hàng cây | **Cửa hàng của bạn** | Hàng rong → **Casino** → **sân tennis** |
+| Giữa (một khu liền) | **Bitexco** (bắc) và **Nhà thờ Đức Bà** (nam), quay về công viên | **Công viên lớn ~58 × 70 m** | **Dinh Độc Lập** quay về công viên, hàng rào có cổng |
+| Nam | Dãy cửa hàng quần áo - đồ ăn | Dãy cửa hàng quần áo - đồ ăn | **Chung cư** 10 tầng |
 
-**Xe máy chạy quanh phố:** 10 xe có người lái (một số chở thêm người), chạy theo 5 vòng quanh các khu, đi làn bên phải, bánh xe quay theo tốc độ (`Management/TownMotorbikes.cs`). Các vòng chạy theo chiều kim đồng hồ, nên trên đường vành ngoài xe máy đi làn trong, tránh làn của ô tô.
+**Công viên:** đường dạo lát gạch rộng 6 m chia công viên thành **nửa bắc và nửa nam**, đại lộ dọc rộng 3,5 m cắt ngang. Ở chính giữa là **quảng trường 22 × 22 m với đài phun nước 2 tầng**, 8 bồn hoa và ghế bao quanh. Mỗi nửa có các bãi cỏ trồng cây theo hàng, bồn hoa, ghế dọc đường dạo và đại lộ, đèn công viên dọc đường dạo.
 
-**Bầu trời:** skybox nắng xanh, 26 đám mây low-poly trôi chậm (`Management/CloudDrift.cs`). Scene này bắt đầu ngày lúc 9:00 thay vì 6:00, để vừa vào game đã có nắng.
+**Đèn đường:** dọc hai bên mọi con đường và dọc đường dạo trong công viên (luân phiên các mẫu trong gói Low-Poly Street Lights). Từ 18:00 đến 6:00 theo đồng hồ của quán, đèn bật sáng và bóng đèn phát sáng vàng (`Management/StreetLightNight.cs`).
 
-Đường, xe tải, xe cảnh sát, xe lưu thông và người đi bộ vẫn chạy như cũ. Các block nhà kiểu Mỹ và dãy nhà chân trời của Pandazole chỉ bị **tắt** (`TOWN / Street grid/Blocks`, `Map edge/Skyline`), không bị xoá.
+**Ghế ngồi:** dự án chưa có model ghế công viên, nên ghế đang dựng tạm (mặt và tựa gỗ, chân đá). Bỏ một model ghế vào `Assets/_Game/District1/Models/bench/` rồi dựng lại, builder sẽ tự thay.
+
+**Xe máy chạy quanh phố:** 10 xe có người lái (một số chở thêm người), chạy theo các vòng quanh khu (chỉ những vòng có đủ đường), đi làn bên phải (`Management/TownMotorbikes.cs`). Các vòng chạy theo chiều kim đồng hồ, nên trên đường vành ngoài xe máy đi làn trong, tránh làn của ô tô.
+
+**Bầu trời:** skybox nắng xanh, 26 đám mây low-poly trôi chậm, tối dần khi trời tối (`Management/CloudDrift.cs`). Scene này bắt đầu ngày lúc 9:00.
 
 ## Model Sketchfab
 
@@ -34,14 +32,12 @@ Cách tải tự động: xem đầu file `Tools/District1/download_sketchfab_mo
 | key | Model | Kích thước đặt |
 |---|---|---|
 | bitexco | Bitexco Financial Tower | cao 55 m |
-| nha-tho | Notre-Dame Cathedral Basilica of Saigon | dài 17 m (vừa block vuông 20 m) |
-| dinh-doc-lap | Dinh Doc Lap Independence Palace | dài 19 m (ẩn phông trời, bồn hoa vòng xoay, đĩa nền) |
+| nha-tho | Notre-Dame Cathedral Basilica of Saigon | dài 22 m (chung khu với Bitexco) |
+| dinh-doc-lap | Dinh Doc Lap Independence Palace | dài 32 m (ẩn phông trời, bồn hoa vòng xoay, đĩa nền) |
 | water-tank | Water Tank | cao 1,4 m (chỉ 4 cái dùng model, vì model ~220k mặt) |
 | electric-pole | Vietnam Electric Pole (thực ra là tủ điện RMU) | cao 2,2 m, mỗi khu phố 1 tủ; cột điện dựng tạm bằng khối |
 | street-light | Various Low-Poly Street Lights | cao 6 m, lần lượt dùng các mẫu đèn trong gói; quanh công viên, quảng trường và dọc mặt phố phía quán |
 | house-2 … house-5 | Low Poly (2 Floors) Vietnamese (Urban) House [Game Ready] | giữ kích thước gốc (rộng ~4,5 m, cao 7,6–11 m) |
-| house-1 | Vietnamese house (cả một cụm nhà phố) | cao 10 m, chỉ làm nền ngoài biên |
-| apartment | Chung cư Bàu Cát 2 | cao 32 m, nền ngoài biên |
 | plastic-chairs | Dirty Plastic Chairs & Tables | cao 0,95 m |
 | drink-cart | Street soft drink Vietnam | 1,8 m |
 | banh-mi-cart | BanhMi Cart | 1,8 m |

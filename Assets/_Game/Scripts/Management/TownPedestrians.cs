@@ -52,14 +52,18 @@ namespace FastFoodPrototype
             void TryLink(int a, int b, bool crossing = false) { if (a >= 0 && b >= 0) Link(a, b, crossing); }
             for (int i = 0; i < nx; i++) for (int j = 0; j < nz; j++) for (int s = 0; s < 2; s++)
             {
-                if (j + 1 < nz) TryLink(corner[i, j, s, 1], corner[i, j + 1, s, 0]);
-                if (i + 1 < nx) TryLink(corner[i, j, 1, s], corner[i + 1, j, 0, s]);
+                // No sidewalk where the grid leaves a road out (e.g. a park spanning a row of blocks).
+                if (j + 1 < nz && TownGrid.HasRoadX(i, j)) TryLink(corner[i, j, s, 1], corner[i, j + 1, s, 0]);
+                if (i + 1 < nx && TownGrid.HasRoadZ(i, j)) TryLink(corner[i, j, 1, s], corner[i + 1, j, 0, s]);
                 TryLink(corner[i, j, 0, s], corner[i, j, 1, s], true);
                 TryLink(corner[i, j, s, 0], corner[i, j, s, 1], true);
             }
             // The shop's front sidewalk gets a node at the door, and the door itself is the last node of a customer's walk.
-            int west = corner[1, 1, 1, 1], east = corner[2, 1, 0, 1];
+            // The front road is the one nearest the shop front; the door lies between the two roads either side of it.
             Vector3 door = director.entrance;
+            int fj = Enumerable.Range(0, nz).OrderBy(j => Mathf.Abs(TownGrid.RoadZ[j] - shopFrontZ)).First();
+            int wi = Enumerable.Range(0, nx - 1).Last(i => TownGrid.RoadX[i] < door.x);
+            int west = corner[wi, fj, 1, 1], east = corner[wi + 1, fj, 0, 1];
             shopFront = Node(new Vector3(door.x, y, shopFrontZ));
             links[west].Remove(east); links[east].Remove(west); Link(west, shopFront); Link(shopFront, east);
             shopDoor = Node(new Vector3(door.x, door.y, door.z)); Link(shopFront, shopDoor);

@@ -12,11 +12,12 @@ using Object = UnityEngine.Object;
 namespace FastFoodPrototype.Editor
 {
     // Rebuilds the town around the shop as a small corner of District 1 (Quận 1, TP.HCM), following the user's sketch.
-    // The shop keeps its block in the middle of the 3×3 grid, so the sketch is laid around it:
-    //   middle row: Bitexco (west) · the shop · street food, casino and tennis court (east)
-    //   south row:  cathedral (west) · park in front of the shop · Independence Palace (east)
-    //   beyond the south road: tube houses and shops (west half) and an apartment block (east half)
-    //   north row (empty on the sketch): trees and street lights.
+    // This scene uses its own street grid (TownLayout). The middle row has no inner roads, so it is one large block:
+    //   north row:  trees · the shop · street food, casino and tennis court
+    //   middle row: Bitexco and the cathedral | the big park (~58 × 70 m) with its fountain | Independence Palace
+    //   south row:  clothes and food shops · clothes and food shops · apartment tower
+    // The Stage 4 town around the map (US-style blocks, tree line, skyline) is removed.
+    //   Street lights line every road and switch on at night (StreetLightNight).
     // Roads, traffic, pedestrians, truck and police routes are kept; motorbike riders loop the streets.
     // Each landmark/prop uses the Sketchfab model in Assets/_Game/District1/Models/<key>/ when present,
     // otherwise a simple placeholder, so the scene can be rebuilt as models arrive.
@@ -40,9 +41,9 @@ namespace FastFoodPrototype.Editor
         static readonly Dictionary<string, Slot> Slots = new[]
         {
             S("bitexco", "Bitexco Financial Tower", Fit.Height, 55),
-            S("nha-tho", "Nhà thờ Đức Bà", Fit.Footprint, 17),
+            S("nha-tho", "Nhà thờ Đức Bà", Fit.Footprint, 22),
             // Its sky backdrop, 158 m roundabout garden and ground discs are hidden so only the palace is placed.
-            S("dinh-doc-lap", "Dinh Độc Lập", Fit.Footprint, 19, hide: new[] { "Object_33", "Object_9", "Object_10", "Object_11" }),
+            S("dinh-doc-lap", "Dinh Độc Lập", Fit.Footprint, 32, hide: new[] { "Object_33", "Object_9", "Object_10", "Object_11" }),
             S("water-tank", "Bồn nước inox", Fit.Height, 1.4f),
             // The Sketchfab "Vietnam Electric Pole" is a street-side electrical cabinet (tủ RMU); poles are built from primitives.
             S("electric-pole", "Tủ điện", Fit.Height, 2.2f),
@@ -56,6 +57,8 @@ namespace FastFoodPrototype.Editor
             S("chalkboard-sign", "Bảng menu", Fit.Height, 1.1f, variant: true),
             S("paper-cup", "Ly giấy", Fit.Height, .12f),
             S("phone", "Điện thoại", Fit.Height, .15f),
+            // No bench model yet: drop one into Models/bench and rebuild.
+            S("bench", "Ghế công viên", Fit.Footprint, 1.7f),
             // Houses already modelled in metres keep their own size; their shopfronts face +z.
             S("house-2", "Nhà phố low-poly A", Fit.Native, 1),
             S("house-3", "Nhà phố low-poly B", Fit.Native, 1),
@@ -72,10 +75,11 @@ namespace FastFoodPrototype.Editor
 
         static readonly string[] Shops =
         {
-            "PHỞ HÀ NỘI", "CƠM TẤM SÀI GÒN", "TẠP HÓA MINH ANH", "BÁNH MÌ CÔ BA", "CÀ PHÊ VỢT", "SỬA XE MÁY",
-            "NHÀ THUỐC TÂM AN", "TIỆM VÀNG KIM PHÁT", "TRÀ SỮA", "HỦ TIẾU NAM VANG", "BÚN BÒ HUẾ", "SIM SỐ ĐẸP",
-            "LÀM TÓC - GỘI ĐẦU", "KHÁCH SẠN SAO MAI", "QUÁN NHẬU 79", "PHOTO - IN ẤN", "ỐC ĐÊM", "BÁNH CANH CUA",
-            "GẠO - NƯỚC MẮM", "NHÀ SÁCH", "XÔI GÀ", "CHÈ BA MIỀN", "KARAOKE", "BÚN THỊT NƯỚNG",
+            // Clothes and food shops alternate along the southern streets.
+            "THỜI TRANG NỮ", "PHỞ HÀ NỘI", "SHOP QUẦN ÁO", "CƠM TẤM SÀI GÒN", "GIÀY DÉP", "BÁNH MÌ CÔ BA",
+            "ÁO DÀI MAY SẴN", "BÚN BÒ HUẾ", "ĐỒ JEAN", "TRÀ SỮA", "THỜI TRANG NAM", "HỦ TIẾU NAM VANG",
+            "TÚI XÁCH - BALO", "BÁNH CANH CUA", "ĐỒ THỂ THAO", "XÔI GÀ", "ĐỒ TRẺ EM", "CHÈ BA MIỀN",
+            "SHOP ĐỒ SI", "BÚN THỊT NƯỚNG", "PHỤ KIỆN", "ỐC ĐÊM", "ĐỒ NGỦ", "LẨU DÊ",
         };
 
         static Transform root;
@@ -98,120 +102,224 @@ namespace FastFoodPrototype.Editor
             }
             var expansion = GameObject.Find("Neighborhood Expansion");
             if (!expansion) throw new InvalidOperationException("Scene has no Neighborhood Expansion.");
-            var town = expansion.transform.Cast<Transform>().FirstOrDefault(t => t.name == TownStreetBuilder.RootName);
-            if (!town) throw new InvalidOperationException("Run Fast Food Prototype > Build Town Street Grid first.");
-            // The town's US-style blocks and skyline are switched off, not deleted, so they can be compared or restored.
-            foreach (var path in new[] { "Blocks", "Map edge/Skyline" }) { var t = town.Find(path); if (t) t.gameObject.SetActive(false); }
-            foreach (var old in expansion.transform.Cast<Transform>().Where(t => t.name == RootName).ToArray()) Object.DestroyImmediate(old.gameObject);
+            // The scene's own grid: a 70 m deep middle row without inner roads, so the park can be large.
+            TownGrid.Use(GridX, GridZ, NoRoadX);
+            try { BuildOnGrid(expansion); }
+            finally { TownGrid.Reset(); }
+        }
+
+        public static readonly float[] GridX = { -61.25f, -21.25f, 18.75f, 58.75f };
+        public static readonly float[] GridZ = { -118.75f, -88.75f, -8.75f, 41.25f };
+        // The two inner north-south roads stop at the middle row.
+        static readonly (int, int)[] NoRoadX = { (1, 1), (2, 1) };
+        static readonly List<Light> nightLights = new List<Light>();
+        static readonly List<Renderer> lamps = new List<Renderer>();
+
+        static void BuildOnGrid(GameObject expansion)
+        {
+            // The Stage 4 town (street grid, US-style blocks, tree line, skyline) goes; this scene builds its own roads.
+            foreach (var old in expansion.transform.Cast<Transform>().Where(t => t.name == TownStreetBuilder.RootName || t.name == RootName).ToArray()) Object.DestroyImmediate(old.gameObject);
+            var city = expansion.transform.Cast<Transform>().First(t => t.name.StartsWith("NEIGHBORHOOD"));
 
             Directory.CreateDirectory(MatDir); Directory.CreateDirectory(ModelDir); AssetDatabase.Refresh();
             font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
-            rng = new System.Random(1975); used.Clear(); shopIndex = 0; lightIndex = 0;
+            rng = new System.Random(1975); used.Clear(); shopIndex = 0; lightIndex = 0; nightLights.Clear(); lamps.Clear();
             root = Child(RootName, expansion.transform);
+            var layout = root.gameObject.AddComponent<TownLayout>(); layout.roadX = (float[])GridX.Clone(); layout.roadZ = (float[])GridZ.Clone();
+            layout.noRoadX = NoRoadX.Select(g => new Vector2Int(g.Item1, g.Item2)).ToArray();
 
             float[] X = TownGrid.RoadX, Z = TownGrid.RoadZ;
             Rect Block(int col, int row) => Rect.MinMaxRect(X[col] + HalfRoad, Z[row] + HalfRoad, X[col + 1] - HalfRoad, Z[row + 1] - HalfRoad);
+            var ground = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault(t => t.name == "Concrete Plane" && t.gameObject.activeSelf);
+            if (ground) { ground.position = new Vector3((X[0] + X[3]) / 2, -.14f, (Z[0] + Z[3]) / 2); ground.localScale = new Vector3(20, 1, 20); }
+            Roads(Child("Đường phố", root), city);
+            MapWalls(Child("Tường biên vô hình", root), X[0] - HalfRoad, X[3] + HalfRoad, Z[0] - HalfRoad, Z[3] + HalfRoad);
 
-            Bitexco(Child("Bitexco", root), Block(0, 1));
-            Cathedral(Child("Nhà thờ Đức Bà", root), Block(0, 0));
-            Park(Child("Công viên cây xanh", root), Block(1, 0));
-            Palace(Child("Dinh Độc Lập", root), Block(2, 0));
-            EastStrip(Child("Hàng rong - Casino - Sân tennis", root), Block(2, 1));
-            var green = Child("Cây xanh phía bắc", root);
-            for (int c = 0; c < 3; c++) GreenBlock(Child("Khu cây xanh " + "ABC"[c] + "3", green), Block(c, 2));
-            SouthStreet(Child("Khu phố nhà - cửa hàng & chung cư", root), town, X[0] - HalfRoad, X[3] + HalfRoad, Z[0] - HalfRoad);
-            Skyline(Child("Cao ốc xa", root), X[0] - HalfRoad, X[3] + HalfRoad, Z[0] - HalfRoad, Z[3] + HalfRoad);
+            // North row: trees · shop · street food, casino, tennis.
+            GreenBlock(Child("Cây xanh cạnh quán", root), Block(0, 2));
+            EastStrip(Child("Hàng rong - Casino - Sân tennis", root), Block(2, 2));
+            // Middle row, one block from the west road to the east road: landmarks either side of the big park.
+            var middle = Rect.MinMaxRect(X[0] + HalfRoad, Z[1] + HalfRoad, X[3] - HalfRoad, Z[2] - HalfRoad);
+            const float side = 26;
+            BitexcoAndCathedral(Child("Bitexco - Nhà thờ Đức Bà", root), Rect.MinMaxRect(middle.xMin, middle.yMin, middle.xMin + side, middle.yMax));
+            Park(Child("Công viên cây xanh", root), Rect.MinMaxRect(middle.xMin + side, middle.yMin, middle.xMax - side, middle.yMax));
+            Palace(Child("Dinh Độc Lập", root), Rect.MinMaxRect(middle.xMax - side, middle.yMin, middle.xMax, middle.yMax));
+            // South row: shops · shops · apartments.
+            var streets = Child("Khu phố cửa hàng quần áo - đồ ăn", root);
+            ShopRows(Child("Phố A", streets), Block(0, 0));
+            ShopRows(Child("Phố B", streets), Block(1, 0));
+            ApartmentTower(Child("Chung cư", root), Block(2, 0));
+            // Street lights along both sides of every road (not on the shop's own block).
+            var lights = Child("Đèn đường", root);
+            foreach (var r in new[] { Block(0, 2), Block(2, 2), middle, Block(0, 0), Block(1, 0), Block(2, 0) }) RoadLights(lights, r);
             Riders(Child("Xe máy chạy quanh phố", root), 10);
             Sky(Child("Bầu trời / Mây", root));
+            // Park lamps were added by Park(); hand every light to the night switch.
+            var night = lights.gameObject.AddComponent<StreetLightNight>();
+            night.lights = nightLights.ToArray(); night.lamps = lamps.ToArray(); night.dayLamps = lamps.Select(r => r.sharedMaterial).ToArray();
+            night.nightLamp = Mat("Đèn đường sáng", new Color(1, .88f, .55f), 0, unlit: true);
 
             AssetDatabase.SaveAssets();
             EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene()); EditorSceneManager.SaveScene(SceneManager.GetActiveScene());
             var missing = Slots.Keys.Where(k => !Source(k)).ToArray();
-            Debug.Log($"District 1 built in {ScenePath}. Models found: {Slots.Count - missing.Length}/{Slots.Count}." +
+            Debug.Log($"District 1 built in {ScenePath}: {nightLights.Count} street lights. Models found: {Slots.Count - missing.Length}/{Slots.Count}." +
                       (missing.Length > 0 ? " Placeholders for: " + string.Join(", ", missing) : ""));
         }
 
-        // ---------- Areas ----------
+        // Pandazole road tiles (10 m) along every grid line that has a road, with crossings, T-junctions and corners
+        // chosen from which directions continue. The shop's original road tiles on these spots are replaced.
+        static void Roads(Transform p, Transform city)
+        {
+            float[] X = TownGrid.RoadX, Z = TownGrid.RoadZ;
+            var spots = new Dictionary<Vector2Int, int>(); // bit flags: 1 west, 2 east, 4 south, 8 north
+            Vector2Int Key(float x, float z) => new Vector2Int(Mathf.RoundToInt(x * 100), Mathf.RoundToInt(z * 100));
+            void Mark(float x, float z, int flags) { var k = Key(x, z); spots.TryGetValue(k, out int f); spots[k] = f | flags; }
+            for (int i = 0; i < X.Length; i++) for (int j = 0; j + 1 < Z.Length; j++)
+            {
+                if (!TownGrid.HasRoadX(i, j)) continue;
+                int n = Mathf.RoundToInt((Z[j + 1] - Z[j]) / 10);
+                for (int k = 0; k <= n; k++) Mark(X[i], Z[j] + k * 10, (k > 0 ? 4 : 0) | (k < n ? 8 : 0));
+            }
+            for (int j = 0; j < Z.Length; j++) for (int i = 0; i + 1 < X.Length; i++)
+            {
+                if (!TownGrid.HasRoadZ(i, j)) continue;
+                int n = Mathf.RoundToInt((X[i + 1] - X[i]) / 10);
+                for (int k = 0; k <= n; k++) Mark(X[i] + k * 10, Z[j], (k > 0 ? 1 : 0) | (k < n ? 2 : 0));
+            }
+            foreach (var t in city.Cast<Transform>().Where(t => t.name.StartsWith("Env_Road_Cross") || t.name.StartsWith("Env_Road_Straight")).ToArray())
+                if (spots.ContainsKey(Key(Mathf.Round(t.position.x * 4) / 4, Mathf.Round(t.position.z * 4) / 4)) || spots.Keys.Any(k => Mathf.Abs(k.x / 100f - t.position.x) < 1 && Mathf.Abs(k.y / 100f - t.position.z) < 1))
+                    Object.DestroyImmediate(t.gameObject);
+            foreach (var kv in spots)
+            {
+                var at = new Vector3(kv.Key.x / 100f, -.1f, kv.Key.y / 100f); int f = kv.Value;
+                bool west = (f & 1) != 0, east = (f & 2) != 0, south = (f & 4) != 0, north = (f & 8) != 0;
+                int open = (west ? 1 : 0) + (east ? 1 : 0) + (south ? 1 : 0) + (north ? 1 : 0);
+                // Tile yaw: the T piece is closed to -z and the corner opens to +x/+z at 0° (as in TownStreetBuilder).
+                if (open == 4) CityProp("Env_Road_Cross_01", p, at, 0);
+                else if (open == 3) CityProp("Env_Road_Side_02", p, at, !south ? 0 : !west ? 90 : !north ? 180 : 270);
+                else if (north && south) CityProp("Env_Road_Straight_01", p, at, 90);
+                else if (west && east) CityProp("Env_Road_Straight_01", p, at, 0);
+                else CityProp("Env_Road_Cornor_01", p, at, east && north ? 0 : east && south ? 90 : west && south ? 180 : 270);
+            }
+        }
 
+        // Invisible walls just past the outer sidewalks; Ignore Raycast keeps them out of interaction rays.
+        static void MapWalls(Transform p, float x0, float x1, float z0, float z1)
+        {
+            p.gameObject.layer = 2;
+            void Wall(Vector3 c, Vector3 size) { var box = p.gameObject.AddComponent<BoxCollider>(); box.center = c; box.size = size; }
+            Wall(new Vector3(x0 - .5f, 4, (z0 + z1) / 2), new Vector3(1, 8, z1 - z0 + 2)); Wall(new Vector3(x1 + .5f, 4, (z0 + z1) / 2), new Vector3(1, 8, z1 - z0 + 2));
+            Wall(new Vector3((x0 + x1) / 2, 4, z0 - .5f), new Vector3(x1 - x0 + 2, 8, 1)); Wall(new Vector3((x0 + x1) / 2, 4, z1 + .5f), new Vector3(x1 - x0 + 2, 8, 1));
+        }
+
+        // ---------- Areas ----------        // ---------- Areas ----------
+
+        // The big park: a wide east-west promenade splits it into a north and a south half, a north-south avenue crosses it,
+        // and a two-tier fountain on a paved square stands where they meet. Each half has lawns with rows of trees,
+        // flower beds, benches along the walks and lamps that light up at night.
         static void Park(Transform p, Rect a)
         {
             Pad(p, a, Mat("Cỏ công viên", new Color(.36f, .58f, .27f)));
-            var path = Mat("Lối đi công viên", new Color(.78f, .72f, .62f));
-            // Paths: a ring just inside the edge plus a cross through the middle.
-            float w = 2f, inset = 2.2f;
+            var path = Mat("Lối đi công viên", new Color(.78f, .72f, .62f)); var stone = Mat("Đá xám", new Color(.72f, .72f, .7f));
+            var paving = Mat("Gạch quảng trường", new Color(.74f, .71f, .66f));
+            float promenade = 6, avenue = 3.5f, inset = 2, w = 2.2f, plaza = 22;
             Rect ring = Rect.MinMaxRect(a.xMin + inset, a.yMin + inset, a.xMax - inset, a.yMax - inset);
-            Box(p, "Lối đi", new Vector3(ring.center.x, Kerb + .02f, ring.yMin), new Vector3(ring.width + w, .04f, w), path);
-            Box(p, "Lối đi", new Vector3(ring.center.x, Kerb + .02f, ring.yMax), new Vector3(ring.width + w, .04f, w), path);
-            Box(p, "Lối đi", new Vector3(ring.xMin, Kerb + .02f, ring.center.y), new Vector3(w, .04f, ring.height + w), path);
-            Box(p, "Lối đi", new Vector3(ring.xMax, Kerb + .02f, ring.center.y), new Vector3(w, .04f, ring.height + w), path);
-            Box(p, "Lối đi", new Vector3(a.center.x, Kerb + .02f, a.center.y), new Vector3(a.width, .04f, w), path);
-            Box(p, "Lối đi", new Vector3(a.center.x, Kerb + .02f, a.center.y), new Vector3(w, .04f, a.height), path);
-            // Fountain at the crossing.
-            var stone = Mat("Đá xám", new Color(.72f, .72f, .7f));
-            Cyl(p, "Đài phun nước", new Vector3(a.center.x, Kerb + .25f, a.center.y), new Vector3(5, .25f, 5), stone, true);
-            Cyl(p, "Mặt nước", new Vector3(a.center.x, Kerb + .52f, a.center.y), new Vector3(4.4f, .02f, 4.4f), Mat("Nước", new Color(.35f, .6f, .8f), .9f));
-            Cyl(p, "Trụ đài", new Vector3(a.center.x, Kerb + 1.2f, a.center.y), new Vector3(.6f, .7f, .6f), stone);
-            // Trees fill the four lawns between the paths; benches face the cross paths.
-            var trees = Child("Cây xanh", p); int n = 0;
-            foreach (float qx in new[] { -1f, 1f }) foreach (float qz in new[] { -1f, 1f })
+            Box(p, "Lối đi vòng", new Vector3(ring.center.x, Kerb + .02f, ring.yMin), new Vector3(ring.width + w, .04f, w), path);
+            Box(p, "Lối đi vòng", new Vector3(ring.center.x, Kerb + .02f, ring.yMax), new Vector3(ring.width + w, .04f, w), path);
+            Box(p, "Lối đi vòng", new Vector3(ring.xMin, Kerb + .02f, ring.center.y), new Vector3(w, .04f, ring.height + w), path);
+            Box(p, "Lối đi vòng", new Vector3(ring.xMax, Kerb + .02f, ring.center.y), new Vector3(w, .04f, ring.height + w), path);
+            Box(p, "Đường dạo chia đôi công viên", new Vector3(a.center.x, Kerb + .025f, a.center.y), new Vector3(a.width, .04f, promenade), paving);
+            Box(p, "Đại lộ dọc", new Vector3(a.center.x, Kerb + .025f, a.center.y), new Vector3(avenue, .04f, a.height), paving);
+
+            // The fountain square in the middle of the park.
+            var c = new Vector3(a.center.x, Kerb, a.center.y);
+            Box(p, "Quảng trường đài phun nước", c + new Vector3(0, .03f, 0), new Vector3(plaza, .04f, plaza), paving);
+            Cyl(p, "Bồn đài phun nước", c + new Vector3(0, .35f, 0), new Vector3(12, .35f, 12), stone, true);
+            Cyl(p, "Mặt nước", c + new Vector3(0, .72f, 0), new Vector3(11.2f, .02f, 11.2f), Mat("Nước", new Color(.35f, .6f, .8f), .9f));
+            Cyl(p, "Trụ đài", c + new Vector3(0, 1.8f, 0), new Vector3(1.2f, 1.1f, 1.2f), stone);
+            Cyl(p, "Bồn tầng trên", c + new Vector3(0, 3, 0), new Vector3(4.5f, .15f, 4.5f), stone);
+            Cyl(p, "Nước tầng trên", c + new Vector3(0, 3.16f, 0), new Vector3(4.1f, .02f, 4.1f), Mat("Nước", new Color(.35f, .6f, .8f), .9f));
+            Cyl(p, "Vòi nước", c + new Vector3(0, 4.2f, 0), new Vector3(.35f, 1.1f, .35f), Mat("Tia nước", new Color(.75f, .88f, 1f), .9f));
+            var flowers = new[] { Mat("Hoa đỏ", new Color(.85f, .15f, .2f)), Mat("Hoa vàng", new Color(.98f, .8f, .15f)), Mat("Hoa tím", new Color(.6f, .3f, .75f)) };
+            for (int k = 0; k < 8; k++)
             {
-                Rect lawn = Rect.MinMaxRect(qx < 0 ? ring.xMin + w : a.center.x + w, qz < 0 ? ring.yMin + w : a.center.y + w, qx < 0 ? a.center.x - w : ring.xMax - w, qz < 0 ? a.center.y - w : ring.yMax - w);
-                for (float x = lawn.xMin + 1.5f; x <= lawn.xMax - 1f; x += 4.5f)
-                    for (float z = lawn.yMin + 1.2f; z <= lawn.yMax - 1f; z += 4f)
-                        if (Vector2.Distance(new Vector2(x, z), a.center) > 4.5f)
-                            CityProp(n % 3 == 2 ? "Prop_Bush_0" + (n % 2 + 1) : "Prop_Tree_0" + (n % 8 + 1), trees, new Vector3(x + Jitter(.6f), Kerb, z + Jitter(.6f)), (float)rng.NextDouble() * 360, n++ % 3 == 2 ? null : (float?)6.5f);
+                float ang = k * 45 + 22.5f; var dir = Quaternion.Euler(0, ang, 0) * Vector3.forward;
+                Box(p, "Bồn hoa quanh đài", c + dir * 8.6f + new Vector3(0, .2f, 0), new Vector3(2.2f, .4f, 2.2f), flowers[k % 3], true);
             }
-            var benches = Child("Ghế đá", p);
-            foreach (float s in new[] { -1f, 1f })
+            var plazaBenches = Child("Ghế quanh đài phun nước", p);
+            foreach (var d in new[] { Vector3.forward, Vector3.back, Vector3.left, Vector3.right })
+                foreach (float o in new[] { -3.2f, 3.2f })
+                    Bench(plazaBenches, c + d * 9.6f + Vector3.Cross(Vector3.up, d) * o, Quaternion.LookRotation(-d).eulerAngles.y);
+
+            var parkLamps = Child("Đèn công viên", p);
+            foreach (float side in new[] { -1f, 1f })
             {
-                Bench(benches, new Vector3(a.center.x + s * 7, Kerb, a.center.y + 1.6f), 180);
-                Bench(benches, new Vector3(a.center.x + s * 7, Kerb, a.center.y - 1.6f), 0);
-                Bench(benches, new Vector3(a.center.x + 1.6f, Kerb, a.center.y + s * 5.5f), 270);
+                var half = Child(side < 0 ? "Nửa công viên phía nam" : "Nửa công viên phía bắc", p);
+                float z0 = side < 0 ? ring.yMin + w : a.center.y + promenade / 2, z1 = side < 0 ? a.center.y - promenade / 2 : ring.yMax - w;
+                float edgeOfWalk = side < 0 ? z1 : z0;
+                var trees = Child("Cây xanh", half); int n = side < 0 ? 0 : 3;
+                foreach (float sx in new[] { -1f, 1f })
+                {
+                    float x0 = sx < 0 ? ring.xMin + w : a.center.x + avenue / 2, x1 = sx < 0 ? a.center.x - avenue / 2 : ring.xMax - w;
+                    for (float x = x0 + 2.2f; x <= x1 - 1.5f; x += 5.2f)
+                        for (float z = z0 + 2.2f; z <= z1 - 1.5f; z += 5.2f)
+                        {
+                            if (Mathf.Abs(x - c.x) < plaza / 2 + 1.5f && Mathf.Abs(z - c.z) < plaza / 2 + 1.5f) continue;   // fountain square
+                            if (Mathf.Abs(z - edgeOfWalk) < 2.8f || Mathf.Abs(x - (sx < 0 ? x1 : x0)) < 2.2f) continue;    // bench lines
+                            CityProp(n % 5 == 4 ? "Prop_Bush_0" + (n % 2 + 1) : "Prop_Tree_0" + (n % 8 + 1), trees, new Vector3(x + Jitter(.8f), Kerb, z + Jitter(.8f)), (float)rng.NextDouble() * 360, n++ % 5 == 4 ? null : (float?)(6 + (float)rng.NextDouble() * 2.5f));
+                        }
+                    // Flower beds at the outer corners of each lawn.
+                    Box(half, "Bồn hoa", new Vector3((sx < 0 ? x0 : x1) + sx * -2.5f, Kerb + .15f, (side < 0 ? z0 : z1) - side * -2), new Vector3(3, .3f, 2), flowers[(int)(sx + side + 3) % 3], true);
+                }
+                // Benches and lamps along the promenade, facing it; benches along the avenue too.
+                var benches = Child("Ghế ngồi", half);
+                float bz = edgeOfWalk + side * .7f;
+                for (float x = ring.xMin + 3; x <= ring.xMax - 3; x += 5)
+                {
+                    if (Mathf.Abs(x - c.x) < plaza / 2 + 1) continue;
+                    Bench(benches, new Vector3(x, Kerb, bz), side < 0 ? 0 : 180);
+                }
+                for (float x = ring.xMin + 5.5f; x <= ring.xMax - 5; x += 10)
+                    if (Mathf.Abs(x - c.x) > plaza / 2 + 1) StreetLight(parkLamps, new Vector3(x, Kerb, edgeOfWalk + side * .3f), side < 0 ? 180 : 0);
+                foreach (float sx in new[] { -1f, 1f })
+                    for (float z = (side < 0 ? z0 : c.z + plaza / 2) + 3; z <= (side < 0 ? c.z - plaza / 2 : z1) - 2; z += 6)
+                        Bench(benches, new Vector3(c.x + sx * (avenue / 2 + .7f), Kerb, z), sx < 0 ? 90 : 270);
             }
-            // Street lights around the park, a drink seller at the south-west corner.
-            var lights = Child("Đèn đường", p);
-            for (float x = a.xMin + 1; x <= a.xMax - 1; x += 10) { StreetLight(lights, new Vector3(x, Kerb, a.yMin + .5f), 180); StreetLight(lights, new Vector3(x, Kerb, a.yMax - .5f), 0); }
-            for (float z = a.yMin + 6; z <= a.yMax - 6; z += 10) { StreetLight(lights, new Vector3(a.xMin + .5f, Kerb, z), 270); StreetLight(lights, new Vector3(a.xMax - .5f, Kerb, z), 90); }
-            var corner = new Vector3(a.xMin + 3.5f, Kerb, a.yMin + 1.2f);
-            Prop("drink-cart", p, corner, 180, DrinkCartPlaceholder);
-            Prop("plastic-chairs", p, corner + new Vector3(3, 0, .6f), 0, ChairsPlaceholder);
+            var corner = new Vector3(a.xMin + 4, Kerb, a.yMax - 1.4f);
+            Prop("drink-cart", p, corner, 0, DrinkCartPlaceholder);
+            Prop("plastic-chairs", p, corner + new Vector3(4, 0, -1.4f), 0, ChairsPlaceholder);
         }
 
-        static void Bitexco(Transform p, Rect a)
+        // West of the park: Bitexco on the northern half, the cathedral on the southern half, both facing the park.
+        static void BitexcoAndCathedral(Transform p, Rect a)
         {
             Pad(p, a, Mat("Gạch quảng trường", new Color(.74f, .71f, .66f)));
-            Prop("bitexco", p, new Vector3(a.center.x, Kerb, a.center.y), 90, BitexcoPlaceholder);
-            Planters(p, a);
-        }
-
-        static void Cathedral(Transform p, Rect a)
-        {
-            Pad(p, a, Mat("Gạch quảng trường", new Color(.74f, .71f, .66f)));
-            // The facade faces east, across the road to the park, with a lawn and the statue on the forecourt.
-            Prop("nha-tho", p, new Vector3(a.center.x - 1.2f, Kerb, a.center.y), 90, CathedralPlaceholder);
-            var lawn = Mat("Cỏ công viên", new Color(.36f, .58f, .27f));
-            Box(p, "Bồn cỏ", new Vector3(a.xMax - 1.4f, Kerb + .1f, a.center.y), new Vector3(2f, .2f, 7), lawn, true);
-            var white = Mat("Tượng trắng", new Color(.93f, .93f, .9f));
-            Box(p, "Bệ tượng", new Vector3(a.xMax - 1.4f, Kerb + .7f, a.center.y), new Vector3(1.1f, 1.2f, 1.1f), white, true);
+            Prop("bitexco", p, new Vector3(a.center.x, Kerb, a.yMax - a.height / 4), 90, BitexcoPlaceholder);
+            var c = new Vector3(a.center.x - 1.5f, Kerb, a.yMin + a.height / 4);
+            Prop("nha-tho", p, c, 90, CathedralPlaceholder);
+            var lawn = Mat("Cỏ công viên", new Color(.36f, .58f, .27f)); var white = Mat("Tượng trắng", new Color(.93f, .93f, .9f));
+            Box(p, "Bồn cỏ", new Vector3(a.xMax - 1.6f, Kerb + .1f, c.z), new Vector3(2.4f, .2f, 9), lawn, true);
+            Box(p, "Bệ tượng", new Vector3(a.xMax - 1.6f, Kerb + .7f, c.z), new Vector3(1.2f, 1.2f, 1.2f), white, true);
             var statue = GameObject.CreatePrimitive(PrimitiveType.Capsule); statue.name = "Tượng Đức Mẹ (tạm)"; statue.transform.SetParent(p, false);
-            statue.transform.position = new Vector3(a.xMax - 1.4f, Kerb + 2.2f, a.center.y); statue.transform.localScale = new Vector3(.55f, .9f, .55f);
+            statue.transform.position = new Vector3(a.xMax - 1.6f, Kerb + 2.2f, c.z); statue.transform.localScale = new Vector3(.6f, .9f, .6f);
             statue.GetComponent<Renderer>().sharedMaterial = white; Object.DestroyImmediate(statue.GetComponent<Collider>());
-            var lights = Child("Đèn đường", p);
-            StreetLight(lights, new Vector3(a.xMax - .5f, Kerb, a.yMin + 2), 90); StreetLight(lights, new Vector3(a.xMax - .5f, Kerb, a.yMax - 2), 90);
+            var trees = Child("Cây xanh", p); int n = 0;
+            for (float x = a.xMin + 2.5f; x <= a.xMax - 2; x += 5) CityProp("Prop_Tree_0" + (n++ % 8 + 1), trees, new Vector3(x, Kerb, a.center.y), 0, 6.5f);
         }
 
+        // East of the park: the palace faces west over its lawn to the park, behind a low fence with a gate in the middle.
         static void Palace(Transform p, Rect a)
         {
             Pad(p, a, Mat("Cỏ công viên", new Color(.36f, .58f, .27f)));
-            var stone = Mat("Đá xám", new Color(.72f, .72f, .7f));
-            // Driveway from the west gate to the palace, which faces the park.
-            Box(p, "Đường vào", new Vector3(a.xMin + 3, Kerb + .02f, a.center.y), new Vector3(6, .04f, 6), stone);
-            Prop("dinh-doc-lap", p, new Vector3(a.center.x + 2.5f, Kerb, a.center.y), 270, PalacePlaceholder);
+            Prop("dinh-doc-lap", p, new Vector3(a.center.x + 1, Kerb, a.center.y), 270, PalacePlaceholder);
             var fence = Mat("Hàng rào", new Color(.2f, .22f, .2f));
-            Box(p, "Hàng rào", new Vector3(a.xMin + .3f, Kerb + .6f, a.yMin + (a.height / 2 - 3) / 2), new Vector3(.12f, 1.2f, a.height / 2 - 3), fence, true);
-            Box(p, "Hàng rào", new Vector3(a.xMin + .3f, Kerb + .6f, a.yMax - (a.height / 2 - 3) / 2), new Vector3(.12f, 1.2f, a.height / 2 - 3), fence, true);
+            float len = a.height / 2 - 4;
+            Box(p, "Hàng rào", new Vector3(a.xMin + .4f, Kerb + .6f, a.yMin + len / 2), new Vector3(.12f, 1.2f, len), fence, true);
+            Box(p, "Hàng rào", new Vector3(a.xMin + .4f, Kerb + .6f, a.yMax - len / 2), new Vector3(.12f, 1.2f, len), fence, true);
+            Box(p, "Lối vào dinh", new Vector3(a.xMin + 2, Kerb + .02f, a.center.y), new Vector3(4, .04f, 8), Mat("Đá xám", new Color(.72f, .72f, .7f)));
             var trees = Child("Cây xanh", p); int n = 0;
-            for (float z = a.yMin + 1.5f; z <= a.yMax - 1.5f; z += 4.5f) { if (Mathf.Abs(z - a.center.y) < 4) continue; CityProp("Prop_Tree_0" + (n++ % 8 + 1), trees, new Vector3(a.xMin + 2, Kerb, z), 0, 7); }
+            foreach (var z in new[] { a.yMin + 3f, a.yMin + 8f, a.yMax - 8f, a.yMax - 3f })
+                for (float x = a.xMin + 3; x <= a.xMax - 2; x += 5) CityProp("Prop_Tree_0" + (n++ % 8 + 1), trees, new Vector3(x, Kerb, z), 0, 7);
         }
 
         // East of the shop, from the front road northwards: street food, the casino, the tennis court.
@@ -221,8 +329,6 @@ namespace FastFoodPrototype.Editor
             Vendors(Child("Hàng rong", p), Rect.MinMaxRect(a.xMin, a.yMin, a.xMax, a.yMin + 10));
             Casino(Child("Casino", p), Rect.MinMaxRect(a.xMin, a.yMin + 10, a.xMax, a.yMin + 22));
             Tennis(Child("Sân tennis", p), Rect.MinMaxRect(a.xMin, a.yMin + 22, a.xMax, a.yMax));
-            var lights = Child("Đèn đường", p);
-            for (float z = a.yMin + 4; z < a.yMax; z += 9) StreetLight(lights, new Vector3(a.xMin + .5f, Kerb, z), 270);
             Prop("electric-pole", p, new Vector3(a.xMax - 1, Kerb, a.yMin + 9), 270, CabinetPlaceholder);
         }
 
@@ -335,25 +441,59 @@ namespace FastFoodPrototype.Editor
                     CityProp((n % 4 == 3 ? "Prop_Bush_0" + (n % 2 + 1) : "Prop_Tree_0" + (n % 8 + 1)), trees, new Vector3(x + Jitter(.5f), Kerb, z + Jitter(.5f)), (float)rng.NextDouble() * 360, n++ % 4 == 3 ? null : (float?)(5.5f + (float)rng.NextDouble() * 2));
             var benches = Child("Ghế đá", p);
             for (float x = a.xMin + 4; x <= a.xMax - 4; x += 8) { Bench(benches, new Vector3(x, Kerb, a.center.y + 1.6f), 180); Bench(benches, new Vector3(x + 4, Kerb, a.center.y - 1.6f), 0); }
-            var lights = Child("Đèn đường", p);
-            for (float x = a.xMin + 1; x <= a.xMax - 1; x += 9.5f) { StreetLight(lights, new Vector3(x, Kerb, a.yMin + .5f), 180); StreetLight(lights, new Vector3(x, Kerb, a.yMax - .5f), 0); }
         }
 
-        // Beyond the south road: a row of tube houses and shops on the west half, the Bàu Cát 2 apartment on the east half.
-        // It sits behind the map's invisible wall, so it is seen from the street but not walked into.
-        static void SouthStreet(Transform p, Transform town, float x0, float x1, float edge)
+        // Back-to-back rows of shops (clothes and food), facing the roads on both sides, with poles and parked bikes.
+        static void ShopRows(Transform p, Rect a)
         {
-            // The town's tree line along the south edge would stand inside these buildings.
-            var treeLine = town.Find("Map edge/Tree line");
-            if (treeLine) foreach (Transform t in treeLine) if (t.position.z < edge - 1) t.gameObject.SetActive(false);
-            float front = edge - 2.4f, mid = (x0 + x1) / 2;
-            Box(p, "Vỉa hè", new Vector3((x0 + x1) / 2, Kerb - .05f, edge - 1.2f), new Vector3(x1 - x0, .1f, 2.4f), Mat("Vỉa hè gạch", new Color(.66f, .58f, .52f)));
-            Row(Child("Dãy nhà - cửa hàng", p), new Vector3(x0 + .3f, Kerb, front), Vector3.right, Vector3.forward, mid - x0 - 1, true);
-            Poles(p, new Vector3(x0 + 1, Kerb, edge - .6f), Vector3.right, mid - x0 - 2);
-            var apartments = Child("Chung cư", p);
-            Prop("apartment", apartments, new Vector3((mid + x1) / 2, Kerb, front - 12), 0, t => { var g = Child("tmp", t).gameObject; LocalBox(g.transform, "Chung cư", new Vector3(0, 16, 0), new Vector3(44, 32, 22), Mat("Chung cư kem", new Color(.9f, .86f, .76f))); return g; }, colliders: false);
-            var lights = Child("Đèn đường", p);
-            for (float x = mid + 3; x < x1 - 2; x += 9.5f) StreetLight(lights, new Vector3(x, Kerb, edge - .6f), 0);
+            Pad(p, a, Mat("Vỉa hè gạch", new Color(.66f, .58f, .52f)));
+            Row(p, new Vector3(a.xMin + .3f, Kerb, a.yMax - Forecourt), Vector3.right, Vector3.forward, a.width - .6f, true);
+            Row(p, new Vector3(a.xMin + .3f, Kerb, a.yMin + Forecourt), Vector3.right, Vector3.back, a.width - .6f, true);
+            Poles(p, new Vector3(a.xMin + 1, Kerb, a.yMax - .9f), Vector3.right, a.width - 2);
+            Poles(p, new Vector3(a.xMin + 1, Kerb, a.yMin + .9f), Vector3.right, a.width - 2);
+            Prop("electric-pole", p, new Vector3(a.xMax - 2.5f, Kerb, a.yMax - 1.6f), 0, CabinetPlaceholder);
+        }
+
+        // A 10-storey apartment block with balconies on its long faces and a name sign on the roof.
+        static void ApartmentTower(Transform p, Rect a)
+        {
+            Pad(p, a, Mat("Gạch quảng trường", new Color(.74f, .71f, .66f)));
+            var wall = Mat("Chung cư kem", new Color(.9f, .86f, .76f)); var slab = Mat("Bê tông", new Color(.78f, .77f, .74f));
+            var glass = Mat("Kính tối", new Color(.12f, .15f, .2f), .7f); var rail = Mat("Lan can 1", new Color(.9f, .9f, .9f));
+            var c = new Vector3(a.center.x, Kerb, a.center.y); float W = 16, D = 12, storey = 3.2f; int floors = 10;
+            Box(p, "Thân chung cư", c + new Vector3(0, floors * storey / 2, 0), new Vector3(W, floors * storey, D), wall, true);
+            Box(p, "Sảnh", c + new Vector3(0, 1.6f, D / 2 + .05f), new Vector3(5, 3, .1f), glass);
+            Box(p, "Mái sảnh", c + new Vector3(0, 3.3f, D / 2 + 1), new Vector3(6, .2f, 2), slab);
+            for (int f = 1; f < floors; f++)
+                foreach (float s in new[] { -1f, 1f })
+                {
+                    float y = f * storey;
+                    Box(p, "Ban công", c + new Vector3(0, y, s * (D / 2 + .6f)), new Vector3(W - .4f, .15f, 1.2f), slab);
+                    Box(p, "Lan can", c + new Vector3(0, y + .55f, s * (D / 2 + 1.15f)), new Vector3(W - .4f, .9f, .05f), rail);
+                    Box(p, "Dải cửa kính", c + new Vector3(0, y + 1.3f, s * (D / 2 + .03f)), new Vector3(W - 1.5f, 1.9f, .05f), glass);
+                }
+            Box(p, "Tum mái", c + new Vector3(0, floors * storey + 1.2f, 0), new Vector3(5, 2.4f, 4), wall);
+            var sign = Child("Biển chung cư", p); sign.position = c + new Vector3(0, floors * storey + .9f, D / 2 + .02f);
+            LocalBox(sign, "Bảng", new Vector3(0, 0, -.01f), new Vector3(9, 1.1f, .1f), Mat("Biển 1A4D8F", new Color(.1f, .3f, .56f)));
+            Text(sign, "CHUNG CƯ SAO VIỆT", new Vector3(0, 0, .05f), 8.6f, .9f, Color.white);
+            var trees = Child("Cây xanh", p); int n = 2;
+            foreach (var x in new[] { a.xMin + 1.5f, a.xMax - 1.5f }) for (float z = a.yMin + 2; z <= a.yMax - 2; z += 4.5f) CityProp("Prop_Tree_0" + (n++ % 8 + 1), trees, new Vector3(x, Kerb, z), 0, 6);
+        }
+
+        // Street lights every ~10 m along each side of a block that faces a road, just inside the kerb.
+        static void RoadLights(Transform p, Rect a)
+        {
+            var group = Child("Đèn quanh khu " + a.center.ToString("F0"), p);
+            const float inside = .35f, spacing = 10;
+            void Edge(Vector3 from, Vector3 to, float yaw)
+            {
+                float len = (to - from).magnitude; int n = Mathf.Max(1, Mathf.RoundToInt(len / spacing));
+                for (int i = 0; i < n; i++) StreetLight(group, Vector3.Lerp(from, to, (i + .5f) / n), yaw);
+            }
+            Edge(new Vector3(a.xMin + 2, Kerb, a.yMax - inside), new Vector3(a.xMax - 2, Kerb, a.yMax - inside), 0);
+            Edge(new Vector3(a.xMin + 2, Kerb, a.yMin + inside), new Vector3(a.xMax - 2, Kerb, a.yMin + inside), 180);
+            Edge(new Vector3(a.xMin + inside, Kerb, a.yMin + 2), new Vector3(a.xMin + inside, Kerb, a.yMax - 2), 270);
+            Edge(new Vector3(a.xMax - inside, Kerb, a.yMin + 2), new Vector3(a.xMax - inside, Kerb, a.yMax - 2), 90);
         }
 
         // Motorbikes with low-poly riders for TownMotorbikes to drive round the streets.
@@ -561,52 +701,32 @@ namespace FastFoodPrototype.Editor
                     Wire(group, t.position + Vector3.down * (k * .3f), t.position + along * Jitter(4) + side * (rng.NextDouble() < .5 ? -3.5f : 3.5f) + Vector3.down * (1.5f + k * .4f), .3f, wire);
         }
 
-        static void Skyline(Transform p, float x0, float x1, float z0, float z1)
-        {
-            // Beyond the tree line: clusters of tube houses close in, Bàu Cát 2 apartment blocks behind them; no colliders.
-            var sides = new[]
-            {
-                (new Vector3(x0, 0, z0), new Vector3(x1, 0, z0), Vector3.back), (new Vector3(x0, 0, z1), new Vector3(x1, 0, z1), Vector3.forward),
-                (new Vector3(x0, 0, z0), new Vector3(x0, 0, z1), Vector3.left), (new Vector3(x1, 0, z0), new Vector3(x1, 0, z1), Vector3.right),
-            };
-            void Ring(string key, float offset, float spacing, Func<Transform, GameObject> fallback, bool south = true)
-            {
-                foreach (var (from, to, outward) in sides)
-                {
-                    if (!south && outward == Vector3.back) continue;
-                    int n = Mathf.Max(1, Mathf.RoundToInt((to - from).magnitude / spacing));
-                    for (int i = 0; i < n; i++)
-                        Prop(key, p, Vector3.Lerp(from, to, (i + .5f) / n) + outward * offset + Vector3.down * .14f, Quaternion.LookRotation(-outward).eulerAngles.y, fallback, colliders: false);
-                }
-            }
-            var walls = new[] { Mat("Chung cư kem", new Color(.9f, .86f, .76f)), Mat("Chung cư trắng", new Color(.9f, .9f, .88f)) };
-            GameObject Tower(Transform t) { var g = Child("tmp", t).gameObject; LocalBox(g.transform, "Cao ốc", new Vector3(0, 16, 0), new Vector3(40, 32, 20), walls[rng.Next(2)]); return g; }
-            GameObject Cluster(Transform t) { var g = Child("tmp", t).gameObject; LocalBox(g.transform, "Nhà phố", new Vector3(0, 5, 0), new Vector3(40, 10, 20), walls[rng.Next(2)]); return g; }
-            Ring("house-1", 18, 45, Cluster, south: false);
-            Ring("apartment", 50, 45, Tower, south: false);
-        }
-
-        static void Planters(Transform p, Rect a)
-        {
-            var trees = Child("Cây xanh", p); int n = 0;
-            for (float x = a.xMin + 1.5f; x <= a.xMax - 1.5f; x += 5) { CityProp("Prop_Tree_0" + (n++ % 8 + 1), trees, new Vector3(x, Kerb, a.yMin + 1.2f), 0, 6); CityProp("Prop_Tree_0" + (n++ % 8 + 1), trees, new Vector3(x, Kerb, a.yMax - 1.2f), 0, 6); }
-            var lights = Child("Đèn đường", p);
-            StreetLight(lights, new Vector3(a.xMax - .5f, Kerb, a.yMin + 3), 90); StreetLight(lights, new Vector3(a.xMax - .5f, Kerb, a.yMax - 3), 90);
-        }
-
         // ---------- Props and placeholders ----------
 
         static int lightIndex;
         // Cycles through the light designs in the Low-Poly Street Lights pack.
-        static void StreetLight(Transform p, Vector3 at, float yaw) => Prop("street-light", p, at, yaw, LightPlaceholder, variant: lightIndex++);
-
-        static void Bench(Transform p, Vector3 at, float yaw)
+        static void StreetLight(Transform p, Vector3 at, float yaw)
         {
-            var b = Child("Ghế đá", p); b.position = at; b.rotation = Quaternion.Euler(0, yaw, 0);
-            var stone = Mat("Đá xám", new Color(.72f, .72f, .7f));
-            LocalBox(b, "Mặt ghế", new Vector3(0, .45f, 0), new Vector3(1.6f, .08f, .45f), stone, true);
+            var go = Prop("street-light", p, at, yaw, LightPlaceholder, variant: lightIndex++);
+            // The pack's lamp heads use the material named "light"; the placeholder's is "Bóng đèn".
+            var lamp = go.GetComponentsInChildren<Renderer>().FirstOrDefault(r => r.sharedMaterial && (r.sharedMaterial.name.StartsWith("light") || r.name == "Bóng đèn"));
+            var b = lamp ? lamp.bounds : Bounds(go);
+            var l = Child("Ánh đèn", go.transform).gameObject.AddComponent<Light>();
+            l.transform.position = new Vector3(b.center.x, (lamp ? b.min.y : b.max.y) - .25f, b.center.z);
+            l.type = LightType.Point; l.range = 14; l.intensity = 14; l.color = new Color(1, .82f, .55f); l.shadows = LightShadows.None; l.enabled = false;
+            nightLights.Add(l); if (lamp) lamps.Add(lamp);
+        }
+
+        static void Bench(Transform p, Vector3 at, float yaw) => Prop("bench", p, at, yaw, BenchPlaceholder);
+
+        static GameObject BenchPlaceholder(Transform p)
+        {
+            var b = Child("tmp", p); var stone = Mat("Đá xám", new Color(.72f, .72f, .7f)); var wood = Mat("Gỗ sáng", new Color(.75f, .6f, .4f));
+            LocalBox(b, "Mặt ghế", new Vector3(0, .45f, 0), new Vector3(1.6f, .08f, .45f), wood, true);
+            LocalBox(b, "Tựa lưng", new Vector3(0, .75f, -.2f), new Vector3(1.6f, .35f, .06f), wood);
             LocalBox(b, "Chân", new Vector3(-.6f, .22f, 0), new Vector3(.12f, .44f, .4f), stone);
             LocalBox(b, "Chân", new Vector3(.6f, .22f, 0), new Vector3(.12f, .44f, .4f), stone);
+            return b.gameObject;
         }
 
         static void Motorbike(Transform p, Vector3 at, float yaw)
