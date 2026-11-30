@@ -15,20 +15,21 @@ namespace FastFoodPrototype
         static Vector3 Half(Bounds bounds) => Vector3.Max(bounds.extents-new Vector3(.03f,.15f,.03f),Vector3.one*.025f);
         void Update()
         {
+            if (ControlsMenu.BlocksGameplay) return;
             if(StaffTaskUI.IsModal)return;
             var keys=Keyboard.current;if(keys==null)return;
-            if(keys.xKey.wasPressedThisFrame && Cursor.lockState==CursorLockMode.Locked)
+            if(GameBindings.Pressed(GameAction.Demolish) && Cursor.lockState==CursorLockMode.Locked)
             {
                 if(day.shop.IsOpen||day.customers.ActiveCount>0||day.placement.IsPlacing){day.hud.Notify("Đóng quán và chờ khách rời đi trước khi tháo dỡ.");return;}
                 IsActive=!IsActive;hold=0;
             }
             if(!IsActive)return;
             if(day.shop.IsOpen||day.computer.IsVisible||day.sleeping){IsActive=false;hold=0;return;}
-            if(keys.zKey.wasPressedThisFrame)UndoLast();
+            if(GameBindings.Pressed(GameAction.Undo))UndoLast();
             DemolitionPart target=null;
             if(Physics.Raycast(interaction.fpsCamera.transform.position,interaction.fpsCamera.transform.forward,out var hit,3,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))target=hit.collider.GetComponentInParent<DemolitionPart>();
             if(Target!=target){Target=target;hold=0;}
-            if(!Target||!keys.fKey.isPressed||keys.shiftKey.isPressed){hold=0;return;}
+            if(!Target||!GameBindings.Held(GameAction.ContextAction)){hold=0;return;}
             hold+=Time.deltaTime;if(hold>=2){Remove(Target);hold=0;Target=null;}
         }
         public bool Remove(DemolitionPart part)

@@ -17,7 +17,7 @@ namespace FastFoodPrototype
         [Range(.02f,.6f)] public float highThreshold=.12f;
         public float requiredHighSeconds=1.2f, minimumCallDuration=1.5f, syllableGap=.15f;
         public VoiceLoudness LastAudio {get;private set;}
-        public VoiceLoudness CurrentAudio => clip&&liveMeter!=null?liveMeter.Result:LastAudio;
+        public VoiceLoudness CurrentAudio => default;
         public bool IsRecording => clip;
         public static string LevelName(VoiceLevel level)=>level==VoiceLevel.High?"CAO":level==VoiceLevel.Medium?"VỪA":"THƯỜNG";
         public string modelFolder="Vosk/vosk-model-small-vn-0.4";
@@ -28,7 +28,7 @@ namespace FastFoodPrototype
         public string LastIntent {get;private set;}="";
         public bool IsReady => model!=IntPtr.Zero;
         IntPtr model; Task<IntPtr> loading; Task<string> decoding; AudioClip clip; string device; bool disposed; float began;
-        VoiceLevelAnalyzer liveMeter; int readFrame; VoiceLoudness pendingAudio;
+        VoiceLoudness pendingAudio;
         readonly object nativeLock=new object();
         [Serializable] class Transcript { public string text; }
         [DllImport("libvosk",CallingConvention=CallingConvention.Cdecl)] static extern void vosk_set_log_level(int level);
@@ -62,23 +62,15 @@ namespace FastFoodPrototype
             }
             var keys=Keyboard.current;
             if(clip&&StaffTaskUI.IsModal){Microphone.End(device);Destroy(clip);clip=null;Status="Đã dừng nghe khi mở bảng nhân viên";}
-            if(clip){UpdateLiveMeter();if(keys==null||keys.vKey.wasReleasedThisFrame||Time.realtimeSinceStartup-began>=8||day.computer.IsVisible||day.sleeping)FinishRecording();}
-            if(keys==null||!IsReady||day.computer.IsVisible||day.sleeping||StaffTaskUI.IsModal||keys.shiftKey.isPressed)return;
-            if(keys.pageUpKey.wasPressedThisFrame)inputGain=Mathf.Min(4,inputGain+.25f);
-            if(keys.pageDownKey.wasPressedThisFrame)inputGain=Mathf.Max(.25f,inputGain-.25f);
-            if(keys.vKey.wasPressedThisFrame&&!keys.shiftKey.isPressed)BeginRecording();
-        }
-        void UpdateLiveMeter()
-        {
-            int end=Microphone.GetPosition(device),size=Mathf.Max(1,clip.frequency/20);
-            var window=new float[size*clip.channels];
-            while(readFrame+size<=end){clip.GetData(window,readFrame);liveMeter.Push(window,0,window.Length,(float)size/clip.frequency);readFrame+=size;}
+            if(clip){if(keys==null||GameBindings.Released(GameAction.Voice)||Time.realtimeSinceStartup-began>=8||day.computer.IsVisible||day.sleeping)FinishRecording();}
+            if(keys==null||!IsReady||day.computer.IsVisible||day.sleeping||StaffTaskUI.IsModal)return;
+            if(GameBindings.Pressed(GameAction.Voice))BeginRecording();
         }
         public void BeginRecording()
         {
             if(!IsReady||decoding!=null||clip)return;
             if(Microphone.devices.Length==0){Status="Không tìm thấy microphone";return;}
-            try{device=Microphone.devices[0];clip=Microphone.Start(device,false,10,16000);readFrame=0;liveMeter=new VoiceLevelAnalyzer(mediumThreshold,highThreshold,inputGain,syllableGap);began=Time.realtimeSinceStartup;Status="Đang nghe · Thả V khi nói xong";}
+            try{device=Microphone.devices[0];clip=Microphone.Start(device,false,10,16000);began=Time.realtimeSinceStartup;Status="Đang nghe · Thả V khi nói xong";}
             catch(Exception e){Status="Microphone chưa dùng được: "+e.Message;}
         }
         public void FinishRecording()
@@ -86,7 +78,7 @@ namespace FastFoodPrototype
             if(!clip)return;int frames=Microphone.GetPosition(device);Microphone.End(device);
             if(frames<1600){Destroy(clip);clip=null;Status="Giữ V lâu hơn để nói";return;}
             float[] audio=new float[frames*clip.channels];clip.GetData(audio,0);int channels=clip.channels;int rate=clip.frequency;Destroy(clip);clip=null;
-            pendingAudio=AnalyzeAudio(audio,rate,channels);LastAudio=pendingAudio;
+            pendingAudio=default;LastAudio=default;
             int samples=(int)((double)frames*16000/rate);var pcm=new byte[samples*2];
             for(int i=0;i<samples;i++){int at=Math.Min(frames-1,(int)((double)i*rate/16000));float value=0;for(int c=0;c<channels;c++)value+=audio[at*channels+c];short v=(short)(Mathf.Clamp(value/channels,-1,1)*32767);pcm[2*i]=(byte)v;pcm[2*i+1]=(byte)(v>>8);}
             Status="Đang nhận diện tiếng Việt";decoding=Task.Run(()=>DecodePcm(pcm));
@@ -113,10 +105,8 @@ namespace FastFoodPrototype
             bool help=clean.Contains("cuu")||clean.Contains("cong an oi")||clean.Contains("canh sat oi")||clean.Contains("giup toi");
             if(help)
             {
-                bool enough=audio.CanCall(requiredHighSeconds,minimumCallDuration);
-                LastIntent=enough?"help":"help-too-quiet";
-                if(enough&&day.police)day.police.RequestHelp();
-                else day.hud.Notify($"Cảnh sát chưa nghe: cần mức CAO đủ {requiredHighSeconds:0.0} giây. Lần này {audio.longestHigh:0.0} giây cao. Giữ V và gọi ‘cứu với’. ");
+                LastIntent="help";
+                if(day.police)day.police.RequestHelp();
                 return LastIntent;
             }
             var member=day.tasks?day.tasks.staff.FirstOrDefault(s=>clean.Contains(" "+RemoveMarks(s.displayName.ToLowerInvariant())+" "))??day.employee.GetComponent<StaffMember>():null;

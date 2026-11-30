@@ -131,6 +131,25 @@ namespace FastFoodPrototype
         }
         public void Configure(StaffMember member)
         {member.tasks=this;member.worker.day=day;member.worker.workflow=day.burger;member.worker.displayName=member.displayName;member.worker.lane=null;}
+        public Vector3 StandbyPoint(StaffMember member)
+        {
+            int index=staff.Where(s=>s&&s.role==member.role).ToList().IndexOf(member);
+            index=Mathf.Max(0,index);
+            if(member.role==StaffRole.Order)
+                return new Vector3(day.customers.queues[Mathf.Min(index+1,day.customers.queues.Length-1)].x,.15f,18.65f);
+            if(member.role==StaffRole.Kitchen)
+            {
+                var available=lanes.Where(l=>l&&l.gameObject.activeInHierarchy).ToArray();
+                if(available.Length>0)return available[index%available.Length].Approach(BurgerAction.Workbench)+Vector3.right*(index/available.Length)*.8f;
+                return TicketApproach+Vector3.left*1.2f;
+            }
+            if(member.role==StaffRole.Cleaning && cleaning.Length>0)
+            {
+                var spots=cleaning.Where(c=>c&&c.gameObject.activeInHierarchy).ToArray();
+                if(spots.Length>0)return spots[index%spots.Length].approach;
+            }
+            return new Vector3(-7+index*.8f,.15f,11);
+        }
         public void EndDay()
         {foreach(var s in staff)if(s)s.CancelWork(false);foreach(var t in tickets.ToArray())if(t){t.state=TicketState.Cancelled;RemoveTicket(t);}foreach(var l in lanes)if(l)l.cook=null;if(MealService.Current)for(int i=0;i<3;i++)MealService.Current.ClearTray(i);}
         public RestaurantTaskSave Capture()=>new RestaurantTaskSave{nextTicket=nextTicket,staff=staff.Where(s=>s).Select(s=>new StaffRecord{id=s.id,name=s.displayName,role=s.role,paused=s.manuallyPaused,position=s.transform.position}).ToArray(),lanes=lanes.Where(l=>l&&l.gameObject.activeInHierarchy&&l.index>0).Select(l=>new LaneRecord{id=PersistIdentity.Id(l),index=l.index,step=l.workflow.Step,elapsed=l.workflow.Elapsed,cost=l.workflow.batchCost}).ToArray(),cleaning=cleaning.Select(c=>new CleanRecord{id=c.id,dirt=c.dirt}).ToArray()};

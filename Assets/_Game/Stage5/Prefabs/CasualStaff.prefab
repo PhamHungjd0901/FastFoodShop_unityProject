@@ -1350,6 +1350,8 @@ GameObject:
   - component: {fileID: 4063452778737925474}
   - component: {fileID: 7250047887302609239}
   - component: {fileID: 398014505776816554}
+  - component: {fileID: 1247963252041377082}
+  - component: {fileID: 309692424744353911}
   m_Layer: 2
   m_Name: CasualStaff
   m_TagString: Untagged
@@ -1457,6 +1459,46 @@ MonoBehaviour:
   activity: "S\u1EB5n s\xE0ng nh\u1EADn vi\u1EC7c"
   currentTicket: {fileID: 0}
   currentLane: {fileID: 0}
+  sideStation: {fileID: 0}
+  sideKind: 0
+  sideCost: 0
+  sideVisual: {fileID: 0}
+  sideSucceeded: 0
+--- !u!114 &1247963252041377082
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1009740742337044422}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 882b37a439617e84c8dd866ea1000e94, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  worker: {fileID: 5361561819099299253}
+  staff: {fileID: 398014505776816554}
+  animator: {fileID: 8618611911912075245}
+  parameterDampSeconds: 0.12
+  movementDeadZone: 0.05
+  socketFollowSharpness: 28
+  boxPalmOffset: {x: 0, y: -0.18, z: 0}
+  foodPalmOffset: {x: 0, y: 0.015, z: 0}
+  receiptPalmOffset: {x: 0, y: 0.012, z: 0}
+  toolPalmOffset: {x: 0, y: 0, z: 0}
+  animateCleaningTool: 1
+--- !u!114 &309692424744353911
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1009740742337044422}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1504aafc75d01524cbeaf02d9d7d6520, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!1 &1048205792156127619
 GameObject:
   m_ObjectHideFlags: 0
@@ -2630,9 +2672,9 @@ Animator:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2167805914764804506}
-  m_Enabled: 0
+  m_Enabled: 1
   m_Avatar: {fileID: 9000000, guid: 07cfd655bf23cbc409ab05c4e0d2d549, type: 3}
-  m_Controller: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: dd4ea9a474642ec4687bb50359345617, type: 2}
   m_CullingMode: 0
   m_UpdateMode: 0
   m_ApplyRootMotion: 0

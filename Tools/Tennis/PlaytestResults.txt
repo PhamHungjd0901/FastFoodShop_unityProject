@@ -1,0 +1,25 @@
+PASS Practice and nine motion assets exist
+PASS Gate is reachable by the existing E interaction ray
+PASS Actual E key enters tennis practice
+PASS City inputs are suspended during tennis
+PASS Racket socket is attached to the right hand
+PASS Camera is behind the character looking towards the net
+PASS W moves forward with locomotion animation
+PASS Holding Shift runs faster than walking
+PASS S moves backwards while facing the net
+PASS A shuffles left
+PASS D shuffles right
+PASS Actual left mouse click starts a right-handed forehand
+PASS A stroke cannot be interrupted by repeated clicks
+PASS Forehand has one contact event and returns to ready
+PASS Actual right mouse click starts backhand with the same racket hand
+PASS Backhand completes once and returns to ready
+PASS Right racket hand reaches the correct side of the body for each stroke
+PASS Actual diagonal input does not move faster than walking
+PASS Character can keep moving while playing a forehand
+PASS Moving stroke produces one contact and recovers
+PASS Player remains inside the court practice boundary
+PASS Escape exits and restores city controls
+PASS Player returns to their position outside the gate
+PASS First-person camera parent and position are restored
+PASS Tennis visual is hidden after exit

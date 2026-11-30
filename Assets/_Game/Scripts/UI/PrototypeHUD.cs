@@ -39,6 +39,8 @@ namespace FastFoodPrototype
             if (managementText && shop) managementText.text = $"{(shop.IsOpen ? "MỞ QUÁN" : "ĐÓNG QUÁN")}   ·   ${shop.Money:N0}\nO đổi trạng thái · Giữ F {(placement ? placement.holdSeconds : 2):0}s để dời đồ";
             modeText.text = build ? "02 / TỔNG QUAN QUÁN\nTAB  Quay về góc nhìn thứ nhất" : "01 / GÓC NHÌN THỨ NHẤT\nTAB  Xem quán từ trên xuống";
             crosshair.SetActive(!build && locked);
+            var third = interaction ? interaction.GetComponent<IUHThirdPerson>() : null;
+            if (third) modeText.text = build ? "02 / TỔNG QUAN QUÁN\nTAB  Quay về nhân vật" : "01 / GÓC NHÌN THỨ BA\nTAB  Xem quán từ trên xuống";
             if (burgerWorkflow)
             {
                 objectiveText.text = burgerWorkflow.Objective;
@@ -72,6 +74,15 @@ namespace FastFoodPrototype
             }
             else if (placement && placement.Target && !build && locked && Time.unscaledTime >= notificationUntil) promptText.text += "\n" + placement.Hint;
             if (computer && computer.IsVisible) crosshair.SetActive(false);
+            if (third && !build && locked && !(computer && computer.IsVisible))
+            {
+                if (third.HasHandTool && heldText) heldText.text = third.equippedFlashlight ? "ĐANG CẦM: Đèn pin" : "ĐANG CẦM: Cuốc";
+                if (Time.unscaledTime >= notificationUntil)
+                {
+                    string hint = third.ContextHint;
+                    if (!string.IsNullOrEmpty(hint)) promptText.text = hint;
+                }
+            }
             if(MealService.Current&&MealService.Current.Held!=MealKind.None){heldText.text="ĐANG CẦM: "+(MealService.Current.Held==MealKind.Fries?"Khoai chiên":"Nước uống");objectiveText.text="GIAO MÓN\nE tại đúng mâm order để đặt món.\nĐủ tất cả món trên phiếu thì khách mới thanh toán.";}
         }
     }

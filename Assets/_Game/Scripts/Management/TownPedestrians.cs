@@ -150,7 +150,9 @@ namespace FastFoodPrototype
         void Arrive(Walker w)
         {
             if (!w.toShop || !director.day.shop.IsOpen || director.day.Hour >= 22 || director.day.Hour < 6) return;
-            director.Spawn();
+            // Transfer the same visual/rig, preserving this pedestrian's identity.
+            var visual=w.animator?w.animator.gameObject:w.body.childCount>0?w.body.GetChild(0).gameObject:null;
+            if(visual)director.Spawn(-1,visual);
         }
 
         void Remove(int index) { Destroy(walkers[index].body.gameObject); walkers.RemoveAt(index); }

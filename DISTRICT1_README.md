@@ -9,11 +9,13 @@ Scene này có **lưới đường riêng** (component `TownLayout` trên nhóm 
 
 | Hàng | Tây | Giữa | Đông |
 |---|---|---|---|
-| Bắc | Bãi cỏ, hàng cây | **Cửa hàng của bạn** | Hàng rong → **Casino** → **sân tennis** |
+| Bắc | **Chợ Bến Thành** (tự dựng bằng khối trong Blender: `D:\DuAnUnity\DoVat\dung_cho_ben_thanh.py`, file `cho_ben_thanh_tu_dung.blend`), quay về phía công viên, sân lát gạch trước chợ | **Cửa hàng của bạn** | Hàng rong → **Casino** → **sân tennis** |
 | Giữa (một khu liền) | **Bitexco** (bắc) và **Nhà thờ Đức Bà** (nam), quay về công viên | **Công viên lớn ~58 × 70 m** | **Dinh Độc Lập** quay về công viên, hàng rào có cổng |
 | Nam | Dãy cửa hàng quần áo - đồ ăn | Dãy cửa hàng quần áo - đồ ăn | **Chung cư** 10 tầng |
 
 **Công viên:** đường dạo lát gạch rộng 6 m chia công viên thành **nửa bắc và nửa nam**, đại lộ dọc rộng 3,5 m cắt ngang. Ở chính giữa là **quảng trường 22 × 22 m với đài phun nước 2 tầng**, 8 bồn hoa và ghế bao quanh. Mỗi nửa có các bãi cỏ trồng cây theo hàng, bồn hoa, ghế dọc đường dạo và đại lộ, đèn công viên dọc đường dạo.
+
+**Lề đường:** dải lề xám của các tấm đường được phủ gạch terrazzo vàng (model Meshy tô màu trong Blender, chụp từ trên xuống thành texture `Assets/_Game/District1/Textures/gach-le-duong.png`, mỗi viên 0,5 m). Muốn đổi màu gạch: sửa và chạy lại `D:\DuAnUnity\DoVat	o_mau_gach_le_duong.py`, rồi dựng lại scene.
 
 **Đèn đường:** dọc hai bên mọi con đường và dọc đường dạo trong công viên (luân phiên các mẫu trong gói Low-Poly Street Lights). Từ 18:00 đến 6:00 theo đồng hồ của quán, đèn bật sáng và bóng đèn phát sáng vàng (`Management/StreetLightNight.cs`).
 
@@ -44,6 +46,9 @@ Cách tải tự động: xem đầu file `Tools/District1/download_sketchfab_mo
 | meat-stall | Vietnamese Meat Market stall | 3 m |
 | vietnamese-bed | Vietnamese bed | 1,9 m |
 | chalkboard-sign | Chalkboard_sign_V1 | cao 1,1 m (lấy 1 bảng trong gói 4) |
+| bench | Bench Wooden 01 | dài 1,3 m; ghế công viên (thay ghế dựng tạm) |
+| vario | Vario PSX Style | dài 1,9 m; thay xe máy dựng bằng khối, cả xe đậu lẫn 10 xe có người lái, bánh xe quay |
+| vinfast-vf3 | Vinfast VF3 (bản 9k mặt) | dài 3,1 m; 1 chiếc ở hàng rong, 3 chiếc đỗ sau chung cư, và xe lưu thông trên đường vành ngoài |
 | paper-cup, phone | Paper Cup, Low Poly Mobile Phone | đặt trên xe nước |
 
 Không dùng:
@@ -62,6 +67,12 @@ Các model dưới đây dùng giấy phép Creative Commons Attribution, nên p
 - "Dinh Doc Lap Independence Palace" của danghoanghuy69
 - "Water Tank" của Mai.Huy
 - "Vietnamese Meat Market stall", "BanhMi Cart", "Vietnamese bed", "Vietnam Electric Pole" của ngdkh
+- "Tree low poly lowpoly" của 00amza (cây công viên)
+- "Cypress Tree" của smaugthedeceiver (cây bách cạnh quán)
+- "Fountain" của yorre.detavernier (đài phun nước giữa công viên)
+- "Bench Wooden 01" của randombug
+- "Vario PSX Style - Han66st" của Han66st
+- "Vinfast VF3" của thanthanhtranvan7
 - "Bitexco Financial Tower", "Chung cư Bàu Cát 2 (Bau Cat 2 Apartment)" của Tyler_Dave
 - "Vietnamese house" của nguyenhoanglam20100609
 - "Low Poly Vietnamese Urban House [Game Ready]" (3 mẫu), "Low Poly 2 Floors Vietnamese House [Game Ready]" của rimichama

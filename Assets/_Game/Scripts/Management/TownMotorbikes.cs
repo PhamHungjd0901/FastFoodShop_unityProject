@@ -11,7 +11,10 @@ namespace FastFoodPrototype
         public Transform[] bikes;
         public float lane = 2.8f, cornerRadius = 5, minSpeed = 5, maxSpeed = 8;
 
-        sealed class Rider { public Transform body; public Transform[] wheels; public RoadPath path; public float at, speed; }
+        // A wheel spins about the bike's right axis through its own centre; the box bike's wheels are already centred,
+        // an imported model's wheel nodes have their pivot elsewhere, so their centre is measured once at the start.
+        sealed class Wheel { public Transform t; public Vector3 centre; public bool centred; }
+        sealed class Rider { public Transform body; public Wheel[] wheels; public RoadPath path; public float at, speed; }
         readonly List<Rider> riders = new List<Rider>();
 
         void Start()
@@ -45,15 +48,27 @@ namespace FastFoodPrototype
                 // Riders are dealt round-robin onto the loops and spread evenly along their loop.
                 int loop = i % loops.Length, onLoop = Enumerable.Range(0, active.Length).Count(j => j % loops.Length == loop);
                 var path = loops[loop];
+                // Active before the wheels are measured: renderer bounds of inactive objects are not reliable.
+                active[i].gameObject.SetActive(true);
                 var rider = new Rider
                 {
                     // One speed per loop, so riders on the same loop never run into each other.
                     body = active[i], path = path, speed = Mathf.Lerp(minSpeed, maxSpeed, loop / (float)Mathf.Max(1, loops.Length - 1)),
                     at = path.Length * (i / loops.Length) / onLoop + Random.Range(0, 5f),
-                    wheels = active[i].GetComponentsInChildren<Transform>(true).Where(t => t.name == "Bánh xe").ToArray(),
+                    wheels = active[i].GetComponentsInChildren<Transform>(true).Where(t => t.name == "Bánh xe" || (t.name.StartsWith("wheel") && !t.parent.name.StartsWith("wheel"))).Select(t => MakeWheel(active[i], t)).ToArray(),
                 };
-                active[i].gameObject.SetActive(true); riders.Add(rider); Place(rider);
+                riders.Add(rider); Place(rider);
             }
+        }
+
+        static Wheel MakeWheel(Transform bike, Transform t)
+        {
+            // Model wheels are the mesh node itself ("wheel.vario…"); the box bike's cylinders keep their old spin.
+            if (t.name == "Bánh xe") return new Wheel { t = t };
+            var rs = t.GetComponentsInChildren<Renderer>(true);
+            if (rs.Length == 0) return new Wheel { t = t };
+            var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
+            return new Wheel { t = t, centre = bike.InverseTransformPoint(b.center), centred = true };
         }
 
         static void Place(Rider r)
@@ -70,7 +85,13 @@ namespace FastFoodPrototype
                 Place(r);
                 // Wheel radius ~0.28 m: spin to match the ground speed.
                 float degrees = r.speed / .28f * Mathf.Rad2Deg * Time.deltaTime;
-                foreach (var w in r.wheels) w.Rotate(0, degrees, 0, Space.Self);
+                foreach (var w in r.wheels)
+                {
+                    if (!w.t) continue;
+                    // About the bike's right axis, positive = the top of the wheel moves forward.
+                    if (w.centred) w.t.RotateAround(r.body.TransformPoint(w.centre), r.body.right, degrees);
+                    else w.t.Rotate(0, degrees, 0, Space.Self);
+                }
             }
         }
     }

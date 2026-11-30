@@ -21,7 +21,8 @@ namespace FastFoodPrototype
         public IEnumerator WalkTo(Vector3 target)
         {
             Arrived=false;
-            if(!agent.enabled||!agent.isOnNavMesh||!NavMesh.SamplePosition(target,out var hit,1.1f,NavMesh.AllAreas))yield break;
+            if((!agent.enabled||!agent.isOnNavMesh)&&!Place(transform.position))yield break;
+            if(!NavMesh.SamplePosition(target,out var hit,1.1f,NavMesh.AllAreas))yield break;
             var path=new NavMeshPath();if(!agent.CalculatePath(hit.position,path)||path.status!=NavMeshPathStatus.PathComplete)yield break;
             agent.SetPath(path);float elapsed=0;
             while(agent.enabled&&agent.isOnNavMesh)

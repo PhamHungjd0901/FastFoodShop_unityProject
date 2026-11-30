@@ -10,6 +10,7 @@ namespace FastFoodPrototype
         public float moveSpeed = 4f;
         public float mouseSensitivity = 0.12f;
         public float gravity = -20f;
+        public IUHThirdPerson thirdPerson;
         public bool CanControl { get; set; } = true;
         private CharacterController controller;
         private float verticalVelocity;
@@ -24,17 +25,18 @@ namespace FastFoodPrototype
 
         private void Update()
         {
-            if (!CanControl) return;
+            if (ControlsMenu.BlocksGameplay) return;
+            if (!CanControl || thirdPerson && thirdPerson.MenuOpen) return;
             var keyboard = Keyboard.current;
             var mouse = Mouse.current;
-            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
+            if (keyboard != null && GameBindings.Pressed(GameAction.Cancel))
             {
                 UnlockCursor();
                 return;
             }
             if (Cursor.lockState != CursorLockMode.Locked)
             {
-                if (mouse != null && mouse.leftButton.wasPressedThisFrame) LockCursor();
+                if (GameBindings.Pressed(GameAction.Primary)) LockCursor();
                 return;
             }
             if (ignoreLookFrames > 0) ignoreLookFrames--;
@@ -48,13 +50,16 @@ namespace FastFoodPrototype
             Vector2 input = Vector2.zero;
             if (keyboard != null)
             {
-                input.x = (keyboard.dKey.isPressed ? 1 : 0) - (keyboard.aKey.isPressed ? 1 : 0);
-                input.y = (keyboard.wKey.isPressed ? 1 : 0) - (keyboard.sKey.isPressed ? 1 : 0);
+                input.x = (GameBindings.Held(GameAction.Right) ? 1 : 0) - (GameBindings.Held(GameAction.Left) ? 1 : 0);
+                input.y = (GameBindings.Held(GameAction.Forward) ? 1 : 0) - (GameBindings.Held(GameAction.Backward) ? 1 : 0);
             }
             Vector3 direction = transform.right * input.x + transform.forward * input.y;
+            float speed = moveSpeed;
+            if (thirdPerson) thirdPerson.TickMovement(input, keyboard, ref direction, ref speed);
             if (controller.isGrounded && verticalVelocity < 0f) verticalVelocity = -2f;
             verticalVelocity += gravity * Time.deltaTime;
-            controller.Move((Vector3.ClampMagnitude(direction, 1f) * moveSpeed + Vector3.up * verticalVelocity) * Time.deltaTime);
+            if (thirdPerson && thirdPerson.IsClimbing) verticalVelocity = 0;
+            controller.Move((Vector3.ClampMagnitude(direction, 1f) * speed + Vector3.up * verticalVelocity) * Time.deltaTime);
         }
 
         public void LockCursor()

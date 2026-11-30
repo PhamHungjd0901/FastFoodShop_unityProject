@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.AI;
 namespace FastFoodPrototype
 {
     [DefaultExecutionOrder(40)]
@@ -28,6 +29,8 @@ namespace FastFoodPrototype
         float retry;
         bool arrived;
         GameObject cleaningTool;
+        bool reporting;
+        Vector3 reportTarget;
         void Start(){if(!tasks)tasks=RestaurantTasks.Current;tasks.Configure(this);}
         void Update()
         {
@@ -36,12 +39,50 @@ namespace FastFoodPrototype
             if(!tasks||!tasks.day.ready||tasks.day.sleeping||IsPaused||routine!=null||worker.IsBusy||Time.time<retry)return;
             retry=Time.time+1;
             if(role==StaffRole.Kitchen&&tasks.day.shop.IsOpen)
-            {if(tasks.ClaimKitchen(this,out currentTicket,out currentLane))routine=StartCoroutine(Kitchen());}
+            {if(tasks.ClaimKitchen(this,out currentTicket,out currentLane)){BeginJob(Kitchen());return;}}
             else if(role==StaffRole.Order&&tasks.day.shop.IsOpen)
-            {receiving=tasks.NextUnrecorded();if(receiving){receiving.orderReceiver=this;routine=StartCoroutine(Receive());}}
+            {receiving=tasks.NextUnrecorded();if(receiving){receiving.orderReceiver=this;BeginJob(Receive());return;}}
             else if(role==StaffRole.Cleaning)
-            {spot=tasks.cleaning.FirstOrDefault(c=>c.IsDirty&&!c.assigned&&!c.playerCleaning);if(spot){spot.assigned=this;routine=StartCoroutine(Clean());}}
-            else if(role==StaffRole.Stock&&tasks.FindStockJob(out stockSource,out stockTarget,true))routine=StartCoroutine(Stock());
+            {spot=tasks.cleaning.FirstOrDefault(c=>c.IsDirty&&!c.assigned&&!c.playerCleaning);if(spot){spot.assigned=this;BeginJob(Clean());return;}}
+            else if(role==StaffRole.Stock&&tasks.FindStockJob(out stockSource,out stockTarget,true)){BeginJob(Stock());return;}
+            ReportToWork();
+        }
+        void BeginJob(IEnumerator job)
+        {
+            reporting=false;
+            routine=StartCoroutine(RunJob(job));
+        }
+        IEnumerator RunJob(IEnumerator job)
+        {
+            // Store the coroutine handle before a job can finish synchronously on a failed path.
+            yield return null;
+            yield return job;
+            routine=null;
+        }
+        void ReportToWork()
+        {
+            if(!tasks.day.shop.IsOpen || role==StaffRole.None)
+            {if(reporting){worker.motor.Halt();reporting=false;}return;}
+            var target=tasks.StandbyPoint(this);
+            var agent=worker.motor.agent;
+            if(!agent.enabled||!agent.isOnNavMesh)
+                if(!worker.motor.Place(transform.position)){activity="Chưa tìm được lối vào vị trí làm việc";return;}
+            if(!NavMesh.SamplePosition(target,out var hit,1.1f,NavMesh.AllAreas)){activity="Vị trí làm việc đang bị chặn";return;}
+            target=hit.position;
+            var delta=target-transform.position;delta.y=0;
+            if(delta.sqrMagnitude<.4f*.4f)
+            {
+                if(reporting)worker.motor.Halt();reporting=false;
+                activity="Đã vào vị trí "+RestaurantTasks.RoleName(role)+", đang chờ việc";
+                if(role==StaffRole.Order)transform.rotation=Quaternion.LookRotation(Vector3.back);
+                return;
+            }
+            if(reporting && Vector3.Distance(reportTarget,target)<.2f && agent.hasPath && !agent.isStopped)return;
+            var path=new NavMeshPath();
+            if(!agent.CalculatePath(target,path)||path.status!=NavMeshPathStatus.PathComplete)
+            {reporting=false;activity="Không có đường tới vị trí làm việc, sẽ thử lại";return;}
+            agent.SetPath(path);agent.isStopped=false;reportTarget=target;reporting=true;
+            activity="Đang vào vị trí "+RestaurantTasks.RoleName(role);
         }
         void LateUpdate()
         {
@@ -56,6 +97,7 @@ namespace FastFoodPrototype
         {activity=text;yield return Ready();yield return worker.motor.WalkTo(point);arrived=worker.motor.Arrived;}
         IEnumerator Receive()
         {
+            if(!receiving||receiving.leaving){receiving=null;yield break;}
             yield return Walk(new Vector3(tasks.day.customers.queues[receiving.slot].x,.15f,18.65f),"Tới quầy nhận order");
             if(arrived&&receiving&&receiving.IsWaiting)
             {activity="Đang nghe món và in phiếu";yield return Ready();yield return new WaitForSeconds(1.5f);yield return Walk(tasks.TicketApproach,"Tới máy in và đặt phiếu lên khay");yield return Ready();if(arrived&&receiving&&receiving.IsWaiting)tasks.ReceiveOrder(receiving);}
@@ -64,6 +106,7 @@ namespace FastFoodPrototype
         }
         IEnumerator Kitchen()
         {
+            if(!currentTicket||!currentTicket.customer){FinishKitchen(false);yield break;}
             yield return Walk(tasks.TicketApproach,"Tới khay lấy phiếu #"+currentTicket.number);
             if(!arrived){FinishKitchen(false);yield break;}
             yield return Ready();currentTicket.Carry(worker.hand);worker.workflow=currentLane.workflow;worker.lane=currentLane;
@@ -120,6 +163,7 @@ namespace FastFoodPrototype
         }
         public void CancelWork(bool requeue=true)
         {
+            reporting=false;
             if(routine!=null)StopCoroutine(routine);routine=null;
             worker.EndShift();
             if(MealService.Current)MealService.Current.CancelSide(this);

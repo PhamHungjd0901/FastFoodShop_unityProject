@@ -65,22 +65,23 @@ namespace FastFoodPrototype
 
         void Update()
         {
+            if (ControlsMenu.BlocksGameplay) return;
             var keys = Keyboard.current; var mouse = Mouse.current;
             if (keys == null || !day.ready || menu.IsOpen || BuildMenuUI.JustClosed) return;
             UpdateMarkers();
             var demolition = day.GetComponent<DemolitionTool>();
             if (StaffTaskUI.IsModal || day.sleeping || day.computer.IsVisible || demolition && demolition.IsActive) { HideGhost(); return; }
             bool locked = Cursor.lockState == CursorLockMode.Locked;
-            if (locked && keys.shiftKey.isPressed && keys.tabKey.wasPressedThisFrame && !day.placement.IsPlacing && !day.hud.modes.IsBuildMode) { HideGhost(); menu.Open(); return; }
+            if (locked && GameBindings.Pressed(GameAction.BuildMenu) && !day.placement.IsPlacing && !day.hud.modes.IsBuildMode) { HideGhost(); menu.Open(); return; }
             if (!IsHolding || !locked || day.hud.modes.IsBuildMode) { HideGhost(); return; }
-            if (keys.qKey.wasPressedThisFrame) { StopHolding("Đã cất " + HeldMaterial.title + " vào túi vật liệu."); return; }
-            if (keys.rKey.wasPressedThisFrame && Shape.rotates) yaw = yaw == 0 ? 90 : 0;
-            for (int i = 0; i < Mathf.Min(9, catalog.shapes.Length); i++) if (keys[Key.Digit1 + i].wasPressedThisFrame) SelectShape(i);
+            if (GameBindings.Pressed(GameAction.PickupReturn)) { StopHolding("Đã cất " + HeldMaterial.title + " vào túi vật liệu."); return; }
+            if (GameBindings.Pressed(GameAction.RotateCW) && Shape.rotates) yaw = yaw == 0 ? 90 : 0;
+            for (int i = 0; i < Mathf.Min(9, catalog.shapes.Length); i++) if (GameBindings.Pressed(GameAction.Shape1 + i)) SelectShape(i);
             float scroll = mouse != null ? mouse.scroll.ReadValue().y : 0;
             if (scroll > .01f) SelectShape((shapeIndex + catalog.shapes.Length - 1) % catalog.shapes.Length); else if (scroll < -.01f) SelectShape((shapeIndex + 1) % catalog.shapes.Length);
             RefreshCandidate();
-            if (mouse != null && mouse.leftButton.wasPressedThisFrame) TryPlace();
-            else if (mouse != null && mouse.rightButton.wasPressedThisFrame) TryRemove();
+            if (GameBindings.Pressed(GameAction.Primary)) TryPlace();
+            else if (GameBindings.Pressed(GameAction.Secondary)) TryRemove();
         }
         void LateUpdate()
         {

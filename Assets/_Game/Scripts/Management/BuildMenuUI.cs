@@ -27,7 +27,7 @@ namespace FastFoodPrototype
         {
             if (!IsOpen) return;
             var keys = Keyboard.current;
-            if (keys != null && Time.frameCount > openedFrame && (keys.escapeKey.wasPressedThisFrame || keys.tabKey.wasPressedThisFrame)) { Close(); return; }
+            if (keys != null && Time.frameCount > openedFrame && (GameBindings.Pressed(GameAction.Cancel) || GameBindings.Pressed(GameAction.BuildView) || GameBindings.Pressed(GameAction.BuildMenu))) { Close(); return; }
             if (Time.unscaledTime >= nextRefresh) { Refresh(); nextRefresh = Time.unscaledTime + .2f; }
         }
         public void Open()

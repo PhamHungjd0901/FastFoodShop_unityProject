@@ -37,11 +37,11 @@ namespace FastFoodPrototype
         {
             var keys=Keyboard.current;if(keys==null||!tasks.day.ready)return;
             if(IsVisible)
-            {if(keys.escapeKey.wasPressedThisFrame||(keys.shiftKey.isPressed&&keys.vKey.wasPressedThisFrame)){Close();return;}if(Time.unscaledTime>=nextRefresh){Refresh();nextRefresh=Time.unscaledTime+.2f;}return;}
+            {if(GameBindings.Pressed(GameAction.Cancel)||(GameBindings.Pressed(GameAction.StaffBoard))){Close();return;}if(Time.unscaledTime>=nextRefresh){Refresh();nextRefresh=Time.unscaledTime+.2f;}return;}
             if(tasks.day.sleeping||tasks.day.computer.IsVisible||tasks.day.placement.IsPlacing)return;
-            if(keys.shiftKey.isPressed&&keys.vKey.wasPressedThisFrame){OpenBoard();return;}
+            if(GameBindings.Pressed(GameAction.StaffBoard)){OpenBoard();return;}
             RefreshTarget();
-            if(Target&&keys.fKey.wasPressedThisFrame&&!keys.shiftKey.isPressed){var demo=FindFirstObjectByType<DemolitionTool>();if(!demo||!demo.IsActive)OpenDialogue(Target);}
+            if(Target&&GameBindings.Pressed(GameAction.ContextAction)){var demo=FindFirstObjectByType<DemolitionTool>();if(!demo||!demo.IsActive)OpenDialogue(Target);}
         }
         public void RefreshTarget()
         {

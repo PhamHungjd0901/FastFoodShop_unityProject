@@ -1,0 +1,26 @@
+PASS Shop initialized
+PASS Navigation reaches all three order positions
+PASS Spawned a customer with existing NPC visual
+PASS Random patience is within 20–50 seconds
+PASS Customer walks to the order counter
+PASS Order speech bubble is visible
+PASS Existing order service prints a ticket
+PASS Customer reserves a chair and sits at a table
+PASS Seat is reserved and navigation is suspended while seated
+PASS Seated body contact is aligned above the actual chair surface
+PASS Clock counts down while customer waits seated
+PASS Timeout starts angry reaction
+PASS Seated timeout plays one light table tap
+PASS Angry face bubble appears
+PASS Timed out order is missed once, without revenue
+PASS Timeout cancels the pending order ticket
+PASS Angry customer stands up
+PASS Angry customer walks to the exit and is removed
+PASS Exit frees both chair and order slot
+PASS Second customer reaches counter
+PASS Second customer order is accepted
+PASS Second customer sits without a reservation leak
+PASS Served customer stands, collects food and exits
+PASS Successful service records exactly one sale at the correct price
+PASS Collected food clears all order trays
+PASS Successful exit releases seat and slot

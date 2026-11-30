@@ -43,7 +43,7 @@ namespace FastFoodPrototype
         public void Clear() { System.Array.Clear(Cart, 0, Cart.Length); Refresh(); }
         public void Checkout() { if (delivery.TryOrder(Cart, out string message)) Clear(); messageText.text = message; Refresh(); }
         public void ChangePage(int amount){page=(page+amount+(catalogue.products.Length+addButtons.Length-1)/addButtons.Length)%((catalogue.products.Length+addButtons.Length-1)/addButtons.Length);Refresh();}
-        private void Update() { if (!IsVisible) return; if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) Close(); else Refresh(); }
+        private void Update() { if (!IsVisible) return; if (Keyboard.current != null && GameBindings.Pressed(GameAction.Cancel)) Close(); else Refresh(); }
         private void Refresh()
         {
             int total = 0; for (int i = 0; i < Cart.Length; i++)total+=Cart[i]*catalogue.products[i].price;

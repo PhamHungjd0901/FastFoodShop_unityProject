@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -19,6 +19,7 @@ namespace SojaExiles
 
 		void OnMouseOver()
 		{
+            if (FastFoodPrototype.ControlsMenu.BlocksGameplay || Cursor.lockState != CursorLockMode.Locked) return;
 			{
 				if (Player)
 				{
@@ -27,7 +28,7 @@ namespace SojaExiles
 					{
 						if (open == false)
 						{
-							if (Input.GetMouseButtonDown(0))
+							if (FastFoodPrototype.GameBindings.Pressed(FastFoodPrototype.GameAction.Primary))
 							{
 								StartCoroutine(opening());
 							}
@@ -36,7 +37,7 @@ namespace SojaExiles
 						{
 							if (open == true)
 							{
-								if (Input.GetMouseButtonDown(0))
+								if (FastFoodPrototype.GameBindings.Pressed(FastFoodPrototype.GameAction.Primary))
 								{
 									StartCoroutine(closing());
 								}

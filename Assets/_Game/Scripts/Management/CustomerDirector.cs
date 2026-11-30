@@ -10,8 +10,18 @@ namespace FastFoodPrototype
         public TownPedestrians town; public NavMeshSurface surface; public Vector3 entrance = new Vector3(-2.7f,.1f,-.3f);
         public Vector3[] queues = { new Vector3(-5,.1f,15.6f), new Vector3(-2.5f,.1f,15.6f), new Vector3(0,.1f,15.6f) };
         public int burgerPrice = 42; public float spawnInterval = 24, patienceSeconds = 150;
+        public Vector2 patienceRange = new Vector2(20, 50);
+        public CustomerMotionSet customerMotions;
+        public CustomerSeat[] seats = new CustomerSeat[0];
+        public RuntimeAnimatorController walkingController;
         public CustomerActor[] actors = new CustomerActor[3];
         float spawnClock = 3; bool navigationReady;
+        void Awake()
+        {
+            if(!customerMotions)customerMotions=Resources.Load<CustomerMotionSet>("CustomerMotions");
+            if(!walkingController&&customerMotions)walkingController=customerMotions.walkingController;
+            if(seats==null||seats.Length==0)seats=FindObjectsByType<CustomerSeat>(FindObjectsSortMode.None);
+        }
         public int ActiveCount => actors.Count(a=>a);
         public string OrderSummary => string.Join("  |  ",actors.Select((a,i)=>a ? $"Mâm {i+1}: {(a.IsWaiting ? a.order.Summary+" · $"+a.order.Price : "khách đang tới/rời quán")}" : $"Mâm {i+1}: trống"));
         public int NavigationVersion { get; private set; }
@@ -49,21 +59,31 @@ namespace FastFoodPrototype
             if(!day.ready || !day.shop.IsOpen || day.Hour>=22 || day.Hour<6)return;
             spawnClock-=Time.deltaTime;if(spawnClock>0)return;spawnClock=spawnInterval;if(town&&town.isActiveAndEnabled)town.SendCustomer();else Spawn();
         }
-        public CustomerActor Spawn(int desired=-1)
+        public CustomerActor Spawn(int desired=-1, GameObject arrivingVisual=null)
         {
-            if(!day.shop.IsOpen||!EnsureNavigation())return null;
+            if(!day.shop.IsOpen||!customerMotions||!EnsureNavigation())return null;
             int slot=desired>=0?desired:System.Array.FindIndex(actors,a=>!a);
             if(slot<0||slot>=actors.Length||actors[slot])return null;
             var go=new GameObject("Khách / Burger / Mâm "+(slot+1));go.layer=2;go.transform.SetParent(transform);go.transform.position=entrance;
-            var visual=Instantiate(visualPrefab,go.transform);visual.transform.localPosition=Vector3.zero;
+            var visual=arrivingVisual?arrivingVisual:Instantiate(visualPrefab,go.transform);
+            visual.transform.SetParent(go.transform,false);visual.transform.localPosition=visualPrefab.transform.localPosition;
             foreach(var c in visual.GetComponentsInChildren<Collider>())Destroy(c);
             var agent=go.AddComponent<NavMeshAgent>();agent.radius=.27f;agent.height=1.75f;agent.speed=1.8f;agent.acceleration=7;agent.stoppingDistance=.12f;agent.angularSpeed=360;agent.obstacleAvoidanceType=ObstacleAvoidanceType.HighQualityObstacleAvoidance;
-            var actor=go.AddComponent<CustomerActor>();actor.director=this;actor.slot=slot;actor.agent=agent;actor.patience=patienceSeconds;
+            var actor=go.AddComponent<CustomerActor>();actor.director=this;actor.slot=slot;actor.agent=agent;
+            actor.patience=Random.Range(Mathf.Clamp(patienceRange.x,20,50),Mathf.Clamp(patienceRange.y,Mathf.Clamp(patienceRange.x,20,50),50));
+            actor.animationDriver=go.AddComponent<CustomerAnimationDriver>();
+            actor.animationDriver.Configure(actor,visual,customerMotions,walkingController?walkingController:town?town.controller:null);
             if(MealService.Current)MealService.Current.AssignOrder(actor);
             foreach(var door in FindObjectsByType<InteractiveDoor>(FindObjectsSortMode.None).Where(d=>d.transform.position.z<10))door.SetOpen(true);
-            var labelGo=new GameObject("Order speech");labelGo.transform.SetParent(go.transform,false);labelGo.transform.localPosition=new Vector3(0,2.12f,0);
-            actor.label=labelGo.AddComponent<TMPro.TextMeshPro>();actor.label.font=font;actor.label.fontSize=14;actor.label.alignment=TMPro.TextAlignmentOptions.Center;actor.label.rectTransform.sizeDelta=new Vector2(24,7);actor.label.transform.localScale=Vector3.one*.12f;
-            actor.label.text="Tới gọi món";actors[slot]=actor;agent.SetDestination(queues[slot]);return actor;
+            var labelGo=new GameObject("Customer speech and patience",typeof(RectTransform));labelGo.transform.SetParent(go.transform,false);
+            actor.bubble=labelGo.AddComponent<CustomerSpeechBubble>();actor.bubble.Initialize(actor,font);
+            actors[slot]=actor;actor.Begin();return actor;
+        }
+        public bool TryReserveSeat(CustomerActor actor,out CustomerSeat seat,out Vector3 approach)
+        {
+            foreach(var candidate in seats.Where(s=>s&&s.table).OrderBy(s=>Vector3.Distance(s.transform.position,actor.transform.position)))
+                if(candidate.TryReserve(actor,out approach)){seat=candidate;return true;}
+            seat=null;approach=default;return false;
         }
         public void EndService()
         { if(town)town.Clear();foreach(var a in actors)if(a){if(!a.leaving)day.missed++;a.gameObject.SetActive(false);Destroy(a.gameObject);}actors=new CustomerActor[3]; }

@@ -28,8 +28,9 @@ namespace FastFoodPrototype
         }
         private void Update()
         {
+            if (ControlsMenu.BlocksGameplay) return;
             if(StaffTaskUI.IsModal)return;
-            if (Cursor.lockState == CursorLockMode.Locked && !(computer && computer.IsVisible) && Keyboard.current != null && Keyboard.current.oKey.wasPressedThisFrame) ToggleOpen();
+            if (Cursor.lockState == CursorLockMode.Locked && !(computer && computer.IsVisible) && Keyboard.current != null && GameBindings.Pressed(GameAction.ToggleShop)) ToggleOpen();
         }
     }
 }

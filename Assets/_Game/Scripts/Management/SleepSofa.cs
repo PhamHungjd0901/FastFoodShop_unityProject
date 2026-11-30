@@ -11,8 +11,9 @@ namespace FastFoodPrototype
         public override void Interact() => day.hud.Notify(Prompt);
         void Update()
         {
+            if (ControlsMenu.BlocksGameplay) return;
             var key = Keyboard.current;
-            if (interaction.Target == this && key != null && key.shiftKey.isPressed && key.fKey.wasPressedThisFrame && !IsNapping) StartCoroutine(Nap());
+            if (interaction.Target == this && key != null && GameBindings.Pressed(GameAction.Sleep) && !IsNapping) StartCoroutine(Nap());
         }
         public System.Collections.IEnumerator Nap()
         {

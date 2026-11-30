@@ -45,22 +45,23 @@ namespace FastFoodPrototype
 
         private void Update()
         {
+            if (ControlsMenu.BlocksGameplay) return;
             if(StaffTaskUI.IsModal||StaffTaskUI.Current&&StaffTaskUI.Current.Target){heldTime=0;holdTarget=null;return;}
             var keys = Keyboard.current;
-            if (keys != null && keys.shiftKey.isPressed || ShopDay.Current && ShopDay.Current.GetComponent<DemolitionTool>() && ShopDay.Current.GetComponent<DemolitionTool>().IsActive) { heldTime = 0; holdTarget = null; return; }
+            if (keys != null && GameBindings.Held(GameAction.Run) || ShopDay.Current && ShopDay.Current.GetComponent<DemolitionTool>() && ShopDay.Current.GetComponent<DemolitionTool>().IsActive) { heldTime = 0; holdTarget = null; return; }
             if (computer && computer.IsVisible || modes.IsBuildMode || Cursor.lockState != CursorLockMode.Locked || BuildSystem.Current && BuildSystem.Current.IsHolding) { heldTime = 0; holdTarget = null; return; }
             if (IsPlacing)
             {
-                if (keys != null && keys.escapeKey.wasPressedThisFrame) { Cancel(); return; }
-                if (keys != null && keys.rKey.wasPressedThisFrame) Rotate(90);
-                if (keys != null && keys.tKey.wasPressedThisFrame) Rotate(-90);
-                if (keys != null && keys.gKey.wasPressedThisFrame) Rotate(180);
+                if (keys != null && GameBindings.Pressed(GameAction.Cancel)) { Cancel(); return; }
+                if (keys != null && GameBindings.Pressed(GameAction.RotateCW)) Rotate(90);
+                if (keys != null && GameBindings.Pressed(GameAction.RotateCCW)) Rotate(-90);
+                if (keys != null && GameBindings.Pressed(GameAction.RotateHalf)) Rotate(180);
                 UpdateGroundTarget(); UpdatePreview();
-                if(Time.frameCount>beganFrame+1&&keys!=null&&keys.fKey.wasPressedThisFrame)Confirm();
+                if(Time.frameCount>beganFrame+1&&keys!=null&&GameBindings.Pressed(GameAction.ContextAction))Confirm();
                 return;
             }
             RefreshTarget();
-            if (keys == null || !keys.fKey.isPressed || shop.IsOpen || !Target) { heldTime = 0; holdTarget = null; return; }
+            if (keys == null || !GameBindings.Held(GameAction.ContextAction) || shop.IsOpen || !Target) { heldTime = 0; holdTarget = null; return; }
             if (holdTarget != Target) { holdTarget = Target; heldTime = 0; }
             heldTime += Time.deltaTime;
             if (heldTime >= holdSeconds) { Begin(Target); heldTime = 0; holdTarget = null; }

@@ -16,7 +16,8 @@ namespace FastFoodPrototype
         int orderNumber;
         void Awake(){Current=this;}
         void OnDestroy(){if(Current==this)Current=null;}
-        void Update(){if(Held!=MealKind.None&&!StaffTaskUI.IsModal&&UnityEngine.InputSystem.Keyboard.current!=null&&UnityEngine.InputSystem.Keyboard.current.qKey.wasPressedThisFrame)ReturnPlayer();}
+        void Update(){
+            if (ControlsMenu.BlocksGameplay) return;if(Held!=MealKind.None&&!StaffTaskUI.IsModal&&UnityEngine.InputSystem.Keyboard.current!=null&&GameBindings.Pressed(GameAction.PickupReturn))ReturnPlayer();}
         public bool ReturnPlayer()
         {var station=FindObjectsByType<SideDishStation>(FindObjectsSortMode.None).FirstOrDefault(s=>s.kind==Held&&!s.busy&&!s.owner);if(!station){day.hud.Notify("Cần một trạm trống để trả lại món.");return false;}station.ReturnReady(heldCost);Held=MealKind.None;heldCost=0;if(heldVisual)Destroy(heldVisual);day.hud.Notify("Đã trả món về trạm; không trừ thêm nguyên liệu.");return true;}
         public void AssignOrder(CustomerActor actor){actor.order=MenuOrder.Preset(orderNumber++);}
