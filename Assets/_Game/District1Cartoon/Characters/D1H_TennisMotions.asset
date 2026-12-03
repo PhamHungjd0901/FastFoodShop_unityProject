@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ba4e9ca62182d9448a92fdb0e731815b, type: 3}
+  m_Name: D1H_TennisMotions
+  m_EditorClassIdentifier: 
+  ready: {fileID: 7400000, guid: 10ee574a92034b64ca7ccfcb281fd89f, type: 2}
+  forward: {fileID: 7400000, guid: 4a499700ca366a643a4c56445898fc14, type: 2}
+  backward: {fileID: 7400000, guid: 4ee7ba9dc82e5e34a993a8ae5aca97f0, type: 2}
+  left: {fileID: 7400000, guid: f1b1716464bd25b47958c1081af555db, type: 2}
+  right: {fileID: 7400000, guid: 1ef25b155be6c7c48af6ff7e11982528, type: 2}
+  run: {fileID: 7400000, guid: 82632768856e8ab439be8b51294c574e, type: 2}
+  forehand: {fileID: 7400000, guid: 1660881a415068d4e8e4951f0380c12c, type: 2}
+  backhand: {fileID: 7400000, guid: 9472bdb52094762489a05ddf5346090b, type: 2}
+  serve: {fileID: 7400000, guid: 1abb47252bb1b1e41bd1b00754425970, type: 2}

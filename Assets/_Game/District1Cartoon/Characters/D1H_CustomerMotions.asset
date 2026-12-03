@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d2d6f4f41ebbe144eb73bb84ed2e3f70, type: 3}
+  m_Name: D1H_CustomerMotions
+  m_EditorClassIdentifier: 
+  idle: {fileID: 7400000, guid: d14d32f1c8494634d906b8cabde7d803, type: 2}
+  order: {fileID: 7400000, guid: 174210037eef2724c8752b525707ef6a, type: 2}
+  sitDown: {fileID: 7400000, guid: 8ff8791008a0c1d4f82fab20caf5c4a4, type: 2}
+  seated: {fileID: 7400000, guid: fade9d5904c4a87469e5be48847b6911, type: 2}
+  tableTap: {fileID: 7400000, guid: fad810a4bd50e1e478d77503291ab109, type: 2}
+  standUp: {fileID: 7400000, guid: 4f014f733773e8b4784be7fa782cf4f3, type: 2}
+  angryStanding: {fileID: 7400000, guid: fb5fe95512fdfcb48a4998583123eb6b, type: 2}
+  walkingController: {fileID: 9100000, guid: 035023331dbb59f40832fd4d54e4957e, type: 2}

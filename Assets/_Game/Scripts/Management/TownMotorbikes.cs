@@ -50,6 +50,7 @@ namespace FastFoodPrototype
                 var path = loops[loop];
                 // Active before the wheels are measured: renderer bounds of inactive objects are not reliable.
                 active[i].gameObject.SetActive(true);
+                FitVarioRider(active[i]);
                 var rider = new Rider
                 {
                     // One speed per loop, so riders on the same loop never run into each other.
@@ -58,6 +59,44 @@ namespace FastFoodPrototype
                     wheels = active[i].GetComponentsInChildren<Transform>(true).Where(t => t.name == "Bánh xe" || (t.name.StartsWith("wheel") && !t.parent.name.StartsWith("wheel"))).Select(t => MakeWheel(active[i], t)).ToArray(),
                 };
                 riders.Add(rider); Place(rider);
+            }
+        }
+
+        static void FitVarioRider(Transform bike)
+        {
+            var driver = bike.GetComponentsInChildren<Transform>(true)
+                .FirstOrDefault(t => t.name.StartsWith("Người lái (humanPack"));
+            if (!driver || !driver.parent.Find("Xe tay ga Vario")) return;
+
+            var bones = driver.GetComponentsInChildren<Transform>(true);
+            // Grip centres on the turned handlebar, in the rider parent's coordinates.
+            FitArm("Left", new Vector3(-.328f, 1.001f, .348f));
+            FitArm("Right", new Vector3(.196f, .955f, .075f));
+
+            void FitArm(string side, Vector3 grip)
+            {
+                var upper = bones.FirstOrDefault(t => t.name == side + "Arm");
+                var lower = bones.FirstOrDefault(t => t.name == side + "ForeArm");
+                var hand = bones.FirstOrDefault(t => t.name == side + "Hand");
+                if (!upper || !lower || !hand) return;
+
+                var palmDirection = hand.position - lower.position;
+                var palmOffset = Quaternion.Inverse(hand.rotation) * (palmDirection.normalized * .045f);
+                var handRotation = Quaternion.FromToRotation(palmDirection, bike.forward) * hand.rotation;
+                var wrist = driver.parent.TransformPoint(grip) - handRotation * palmOffset;
+                var reach = wrist - upper.position;
+                float a = Vector3.Distance(upper.position, lower.position);
+                float b = Vector3.Distance(lower.position, hand.position);
+                if (reach.sqrMagnitude < 1e-8f || Mathf.Min(a, b) < .001f) return;
+                var axis = reach.normalized;
+                float distance = Mathf.Clamp(reach.magnitude, Mathf.Abs(a - b) + .0001f, a + b);
+                float along = (a * a - b * b + distance * distance) / (2 * distance);
+                var outward = side == "Left" ? -bike.right : bike.right;
+                var bend = Vector3.ProjectOnPlane(outward * .4f - bike.up, axis).normalized;
+                var elbow = upper.position + axis * along + bend * Mathf.Sqrt(Mathf.Max(0, a * a - along * along));
+                upper.rotation = Quaternion.FromToRotation(lower.position - upper.position, elbow - upper.position) * upper.rotation;
+                lower.rotation = Quaternion.FromToRotation(hand.position - lower.position, wrist - lower.position) * lower.rotation;
+                hand.rotation = handRotation;
             }
         }
 
