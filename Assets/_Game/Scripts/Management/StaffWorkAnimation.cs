@@ -16,6 +16,7 @@ namespace FastFoodPrototype
         void Awake() { driver=GetComponent<EmployeeAnimationDriver>();worker=GetComponent<EmployeeWorker>();staff=GetComponent<StaffMember>(); }
         void LateUpdate()
         {
+            var cooking=GetComponent<CookingNpcAnimation>();if(cooking&&cooking.IsActive)return;
             if (!driver || !driver.RigReady || !worker) return;
             bool moving=driver.CurrentSpeed>.05f;
             bool paused=worker.IsPaused || staff && staff.IsPaused;

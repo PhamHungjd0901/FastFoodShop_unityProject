@@ -22,10 +22,11 @@ namespace FastFoodPrototype
         public BurgerWorkflow orderOwner;
         [System.NonSerialized] public StockSlot ingredientSource;
         public bool EmployeeOwns { get; private set; }
+        public bool PlayerOwns { get; private set; }
         bool employeeAction;
         public bool ClaimEmployee()
         {
-            if(EmployeeOwns)return false;
+            if(EmployeeOwns||PlayerOwns)return false;
             if(Step==BurgerStep.RawHeld||Step==BurgerStep.TrayHeld||Step==BurgerStep.CompleteHeld)return false;
             EmployeeOwns=true;RefreshVisuals();return true;
         }
@@ -45,7 +46,7 @@ namespace FastFoodPrototype
         }
         public float[] orderCosts = new float[3];
         public void Restore(BurgerStep step, float time, int delivered, bool[] trays, float cost, float[] costs)
-        { Step = step; elapsed = time; DeliveredCount = delivered; batchCost = cost; orderCosts = costs ?? new float[3]; PendingOrders = 0; for (int i=0;i<orderBurgers.Length;i++) { bool active = trays != null && i<trays.Length && trays[i]; orderBurgers[i].SetActive(active); if(active)PendingOrders++; } RefreshVisuals(); }
+        { Step = step; PlayerOwns = step != BurgerStep.Empty && !orderOwner; elapsed = time; DeliveredCount = delivered; batchCost = cost; orderCosts = costs ?? new float[3]; PendingOrders = 0; for (int i=0;i<orderBurgers.Length;i++) { bool active = trays != null && i<trays.Length && trays[i]; orderBurgers[i].SetActive(active); if(active)PendingOrders++; } RefreshVisuals(); }
         public bool TakeOrder(int slot) { if(slot<0||slot>=orderBurgers.Length||!orderBurgers[slot].activeSelf)return false; orderBurgers[slot].SetActive(false); PendingOrders--; return true; }
         public float SideProgress => Mathf.Clamp01(elapsed / recipe.secondsPerSide);
         public GameObject grillPatty, pickupPatty, heldRaw, heldPattyTray, heldBurgerTray;
@@ -119,6 +120,8 @@ namespace FastFoodPrototype
 
         public string Prompt(BurgerAction action, int orderSlot = -1)
         {
+            if(EmployeeOwns&&action!=BurgerAction.Order&&action!=BurgerAction.ClearOrder)
+                return "Nhân viên đang dùng trạm bếp này · Chờ làm xong rồi tương tác";
             if (action == BurgerAction.ClearOrder) return customers ? "[E] Xem đơn đang chờ" : "[E] Dọn mâm thử nghiệm ở quầy";
             if (action == BurgerAction.RawPatty && Step == BurgerStep.Empty) return "[E] Lấy 1 miếng thịt sống";
             if (action == BurgerAction.Grill)
@@ -156,7 +159,7 @@ namespace FastFoodPrototype
 
         public bool TryAction(BurgerAction action, int orderSlot = -1)
         {
-            if(EmployeeOwns&&!employeeAction){Tell("Lan đang dùng trạm bếp. Chờ nhân viên làm xong nhé.");return false;}
+            if(EmployeeOwns&&!employeeAction){Tell("Nhân viên đang dùng trạm bếp này. Chờ làm xong rồi tương tác nhé.");return false;}
             if (!employeeAction && carry && carry.Held) { Tell("Đặt đồ đang cầm lên bàn hoặc nhấn Q trả lại trước khi làm burger."); return false; }
             if (action == BurgerAction.ClearOrder) { if (customers) { Tell(customers.OrderSummary); return false; } ClearOrderTrays(); return true; }
             if (action == BurgerAction.Order)
@@ -201,6 +204,7 @@ namespace FastFoodPrototype
             if (!next.HasValue) { Tell(Prompt(action).Replace("Chưa thể dùng · ", "")); return false; }
             IngredientKind use = action == BurgerAction.RawPatty ? IngredientKind.Beef : action == BurgerAction.Bun ? IngredientKind.Bun : action == BurgerAction.Lettuce ? IngredientKind.Lettuce : action == BurgerAction.Sauce ? IngredientKind.Sauce : IngredientKind.None;
             if (inventory && use != IngredientKind.None) { float old = inventory.day.ingredientCost;var source=ingredientSource;ingredientSource=null;if(!inventory.Consume(use,source))return false; batchCost += inventory.day.ingredientCost-old; }
+            if(!employeeAction)PlayerOwns=next.Value!=BurgerStep.Empty;
             SetStep(next.Value);
             return true;
         }
@@ -215,6 +219,7 @@ namespace FastFoodPrototype
         private void SetStep(BurgerStep step)
         {
             Step = step;
+            if(step==BurgerStep.Empty)PlayerOwns=false;
             elapsed = 0f;
             if (hud) hud.ClearNotification();
             RefreshVisuals();

@@ -1352,6 +1352,7 @@ GameObject:
   - component: {fileID: 398014505776816554}
   - component: {fileID: 1247963252041377082}
   - component: {fileID: 309692424744353911}
+  - component: {fileID: 8704534878957907521}
   m_Layer: 2
   m_Name: CasualStaff
   m_TagString: Untagged
@@ -1451,6 +1452,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   id: lan
   displayName: Lan
+  fixedDisplayName: 
+  openingRole: 0
   tasks: {fileID: 0}
   worker: {fileID: 5361561819099299253}
   role: 0
@@ -1499,6 +1502,23 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1504aafc75d01524cbeaf02d9d7d6520, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!114 &8704534878957907521
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1009740742337044422}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 887ba6f69991f354499586bbf9900e79, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  animator: {fileID: 8618611911912075245}
+  library: {fileID: 11400000, guid: 39f19df39e03fff459fdb8e1302a3577, type: 2}
+  worker: {fileID: 5361561819099299253}
+  customer: {fileID: 0}
+  props: {fileID: 0}
 --- !u!1 &1048205792156127619
 GameObject:
   m_ObjectHideFlags: 0

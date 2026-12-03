@@ -132,7 +132,7 @@ namespace FastFoodPrototype.Editor
 
             Directory.CreateDirectory(MatDir); Directory.CreateDirectory(ModelDir); AssetDatabase.Refresh();
             font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
-            rng = new System.Random(1975); used.Clear(); shopIndex = 0; lightIndex = 0; nightLights.Clear(); lamps.Clear();
+            rng = new System.Random(1975); used.Clear(); shopIndex = 0; nightLights.Clear(); lamps.Clear();
             root = Child(RootName, expansion.transform);
             var layout = root.gameObject.AddComponent<TownLayout>(); layout.roadX = (float[])GridX.Clone(); layout.roadZ = (float[])GridZ.Clone();
             layout.noRoadX = NoRoadX.Select(g => new Vector2Int(g.Item1, g.Item2)).ToArray();
@@ -385,7 +385,6 @@ namespace FastFoodPrototype.Editor
         static void EastStrip(Transform p, Rect a)
         {
             Pad(p, a, Mat("Vỉa hè gạch", new Color(.66f, .58f, .52f)));
-            Vendors(Child("Hàng rong", p), Rect.MinMaxRect(a.xMin, a.yMin, a.xMax, a.yMin + 10));
             Casino(Child("Casino", p), Rect.MinMaxRect(a.xMin, a.yMin + 10, a.xMax, a.yMin + 22));
             Tennis(Child("Sân tennis", p), Rect.MinMaxRect(a.xMin, a.yMin + 22, a.xMax, a.yMax));
             Prop("electric-pole", p, new Vector3(a.xMax - 1, Kerb, a.yMin + 9), 270, CabinetPlaceholder);
@@ -394,27 +393,27 @@ namespace FastFoodPrototype.Editor
         // Stalls along the front road, facing south across from the park; plastic tables behind them.
         static void Vendors(Transform p, Rect a)
         {
-            float z = a.yMin + 1.4f;
-            Prop("banh-mi-cart", p, new Vector3(a.xMin + 2.5f, Kerb, z), 180, BanhMiPlaceholder);
-            Prop("chalkboard-sign", p, new Vector3(a.xMin + 4.3f, Kerb, z - .5f), 200, ChalkboardPlaceholder);
-            var cart = Prop("drink-cart", p, new Vector3(a.xMin + 6.6f, Kerb, z), 180, DrinkCartPlaceholder);
+            // Keep two wings of stalls in the market forecourt and leave its central entrance clear.
+            float x = a.center.x, z = a.yMin + 8.25f;
+            Prop("banh-mi-cart", p, new Vector3(x - 12.75f, Kerb, z), 180, BanhMiPlaceholder);
+            Prop("chalkboard-sign", p, new Vector3(x - 11.45f, Kerb, z - .6f), 200, ChalkboardPlaceholder);
+            var cart = Prop("drink-cart", p, new Vector3(x - 9.05f, Kerb, z), 180, DrinkCartPlaceholder);
             float top = Bounds(cart).max.y;
-            Prop("paper-cup", p, new Vector3(a.xMin + 6.3f, top, z), 0, CupPlaceholder, colliders: false);
-            Prop("paper-cup", p, new Vector3(a.xMin + 6.5f, top, z + .15f), 0, CupPlaceholder, colliders: false);
-            Prop("phone", p, new Vector3(a.xMin + 6.9f, top, z - .1f), 30, PhonePlaceholder, colliders: false);
-            Prop("meat-stall", p, new Vector3(a.xMin + 10.5f, Kerb, z), 180, StallPlaceholder);
-            Prop("vietnamese-bed", p, new Vector3(a.xMin + 14.3f, Kerb, z), 180, BedPlaceholder);
+            Prop("paper-cup", p, new Vector3(x - 9.35f, top, z), 0, CupPlaceholder, colliders: false);
+            Prop("paper-cup", p, new Vector3(x - 9.15f, top, z + .15f), 0, CupPlaceholder, colliders: false);
+            Prop("phone", p, new Vector3(x - 8.75f, top, z - .1f), 30, PhonePlaceholder, colliders: false);
+            Prop("meat-stall", p, new Vector3(x + 8.5f, Kerb, z + .65f), 180, StallPlaceholder);
             var bikes = Child("Xe máy đậu", p);
-            for (int i = 0; i < 3; i++) Motorbike(bikes, new Vector3(a.xMax - 3 + i * .85f, Kerb, z), 180 + Jitter(8));
-            Prop("vinfast-vf3", p, new Vector3(a.xMax - 8.5f, Kerb, a.yMin + 2.2f), 90, VinfastPlaceholder);
+            for (int i = 0; i < 3; i++) Motorbike(bikes, new Vector3(x - 12.9f + i * .85f, Kerb, a.yMin + 2.45f), 180 + Jitter(8));
+            Prop("vinfast-vf3", p, new Vector3(x + 11.75f, Kerb, a.yMin + 2.45f), 90, VinfastPlaceholder);
             // A shaded seating area behind the stalls.
-            Prop("plastic-chairs", p, new Vector3(a.center.x - 3, Kerb, a.yMin + 5), 0, ChairsPlaceholder);
-            Prop("plastic-chairs", p, new Vector3(a.center.x + 3, Kerb, a.yMin + 7.2f), 0, ChairsPlaceholder);
+            Prop("plastic-chairs", p, new Vector3(x - 8.5f, Kerb, a.yMin + 11.95f), 0, ChairsPlaceholder);
+            Prop("plastic-chairs", p, new Vector3(x + 8.5f, Kerb, a.yMin + 11.95f), 0, ChairsPlaceholder);
             var canvas = Mat("Bạt che", new Color(.85f, .2f, .15f));
-            foreach (var x in new[] { a.center.x - 3, a.center.x + 3 })
+            foreach (var shadeX in new[] { x - 8.5f, x + 8.5f })
             {
-                LocalBoxAt(p, "Dù che", new Vector3(x, 2.6f, a.yMin + 6), new Vector3(3.2f, .06f, 3.2f), canvas);
-                LocalBoxAt(p, "Cán dù", new Vector3(x, 1.35f, a.yMin + 6), new Vector3(.06f, 2.5f, .06f), Mat("Kim loại", new Color(.6f, .6f, .62f), .7f));
+                LocalBoxAt(p, "Dù che", new Vector3(shadeX, 2.6f, a.yMin + 12.2f), new Vector3(3.2f, .06f, 3.2f), canvas);
+                LocalBoxAt(p, "Cán dù", new Vector3(shadeX, 1.35f, a.yMin + 12.2f), new Vector3(.06f, 2.5f, .06f), Mat("Kim loại", new Color(.6f, .6f, .62f), .7f));
             }
         }
 
@@ -500,6 +499,7 @@ namespace FastFoodPrototype.Editor
                 Box(p, "Bồn hoa trước chợ", new Vector3(a.center.x + s * 7, Kerb + .15f, a.yMin + 5), new Vector3(6, .3f, 1.8f), flowers[s < 0 ? 0 : 1], true);
                 Bench(p, new Vector3(a.center.x + s * 7, Kerb, a.yMin + 3.6f), 180);
             }
+            Vendors(Child("Hàng rong", p), a);
             var trees = Child("Cây xanh", p); int n = 1;
             for (float x = a.xMin + 2.5f; x <= a.xMax - 2; x += 5) CityProp("Prop_Tree_0" + (n++ % 8 + 1), trees, new Vector3(x, Kerb, a.yMax - 2.5f), 0, 6.5f);
         }
@@ -829,11 +829,11 @@ namespace FastFoodPrototype.Editor
 
         // ---------- Props and placeholders ----------
 
-        static int lightIndex;
-        // Cycles through the light designs in the Low-Poly Street Lights pack.
+        // The classical lantern selected for all District 1 streets and parks (polySurface68).
+        const int StreetLightDesign = 6;
         static void StreetLight(Transform p, Vector3 at, float yaw)
         {
-            var go = Prop("street-light", p, at, yaw, LightPlaceholder, variant: lightIndex++);
+            var go = Prop("street-light", p, at, yaw, LightPlaceholder, variant: StreetLightDesign);
             // The pack's lamp heads use the material named "light"; the placeholder's is "Bóng đèn".
             var lamp = go.GetComponentsInChildren<Renderer>().FirstOrDefault(r => r.sharedMaterial && (r.sharedMaterial.name.StartsWith("light") || r.name == "Bóng đèn"));
             var b = lamp ? lamp.bounds : Bounds(go);

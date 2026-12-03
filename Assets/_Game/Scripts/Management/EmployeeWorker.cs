@@ -21,6 +21,32 @@ namespace FastFoodPrototype
         public EmployeeJob Job {get;private set;}
         public bool IsBusy => Job!=EmployeeJob.None;
         public bool IsPaused => motor.paused;
+        public CookingTestAction? WorkAnimation {get;private set;}
+        public Vector3 WorkContact {get;private set;}
+        public void SetCookingMotion(CookingTestAction? action,Vector3 point)
+        {
+            WorkAnimation=action;WorkContact=point;
+            if(!action.HasValue){var animation=GetComponent<CookingNpcAnimation>();if(animation)animation.ReleaseWorkstation();}
+            if(action.HasValue&&!motor.IsMoving)
+            {
+                var d=point-transform.position;d.y=0;if(d.sqrMagnitude>.01f)transform.rotation=Quaternion.LookRotation(d);
+                var member=GetComponent<StaffMember>();
+                if(member&&member.currentTicket&&member.currentTicket.paper&&member.currentTicket.paper.transform.IsChildOf(hand))
+                {
+                    var paperPoint=member.tasks.ticketTray.position+Vector3.right*(member.currentTicket.slot-1)*.28f;
+                    if(lane&&lane.fittedCookingContacts){paperPoint=lane.MotionContact(BurgerAction.Workbench)+Vector3.right*.42f;paperPoint.y=lane.workSurface.position.y-.035f;}
+                    member.currentTicket.Place(member.tasks.transform,paperPoint);
+                }
+            }
+        }
+        public IEnumerator PerformCooking(CookingTestAction action,float duration,Vector3 point)
+        {
+            if(!GetComponent<CookingNpcAnimation>())yield break;
+            SetCookingMotion(action,point);float elapsed=0;
+            var facing=point-transform.position;facing.y=0;if(facing.sqrMagnitude>.01f)transform.rotation=Quaternion.LookRotation(facing);
+            while(elapsed<duration){yield return WaitReady();elapsed+=Time.deltaTime;yield return null;}
+            SetCookingMotion(null,WorkContact);
+        }
         public int CompletedJobs {get;private set;}
         public StockItem Held {get;private set;}
         public StockSlot Origin {get;private set;}
@@ -52,14 +78,22 @@ namespace FastFoodPrototype
         public void Pause(){if(!IsBusy){Say("Em chưa có việc. Hãy giao việc nhé.");return;}motor.paused=true;if(motor.agent.enabled&&motor.agent.isOnNavMesh){motor.agent.isStopped=true;motor.agent.velocity=Vector3.zero;}Say("Em dừng tại đây. Nói tiếp tục để làm nốt.");}
         public void Resume(){if(!IsBusy){Say("Em đang rảnh, hãy giao việc nhé.");return;}motor.paused=false;Say("Em tiếp tục việc đang làm.");}
         IEnumerator WaitReady(){while(motor.paused)yield return null;}
-        IEnumerator Travel(Vector3 target,string message)
+        IEnumerator Travel(Vector3 target,string message,bool precise=false)
         {
-            Status=displayName+": "+message;yield return WaitReady();yield return motor.WalkTo(target);
+            SetCookingMotion(null,WorkContact);
+            Status=displayName+": "+message;yield return WaitReady();yield return motor.WalkTo(target,precise);
             if(!motor.Arrived)Fail("Không tới được chỗ làm. Kiểm tra lối đi nhé.");
         }
         void Fail(string why){failed=true;Say(why);}
         bool Act(BurgerAction action,int slot=-1){if(Flow.TryEmployeeAction(action,slot))return true;Fail("Chưa làm tiếp được. Kiểm tra nguyên liệu và mâm trống nhé.");return false;}
         Vector3 Prep(float x)=>new Vector3(x,.1f,18.9f);
+        Vector3 Contact(BurgerAction action)
+        {
+            if(lane&&lane.fittedCookingContacts)return lane.MotionContact(action);
+            var flow=Flow;
+            var visual=action==BurgerAction.Grill?flow.grillPatty:flow.assemblyTray;
+            return visual?visual.transform.position:transform.position+transform.forward*.5f+Vector3.up;
+        }
         IEnumerator Work()
         {
             try
@@ -70,7 +104,7 @@ namespace FastFoodPrototype
                 else yield return Cook(Job==EmployeeJob.MakeBurger);
                 if(!failed){CompletedJobs++;Say(Job==EmployeeJob.CookMeat?"Thịt chín cả hai mặt, em để ở khay cạnh bếp.":Job==EmployeeJob.MakeBurger?"Burger xong trên bàn. Nói giao burger để em mang ra quầy.":Job==EmployeeJob.DeliverBurger?"Em đã đặt burger đúng mâm ở quầy.":"Em đã mang nguyên liệu tới bàn bếp.");}
             }
-            finally{LastJobSucceeded=!failed;ReleaseWorkflow();Job=EmployeeJob.None;motor.paused=false;motor.Halt();routine=null;}
+            finally{WorkAnimation=null;LastJobSucceeded=!failed;ReleaseWorkflow();Job=EmployeeJob.None;motor.paused=false;motor.Halt();routine=null;}
         }
         IEnumerator Cook(bool assemble)
         {
@@ -81,7 +115,8 @@ namespace FastFoodPrototype
                 if(!assemble&&step>=BurgerStep.TrayAtGrill){if(step!=BurgerStep.TrayAtGrill)Fail("Thịt đã qua bước nướng. Giao em làm burger hoặc giao món nhé.");yield break;}
                 if(step==BurgerStep.CompleteOnTable)yield break;
                 if(step==BurgerStep.CompleteHeld){Fail("Cần đặt burger xuống trước.");yield break;}
-                if(step==BurgerStep.FirstSide||step==BurgerStep.SecondSide){Status=displayName+": Đang nướng "+(step==BurgerStep.FirstSide?"mặt 1":"mặt 2");yield return null;continue;}
+                if(step==BurgerStep.FirstSide||step==BurgerStep.SecondSide){SetCookingMotion(CookingTestAction.Grilling,Contact(BurgerAction.Grill));Status=displayName+": Đang nướng "+(step==BurgerStep.FirstSide?"mặt 1":"mặt 2");yield return null;continue;}
+                WorkAnimation=null;
                 BurgerAction action;Vector3 point;
                 switch(step)
                 {
@@ -104,11 +139,25 @@ namespace FastFoodPrototype
                     if(ingredient.fridge){ingredient.fridge.SetOpen(true);yield return new WaitForSeconds(.7f);}
                 }
                 if(lane)point=lane.Approach(action);
-                yield return Travel(point,step==BurgerStep.FlipRequired?"Tới lật thịt nướng mặt 2":"Tới trạm "+action);
+                if(action==BurgerAction.Lettuce)yield return WaitForPreparationBoard();
+                yield return Travel(point,step==BurgerStep.FlipRequired?"Tới lật thịt nướng mặt 2":"Tới trạm "+action,lane&&lane.fittedCookingContacts);
                 if(ingredient&&ingredient.fridge)ingredient.fridge.SetOpen(false);
-                if(failed)yield break;yield return WaitReady();flow.ingredientSource=ingredient;if(!Act(action))yield break;
+                if(failed)yield break;yield return WaitReady();
+                if(action==BurgerAction.Lettuce)yield return WaitForPreparationBoard();
+                var surface=Contact(action);
+                if(action==BurgerAction.Lettuce){yield return PerformCooking(CookingTestAction.WashingLoop,1.2f,surface);yield return PerformCooking(CookingTestAction.CuttingLoop,1.6f,surface);}
+                else if(action==BurgerAction.Sauce)yield return PerformCooking(CookingTestAction.Seasoning,1.2f,surface);
+                else if(action==BurgerAction.Grill&&step==BurgerStep.FlipRequired)yield return PerformCooking(CookingTestAction.Grilling,1.1f,surface);
+                else if(action==BurgerAction.Grill&&step==BurgerStep.Cooked||action==BurgerAction.Patty)yield return PerformCooking(CookingTestAction.Serving,1.2f,surface);
+                flow.ingredientSource=ingredient;if(!Act(action))yield break;
+                if(action==BurgerAction.Workbench&&flow.Step==BurgerStep.CompleteOnTable)yield return PerformCooking(CookingTestAction.SelfServing,.8f,surface);
                 yield return new WaitForSeconds(.45f);
             }
+        }
+        IEnumerator WaitForPreparationBoard()
+        {
+            var board=lane&&lane.prepSite?lane.prepSite.GetComponentInParent<KitchenAppliance>():null;
+            while(board&&board.Item){Status=displayName+": Chờ người chơi lấy nguyên liệu khỏi thớt";yield return WaitReady();yield return null;}
         }
         IEnumerator Deliver()
         {
@@ -164,6 +213,6 @@ namespace FastFoodPrototype
         void ReturnStock(){if(Held){var origin=Origin;var stock=ReleaseStock();if(origin&&!origin.item)origin.Put(stock);else{stock.transform.SetParent(day.transform,true);stock.transform.position=transform.position+Vector3.up;}}if(destination)destination.reserved=false;destination=null;}
         public void RestoreHeld(StockItem value,StockSlot origin){Held=value;Origin=origin;if(origin)origin.reserved=true;AttachHeld();ReturnStock();}
         void ReleaseWorkflow(){if(ownsWorkflow&&ownedFlow)ownedFlow.ReleaseEmployee();ownsWorkflow=false;ownedFlow=null;}
-        public void EndShift(){if(routine!=null)StopCoroutine(routine);routine=null;ReturnStock();ReleaseWorkflow();if(transferSource)transferSource.reserved=false;if(transferTarget)transferTarget.reserved=false;transferSource=transferTarget=null;Job=EmployeeJob.None;motor.paused=false;motor.Halt();Status=displayName+": Sẵn sàng nhận việc";}
+        public void EndShift(){WorkAnimation=null;if(routine!=null)StopCoroutine(routine);routine=null;ReturnStock();ReleaseWorkflow();if(transferSource)transferSource.reserved=false;if(transferTarget)transferTarget.reserved=false;transferSource=transferTarget=null;Job=EmployeeJob.None;motor.paused=false;motor.Halt();Status=displayName+": Sẵn sàng nhận việc";}
     }
 }

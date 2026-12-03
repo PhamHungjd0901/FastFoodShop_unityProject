@@ -16,7 +16,8 @@ namespace FastFoodPrototype
         public static bool Allows(MovableEquipment item,Vector3 position,Quaternion rotation)
         {
             var extra=new List<Vector3>();
-            var side=item.GetComponent<SideDishStation>();if(side)extra.Add(position+rotation*side.approachOffset);
+            var side=item.GetComponent<SideDishStation>();if(side)
+                extra.Add(position+rotation*item.transform.InverseTransformPoint(side.Approach));
             if(item.GetComponent<ExpandableKitchen>())extra.Add(position+rotation*new Vector3(0,0,-1.2f));
             return Allows(item.Footprint(position,rotation),extra,item.transform);
         }

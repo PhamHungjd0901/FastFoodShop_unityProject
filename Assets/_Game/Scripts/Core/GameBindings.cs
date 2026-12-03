@@ -14,7 +14,8 @@ namespace FastFoodPrototype
         Interact, Primary, Secondary, PickupReturn, ContextAction,
         BuildView, BuildMenu, RotateCW, RotateCCW, RotateHalf,
         StaffBoard, Sleep, Voice, GainUp, GainDown, ToggleShop, Demolish, Undo, Cancel,
-        Shape1, Shape2, Shape3, Shape4, Shape5, Shape6, Shape7, Shape8, Shape9
+        Shape1, Shape2, Shape3, Shape4, Shape5, Shape6, Shape7, Shape8, Shape9,
+        UseBicycle
     }
 
     [Serializable]
@@ -80,10 +81,13 @@ namespace FastFoodPrototype
         [Serializable] class Entry { public GameAction action; public GameBinding binding; }
         [Serializable] class SaveData { public Entry[] entries; }
         static Dictionary<GameAction, GameBinding> active;
+        static int consumedFrame = -1;
+        static GameBinding consumed;
         public static readonly Dictionary<GameAction, string> Names = new Dictionary<GameAction, string>
         {
-            {GameAction.Forward,"Đi tới / leo lên thang"},{GameAction.Backward,"Đi lùi / xuống thang"},
-            {GameAction.Left,"Đi trái"},{GameAction.Right,"Đi phải"},{GameAction.Run,"Chạy nhanh (giữ + hướng)"},
+            {GameAction.UseBicycle,"Lên / xuống xe đạp (đứng gần xe)"},
+            {GameAction.Forward,"Đi tới / leo lên thang / đạp xe"},{GameAction.Backward,"Đi lùi / xuống thang / phanh xe"},
+            {GameAction.Left,"Đi trái / rẽ xe trái"},{GameAction.Right,"Đi phải / rẽ xe phải"},{GameAction.Run,"Chạy / đạp nhanh (giữ + hướng)"},
             {GameAction.Crawl,"Bò thấp (giữ + hướng)"},{GameAction.Narrow,"Lách khe hẹp (giữ + hướng)"},
             {GameAction.Roll,"Lộn về trước"},{GameAction.Push,"Đẩy vật khi đứng sát (giữ)"},
             {GameAction.Interact,"Tương tác với thiết bị"},{GameAction.Primary,"Dùng đồ / đèn / cuốc / đặt vật / tennis thuận tay"},
@@ -100,6 +104,7 @@ namespace FastFoodPrototype
         };
         public static Dictionary<GameAction, GameBinding> Defaults() => new Dictionary<GameAction, GameBinding>
         {
+            {GameAction.UseBicycle,new GameBinding(Key.F)},
             {GameAction.Forward,new GameBinding(Key.W)}, {GameAction.Backward,new GameBinding(Key.S)},
             {GameAction.Left,new GameBinding(Key.A)}, {GameAction.Right,new GameBinding(Key.D)},
             {GameAction.Run,new GameBinding(Key.LeftShift)}, {GameAction.Crawl,new GameBinding(Key.LeftCtrl)},
@@ -129,7 +134,7 @@ namespace FastFoodPrototype
             catch (Exception) { /* Keep defaults if an older or invalid setting is found. */ }
         }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetSession() { active = null; }
+        static void ResetSession() { active = null; consumedFrame = -1; }
         public static bool Valid(GameBinding b) => Enum.IsDefined(typeof(Key), b.key) && b.key != Key.Enter && b.key != Key.NumpadEnter && b.mouse >= 0 && b.mouse <= 2 && (b.key != Key.None || b.mouse != 0);
         public static Dictionary<GameAction, GameBinding> Snapshot() { EnsureLoaded(); return new Dictionary<GameAction, GameBinding>(active); }
         public static void Save(Dictionary<GameAction, GameBinding> bindings)
@@ -157,8 +162,10 @@ namespace FastFoodPrototype
         static readonly Regex HintPattern = new Regex(@"(?<![\p{L}\p{N}_])(?:" + string.Join("|", HintActions.Keys.OrderByDescending(k=>k.Length).Select(Regex.Escape)) + @")(?![\p{L}\p{N}_])", RegexOptions.IgnoreCase);
         public static string FormatHint(string text) => string.IsNullOrEmpty(text) ? text : HintPattern.Replace(text, m => Label(HintActions[m.Value]));
         static bool Extra(GameAction a) => a <= GameAction.Narrow || a == GameAction.Primary || a == GameAction.Secondary;
-        public static bool Held(GameAction a) { EnsureLoaded(); return !ControlsMenu.BlocksGameplay && active[a].Held(Extra(a)); }
-        public static bool Pressed(GameAction a) { EnsureLoaded(); return !ControlsMenu.BlocksGameplay && active[a].Pressed(Extra(a)); }
+        public static void Consume(GameAction a) { EnsureLoaded(); consumed = active[a]; consumedFrame = Time.frameCount; }
+        static bool Consumed(GameAction a) => consumedFrame == Time.frameCount && active[a].Same(consumed);
+        public static bool Held(GameAction a) { EnsureLoaded(); return !ControlsMenu.BlocksGameplay && !Consumed(a) && active[a].Held(Extra(a)); }
+        public static bool Pressed(GameAction a) { EnsureLoaded(); return !ControlsMenu.BlocksGameplay && !Consumed(a) && active[a].Pressed(Extra(a)); }
         public static bool Released(GameAction a) { EnsureLoaded(); return !ControlsMenu.BlocksGameplay && active[a].Released(); }
         public static Vector2 Movement => new Vector2((Held(GameAction.Right)?1:0)-(Held(GameAction.Left)?1:0),(Held(GameAction.Forward)?1:0)-(Held(GameAction.Backward)?1:0));
     }

@@ -8,6 +8,8 @@ namespace FastFoodPrototype
     public sealed class StaffMember : MonoBehaviour
     {
         public string id,displayName="Lan";
+        public string fixedDisplayName;
+        public StaffRole openingRole;
         public RestaurantTasks tasks;
         public EmployeeWorker worker;
         public StaffRole role;

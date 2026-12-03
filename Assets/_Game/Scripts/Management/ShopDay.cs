@@ -15,13 +15,14 @@ namespace FastFoodPrototype
         public float ingredientCost; public int fixedDailyCost = 40;
         public int buildPurchases, totalSales;
         public bool ready; public bool sleeping; public string lastReport = "Chưa kết ca. Mở quán để đón khách.";
+        public event Action<int> SalePaid;
         public string lastSave = "Chưa có bản lưu";
         public bool lastSaveSucceeded = true;
         public Light sun;
         public float Profit => revenue - ingredientCost - fixedExpenses;
         public int Hour => (int)(minutes % 1440) / 60;
         public string Clock => $"NGÀY {day}  ·  {Hour:00}:{(int)minutes % 60:00}";
-        void Awake() { Current = this; BuildSystem.Ensure(this); }
+        void Awake() { Current = this; BuildSystem.Ensure(this); SaleMoneyFeedback.Ensure(this); }
         void Start() { saves.Initialize(); ready = true; }
         void OnDestroy() { if (Current == this) Current = null; }
         void Update() { if (ready && !sleeping && Time.timeScale > 0) Advance(Time.deltaTime * gameMinutesPerSecond); UpdateLighting(); }
@@ -67,6 +68,10 @@ namespace FastFoodPrototype
         }
         void AdvanceToMorning() => Advance(1800 - minutes);
         public void RecordPurchase(int ingredients, int equipment) { purchases += ingredients; equipmentPurchases += equipment; }
-        public void RecordSale(int price) { shop.Earn(price); revenue += price; sales++; totalSales++; }
+        public void RecordSale(int price)
+        {
+            shop.Earn(price); revenue += price; sales++; totalSales++;
+            if(price>0)SalePaid?.Invoke(price);
+        }
     }
 }

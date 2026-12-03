@@ -3,7 +3,7 @@ using UnityEngine;
 namespace FastFoodPrototype
 {
     /// <summary>Drives Blender-authored, in-place motions from the existing employee jobs.</summary>
-    [DefaultExecutionOrder(100)]
+    [DefaultExecutionOrder(160)]
     [DisallowMultipleComponent]
     [RequireComponent(typeof(EmployeeWorker))]
     public sealed class EmployeeAnimationDriver : MonoBehaviour

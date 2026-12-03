@@ -10,9 +10,21 @@ namespace FastFoodPrototype
         public bool busy,ready;
         public float elapsed,cost;
         public StaffMember owner;
-        public Vector3 Approach {get {var p=transform.TransformPoint(approachOffset);p.y=.15f;return p;}}
+        public Transform[] cookingBaskets;
+        public KitchenWorkPoint workSite;
+        public string saveId;
+        public string SaveId => string.IsNullOrEmpty(saveId) ? PersistIdentity.Id(this) : saveId;
+        public override bool CanInteractFrom(Vector3 position)
+        {
+            if(!workSite)return true;
+            var offset=Vector3.ProjectOnPlane(position-WorkContact,Vector3.up);
+            var front=Vector3.ProjectOnPlane(Approach-WorkContact,Vector3.up).normalized;
+            return offset.magnitude<=1.5f&&Vector3.Dot(offset,front)>=-.05f;
+        }
+        public Vector3 WorkContact => workSite?workSite.transform.position:cookingVisual?cookingVisual.transform.position+Vector3.up*(kind==MealKind.Fries?.17f:0):transform.position+Vector3.up;
+        public Vector3 Approach {get {if(workSite)return workSite.StandPosition;var p=transform.TransformPoint(approachOffset);p.y=.15f;return p;}}
         public override string Prompt=>owner?"Nhân viên đang dùng trạm":ready?"[E] "+(kind==MealKind.Fries?"Đóng phần khoai và lấy ra":"Lấy ly nước đã rót"):busy?"Đang làm · "+Mathf.CeilToInt(seconds-elapsed)+"s":"[E] "+(kind==MealKind.Fries?"Lấy khoai và bắt đầu chiên":"Lấy ly, thêm nước và bắt đầu rót");
-        void Update(){if(busy&&!ready){elapsed+=Time.deltaTime;if(elapsed>=seconds)ready=true;}if(cookingVisual)cookingVisual.SetActive(busy&&!ready);if(readyVisual)readyVisual.SetActive(ready);}
+        void Update(){if(busy&&!ready&&(!owner||!owner.IsPaused)){elapsed+=Time.deltaTime;if(elapsed>=seconds)ready=true;}bool showStationFood=!owner||!owner.worker.WorkAnimation.HasValue;if(cookingVisual)cookingVisual.SetActive(busy&&!ready&&showStationFood);if(readyVisual)readyVisual.SetActive(ready&&showStationFood);}
         public bool StartBatch(StaffMember member=null)
         {
             if(busy)return false;var meals=MealService.Current;if(!meals.HasIngredients(kind)){ShopDay.Current.hud.Notify("Thiếu "+(kind==MealKind.Fries?"khoai tây":"ly hoặc nước nền")+" trong tủ / kệ bếp.");return false;}

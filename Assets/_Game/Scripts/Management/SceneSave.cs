@@ -5,7 +5,11 @@ using System.Collections.Generic;
 using UnityEngine;
 namespace FastFoodPrototype
 {
-    [Serializable] public sealed class LayoutState { public string id, product; public bool spawned, active; public Vector3 position; public Quaternion rotation; }
+    [Serializable] public sealed class LayoutState
+    {
+        public string id, product; public bool spawned, active; public Vector3 position; public Quaternion rotation;
+        public bool hasScenePose; public Vector3 scenePosition; public Quaternion sceneRotation; public string sceneGeometry;
+    }
     [Serializable] public sealed class StockState
     { public string id, product, owner, employeeId; public bool spawned, active, held, employeeHeld, processed, washed,package,sealedBox; public int packageIndex,units, visualState; public IngredientKind ingredient; public float cost; public Vector3 position; public Quaternion rotation; }
     [Serializable] public sealed class ApplianceState { public string id,item; public bool ready; public float elapsed; }
@@ -19,18 +23,60 @@ namespace FastFoodPrototype
         public RestaurantTaskSave restaurantTasks;
         public MealSave meals;
         public BuildSave build; public int totalSales,buildPurchases;
+        public BicycleSaveData[] bicycles;
+        public int layoutRevision;
     }
     public sealed class SceneSave : MonoBehaviour
     {
         public ShopDay day; public bool loadOnStart=true; public string pathOverride;
+        public int sceneLayoutRevision=1;
+        public string[] revisedSceneLayoutIds=new string[0];
+        readonly Dictionary<string,LayoutState> sceneLayout=new Dictionary<string,LayoutState>();
         public string SavePath => string.IsNullOrEmpty(pathOverride) ? Path.Combine(Application.persistentDataPath,"RestaurantStage4","slot1.json") : pathOverride;
         static T[] All<T>() where T:UnityEngine.Object => FindObjectsByType<T>(FindObjectsInactive.Include,FindObjectsSortMode.None);
         Dictionary<string,PersistIdentity> Map() => All<PersistIdentity>().Where(p=>!string.IsNullOrEmpty(p.id)).GroupBy(p=>p.id).ToDictionary(g=>g.Key,g=>g.First());
         public void Initialize()
         {
+            RememberSceneLayout();
             if(loadOnStart&&File.Exists(SavePath))Load();
             else day.lastSave="Bản lưu sẽ được tạo khi ngủ hoặc tới 06:00 hôm sau";
         }
+        void RememberSceneLayout()
+        {
+            if(sceneLayout.Count>0)return;
+            foreach(var p in All<PersistIdentity>().Where(p=>!p.spawned&&!string.IsNullOrEmpty(p.id)&&p.GetComponent<MovableEquipment>()))
+                sceneLayout[p.id]=new LayoutState{position=p.transform.position,rotation=p.transform.rotation,sceneGeometry=Geometry(p)};
+        }
+        static string Geometry(PersistIdentity identity)
+        {
+            var equipment=identity.GetComponent<MovableEquipment>();
+            var parts=identity.GetComponentsInChildren<MeshFilter>(true).Where(m=>m.GetComponentInParent<MovableEquipment>()==equipment&&
+                !m.GetComponentInParent<KitchenWorkPoint>()&&!m.GetComponentInParent<StockSlot>());
+            var rows=new List<string>();
+            foreach(var part in parts)
+            {
+                var matrix=identity.transform.worldToLocalMatrix*part.transform.localToWorldMatrix;
+                var values=new string[16];for(int i=0;i<16;i++)values[i]=matrix[i].ToString("F3",System.Globalization.CultureInfo.InvariantCulture);
+                rows.Add(part.name+"/"+(part.sharedMesh?part.sharedMesh.name:"")+":"+string.Join(",",values));
+            }
+            rows.Sort(StringComparer.Ordinal);
+            return Hash128.Compute(string.Join("|",rows)).ToString();
+        }
+        LayoutState CaptureLayout(PersistIdentity p)
+        {
+            var state=new LayoutState{id=p.id,product=p.productId,spawned=p.spawned,active=p.gameObject.activeSelf,position=p.transform.position,rotation=p.transform.rotation};
+            if(!p.spawned&&!string.IsNullOrEmpty(p.id)&&sceneLayout.TryGetValue(p.id,out var initial))
+            {state.hasScenePose=true;state.scenePosition=initial.position;state.sceneRotation=initial.rotation;state.sceneGeometry=initial.sceneGeometry;}
+            return state;
+        }
+        bool UseUpdatedSceneLayout(LayoutState saved,int savedRevision)
+        {
+            if(saved.spawned||!sceneLayout.TryGetValue(saved.id,out var initial))return false;
+            if(!saved.hasScenePose)return savedRevision<sceneLayoutRevision&&revisedSceneLayoutIds.Contains(saved.id);
+            return Vector3.Distance(initial.position,saved.scenePosition)>.015f||Quaternion.Angle(initial.rotation,saved.sceneRotation)>.1f||
+                !string.IsNullOrEmpty(saved.sceneGeometry)&&initial.sceneGeometry!=saved.sceneGeometry;
+        }
+        static int Depth(Transform t){int n=0;while(t.parent){n++;t=t.parent;}return n;}
         public void Register(GameObject go,int product)
         {
             PersistIdentity.Ensure(go);var identity=go.GetComponent<PersistIdentity>();identity.spawned=true;identity.productId=day.delivery.catalogue.products[product].id;
@@ -43,10 +89,12 @@ namespace FastFoodPrototype
         }
         public DaySaveData Capture()
         {
+            RememberSceneLayout();
             var slots=All<StockSlot>();var appliances=All<KitchenAppliance>();var carry=day.burger.carry;var flow=day.burger;
             var data=new DaySaveData{scene=gameObject.scene.path,day=day.day,minutes=day.minutes,money=day.shop.Money,revenue=day.revenue,purchases=day.purchases,equipmentPurchases=day.equipmentPurchases,sales=day.sales,missed=day.missed,fixedExpenses=day.fixedExpenses,unpaid=day.unpaid,ingredientCost=day.ingredientCost,report=day.lastReport,
                 player=carry.transform.position,playerRotation=carry.transform.rotation,burgerStep=flow.Step,burgerElapsed=flow.Elapsed,delivered=flow.DeliveredCount,trays=flow.orderBurgers.Select(g=>g.activeSelf).ToArray(),batchCost=flow.batchCost,trayCosts=flow.orderCosts,delivery=day.delivery.Capture(),cart=day.computer.Cart};
-            data.layout=All<PersistIdentity>().Where(p=>p.GetComponent<MovableEquipment>()||p.GetComponent<DemolitionPart>()).Select(p=>new LayoutState{id=p.id,product=p.productId,spawned=p.spawned,active=p.gameObject.activeSelf,position=p.transform.position,rotation=p.transform.rotation}).ToArray();
+            data.layoutRevision=sceneLayoutRevision;
+            data.layout=All<PersistIdentity>().Where(p=>p.GetComponent<MovableEquipment>()||p.GetComponent<DemolitionPart>()).Select(CaptureLayout).ToArray();
             data.stock=All<StockItem>().Where(i=>i.GetComponent<PersistIdentity>()).Select(i=>
             {
                 var p=i.GetComponent<PersistIdentity>();var slot=slots.FirstOrDefault(s=>s.item==i);
@@ -58,6 +106,8 @@ namespace FastFoodPrototype
             if(day.tasks)data.restaurantTasks=day.tasks.Capture();
             if(MealService.Current)data.meals=MealService.Current.Capture();
             if(BuildSystem.Current)data.build=BuildSystem.Current.Capture();data.totalSales=day.totalSales;data.buildPurchases=day.buildPurchases;
+            data.bicycles=All<BicycleRide>().Select(b=>b.Capture()).ToArray();
+            if(BicycleRide.Active){data.player=BicycleRide.Active.SavedPlayerPosition;data.playerRotation=BicycleRide.Active.transform.rotation;}
             return data;
         }
         public bool Save(string reason)
@@ -74,6 +124,7 @@ namespace FastFoodPrototype
         }
         public bool Load()
         {
+            RememberSceneLayout();
             if(!File.Exists(SavePath))return false;
             DaySaveData data;
             try{data=JsonUtility.FromJson<DaySaveData>(File.ReadAllText(SavePath));if(data==null||data.version!=1||data.scene!=gameObject.scene.path||data.layout==null||data.stock==null)throw new Exception("Bản lưu không đúng scene hoặc phiên bản.");}
@@ -82,6 +133,11 @@ namespace FastFoodPrototype
         }
         void Apply(DaySaveData data)
         {
+            foreach(var bike in All<BicycleRide>())
+            {
+                var saved=data.bicycles?.FirstOrDefault(b=>b.id==bike.saveId);
+                bike.RestoreParkedPose(saved!=null?saved.position:bike.transform.position,saved!=null?saved.rotation:bike.transform.rotation);
+            }
             if(day.tasks){day.tasks.ui.Close();day.tasks.EndDay();}else if(day.employee)day.employee.EndShift();if(day.police)day.police.ResetResponse();
             day.customers.ClearForLoad();if(day.placement.IsPlacing)day.placement.Cancel();if(day.computer.IsVisible)day.computer.Close();
             var carry=day.burger.carry;carry.Release();
@@ -99,7 +155,14 @@ namespace FastFoodPrototype
                 n=0;foreach(var a in go.GetComponentsInChildren<KitchenAppliance>(true))a.GetComponent<PersistIdentity>().id=item.id+"/appliance/"+n++;
                 n=0;foreach(var f in go.GetComponentsInChildren<KitchenFridge>(true))f.GetComponent<PersistIdentity>().id=item.id+"/fridge/"+n++;
             }
-            map=Map();foreach(var item in data.layout)if(map.TryGetValue(item.id,out var p)){p.transform.SetPositionAndRotation(item.position,item.rotation);p.gameObject.SetActive(item.active);}
+            map=Map();
+            // Parents must be restored before nested movable fixtures. New editor layouts supersede only stale fixture poses.
+            foreach(var item in data.layout.OrderBy(x=>map.TryGetValue(x.id,out var p)?Depth(p.transform):int.MaxValue))
+                if(map.TryGetValue(item.id,out var p))
+                {
+                    var pose=UseUpdatedSceneLayout(item,data.layoutRevision)?sceneLayout[item.id]:item;
+                    p.transform.SetPositionAndRotation(pose.position,pose.rotation);p.gameObject.SetActive(item.active);
+                }
             foreach(var item in data.stock.Where(x=>x.spawned))
             {
                 int index=Array.FindIndex(day.delivery.catalogue.products,p=>p.id==item.product);if(index<0)continue;

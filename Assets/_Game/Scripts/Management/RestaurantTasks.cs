@@ -69,7 +69,7 @@ namespace FastFoodPrototype
             ticket=null;lane=null;
             foreach(var candidate in tickets.Where(t=>t&&t.state==TicketState.Printed&&!t.owner&&t.customer&&!t.customer.leaving).OrderBy(t=>t.number))
             {
-                var station=candidate.laneIndex>=0?lanes.FirstOrDefault(l=>l.index==candidate.laneIndex&&l.Available):lanes.Where(l=>l.Available).OrderByDescending(l=>l.workflow.Step!=BurgerStep.Empty).FirstOrDefault();
+                var station=candidate.laneIndex>=0?lanes.FirstOrDefault(l=>l.index==candidate.laneIndex&&l.Available):lanes.Where(l=>l.Available).OrderByDescending(l=>l.workflow.Step!=BurgerStep.Empty).ThenBy(l=>l.index==0?1:0).ThenBy(l=>l.index).FirstOrDefault();
                 if(!station)continue;
                 ticket=candidate;lane=station;candidate.owner=member;candidate.laneIndex=station.index;candidate.state=TicketState.Cooking;candidate.Refresh();station.cook=member;return true;
             }
@@ -130,7 +130,7 @@ namespace FastFoodPrototype
             var go=Instantiate(employeePrefab,transform);var member=go.GetComponent<StaffMember>();member.id=Guid.NewGuid().ToString("N");member.displayName="NV "+(staff.Count+1);Configure(member);go.transform.position=new Vector3(-5+(staff.Count%4)*1.8f,.15f,11+(staff.Count/4));go.SetActive(true);staff.Add(member);day.customers.EnsureNavigation();member.worker.motor.Place(go.transform.position);return member;
         }
         public void Configure(StaffMember member)
-        {member.tasks=this;member.worker.day=day;member.worker.workflow=day.burger;member.worker.displayName=member.displayName;member.worker.lane=null;}
+        {if(!string.IsNullOrEmpty(member.fixedDisplayName))member.displayName=member.fixedDisplayName;member.tasks=this;member.worker.day=day;member.worker.workflow=day.burger;member.worker.displayName=member.displayName;member.worker.lane=null;}
         public Vector3 StandbyPoint(StaffMember member)
         {
             int index=staff.Where(s=>s&&s.role==member.role).ToList().IndexOf(member);
@@ -139,7 +139,7 @@ namespace FastFoodPrototype
                 return new Vector3(day.customers.queues[Mathf.Min(index+1,day.customers.queues.Length-1)].x,.15f,18.65f);
             if(member.role==StaffRole.Kitchen)
             {
-                var available=lanes.Where(l=>l&&l.gameObject.activeInHierarchy).ToArray();
+                var available=lanes.Where(l=>l&&l.gameObject.activeInHierarchy&&(!l.cook||l.cook==member)).OrderBy(l=>l.index).ToArray();
                 if(available.Length>0)return available[index%available.Length].Approach(BurgerAction.Workbench)+Vector3.right*(index/available.Length)*.8f;
                 return TicketApproach+Vector3.left*1.2f;
             }

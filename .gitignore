@@ -25,3 +25,7 @@
 # Operating system
 .DS_Store
 Thumbs.db
+
+# Blender automatic backup files
+*.blend[0-9]
+*.blend[0-9].meta

@@ -14,6 +14,8 @@ namespace FastFoodPrototype
         public CustomerMotionSet customerMotions;
         public CustomerSeat[] seats = new CustomerSeat[0];
         public RuntimeAnimatorController walkingController;
+        public CookingMotionLibrary cookingMotions;
+        public float diningSeconds=11;
         public CustomerActor[] actors = new CustomerActor[3];
         float spawnClock = 3; bool navigationReady;
         void Awake()
@@ -22,7 +24,7 @@ namespace FastFoodPrototype
             if(!walkingController&&customerMotions)walkingController=customerMotions.walkingController;
             if(seats==null||seats.Length==0)seats=FindObjectsByType<CustomerSeat>(FindObjectsSortMode.None);
         }
-        public int ActiveCount => actors.Count(a=>a);
+        public int ActiveCount => GetComponentsInChildren<CustomerActor>().Length;
         public string OrderSummary => string.Join("  |  ",actors.Select((a,i)=>a ? $"Mâm {i+1}: {(a.IsWaiting ? a.order.Summary+" · $"+a.order.Price : "khách đang tới/rời quán")}" : $"Mâm {i+1}: trống"));
         public int NavigationVersion { get; private set; }
         public void InvalidateNavigation() { navigationReady = false; }
@@ -35,6 +37,7 @@ namespace FastFoodPrototype
             var sources=new System.Collections.Generic.List<NavMeshBuildSource>{new NavMeshBuildSource{shape=NavMeshBuildSourceShape.Box,transform=Matrix4x4.TRS(new Vector3(-3.75f,0,12),Quaternion.identity,Vector3.one),size=new Vector3(32,.2f,44),area=0}};
             foreach(var c in FindObjectsByType<Collider>(FindObjectsSortMode.None))
             {
+                if(c.GetComponentInParent<FPSController>()||c.GetComponentInParent<NpcMotor>())continue;
                 var b=c.bounds;
                 if(!c.enabled||c.isTrigger||c.gameObject.layer==2||!b.Intersects(region)||b.max.y<=.4f||b.min.y>2.6f||b.size.x<.1f||b.size.z<.1f||c.GetComponentInParent<StockSlot>()||c.GetComponentInParent<InteractiveDoor>()||c.name.Contains("Entrance")||c.name.Contains("DoorFrame")||c.name.Contains("Door Frame"))continue;
                 sources.Add(new NavMeshBuildSource{shape=NavMeshBuildSourceShape.Box,transform=Matrix4x4.TRS(b.center,Quaternion.identity,Vector3.one),size=b.size,area=1});
@@ -70,9 +73,13 @@ namespace FastFoodPrototype
             foreach(var c in visual.GetComponentsInChildren<Collider>())Destroy(c);
             var agent=go.AddComponent<NavMeshAgent>();agent.radius=.27f;agent.height=1.75f;agent.speed=1.8f;agent.acceleration=7;agent.stoppingDistance=.12f;agent.angularSpeed=360;agent.obstacleAvoidanceType=ObstacleAvoidanceType.HighQualityObstacleAvoidance;
             var actor=go.AddComponent<CustomerActor>();actor.director=this;actor.slot=slot;actor.agent=agent;
-            actor.patience=Random.Range(Mathf.Clamp(patienceRange.x,20,50),Mathf.Clamp(patienceRange.y,Mathf.Clamp(patienceRange.x,20,50),50));
+            float minimum=Mathf.Clamp(patienceRange.x,15,600);actor.patience=Random.Range(minimum,Mathf.Clamp(patienceRange.y,minimum,600));
             actor.animationDriver=go.AddComponent<CustomerAnimationDriver>();
             actor.animationDriver.Configure(actor,visual,customerMotions,walkingController?walkingController:town?town.controller:null);
+            if(cookingMotions)
+            {
+                var cooking=go.AddComponent<CookingNpcAnimation>();cooking.customer=actor;cooking.animator=actor.animationDriver.animator;cooking.library=cookingMotions;cooking.Initialize();
+            }
             if(MealService.Current)MealService.Current.AssignOrder(actor);
             foreach(var door in FindObjectsByType<InteractiveDoor>(FindObjectsSortMode.None).Where(d=>d.transform.position.z<10))door.SetOpen(true);
             var labelGo=new GameObject("Customer speech and patience",typeof(RectTransform));labelGo.transform.SetParent(go.transform,false);
@@ -86,8 +93,9 @@ namespace FastFoodPrototype
             seat=null;approach=default;return false;
         }
         public void EndService()
-        { if(town)town.Clear();foreach(var a in actors)if(a){if(!a.leaving)day.missed++;a.gameObject.SetActive(false);Destroy(a.gameObject);}actors=new CustomerActor[3]; }
-        public void ClearForLoad() { if(town)town.Clear();foreach(var a in actors)if(a){a.gameObject.SetActive(false);Destroy(a.gameObject);}actors=new CustomerActor[3]; }
+        { if(town)town.Clear();foreach(var a in GetComponentsInChildren<CustomerActor>())if(a){if(!a.leaving)day.missed++;a.gameObject.SetActive(false);Destroy(a.gameObject);}actors=new CustomerActor[3]; }
+        public void ClearForLoad() { if(town)town.Clear();foreach(var a in GetComponentsInChildren<CustomerActor>())if(a){a.gameObject.SetActive(false);Destroy(a.gameObject);}actors=new CustomerActor[3]; }
+        public void ReleaseCounter(CustomerActor actor){if(actor.slot>=0&&actor.slot<actors.Length&&actors[actor.slot]==actor)actors[actor.slot]=null;}
         public string GreetNearest()
         { var a=actors.FirstOrDefault(c=>c&&c.IsWaiting);return a ? "Khách: Cho tôi "+a.order.Summary+". Mâm "+(a.slot+1)+" · $"+a.order.Price : "Chưa có khách đang chờ gọi món."; }
     }

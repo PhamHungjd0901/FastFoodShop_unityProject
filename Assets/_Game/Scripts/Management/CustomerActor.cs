@@ -4,7 +4,7 @@ using UnityEngine.AI;
 
 namespace FastFoodPrototype
 {
-    public enum CustomerPhase { Entering, Ordering, WaitingAtCounter, WalkingToSeat, SittingDown, WaitingSeated, Angry, StandingUp, Collecting, Leaving }
+    public enum CustomerPhase { Entering, Ordering, WaitingAtCounter, WalkingToSeat, SittingDown, WaitingSeated, Angry, StandingUp, Collecting, Leaving, Eating, Drinking }
 
     public sealed class CustomerActor : MonoBehaviour
     {
@@ -97,6 +97,23 @@ namespace FastFoodPrototype
             leaving = true;
             bubble.Set(CustomerSpeechBubble.Mood.Happy, "Cảm ơn! Đã nhận món và thanh toán.", 0, 1, false);
             Notify("Cảm ơn! Đã thanh toán.");
+            if(director.cookingMotions)
+            {
+                director.ReleaseCounter(this);
+                if(director.TryReserveSeat(this,out var mealSeat,out seatApproach))
+                {
+                    Seat=mealSeat;Phase=CustomerPhase.WalkingToSeat;yield return Navigate(seatApproach);
+                    if(reached&&Seat)yield return Sit();else ReleaseSeat();
+                }
+                animationDriver.Play(IsSeated?animationDriver.motions.seated:animationDriver.motions.idle);
+                if(order.burger||order.fries)
+                {
+                    Phase=CustomerPhase.Eating;bubble.Set(CustomerSpeechBubble.Mood.Happy,"Đang dùng bữa",0,1,false);
+                    yield return new WaitForSeconds(director.diningSeconds);
+                }
+                if(order.drink){Phase=CustomerPhase.Drinking;yield return new WaitForSeconds(3);}
+                if(IsSeated)yield return Stand();ReleaseSeat();
+            }
             yield return Exit();
         }
 
@@ -112,6 +129,7 @@ namespace FastFoodPrototype
 
         void RefreshWaiting()
         {
+            if(saleRecorded){bubble.Set(CustomerSpeechBubble.Mood.Happy,"Tới bàn dùng bữa",0,1,false);return;}
             bubble.Set(CustomerSpeechBubble.Mood.Waiting,
                 (OrderAccepted ? "Đang chờ: " : "Xin nhận order: ") + order.Summary,
                 patience, InitialPatience, true);
