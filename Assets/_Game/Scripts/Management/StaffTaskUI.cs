@@ -22,6 +22,16 @@ namespace FastFoodPrototype
         bool oldControl;CursorLockMode oldLock;bool oldCursor;
         Canvas oldHudCanvas;bool oldHudEnabled;
         int dialogPage;float nextRefresh;
+        
+        private Coroutine pendingAiReply;
+// AI
+private void StopPendingAiReply()
+{
+    if (pendingAiReply == null) return;
+
+    StopCoroutine(pendingAiReply);
+    pendingAiReply = null;
+}
         void Awake(){Current=this;Wire();}
         void OnDestroy(){if(Current==this)Current=null;}
         void Wire()
@@ -75,6 +85,8 @@ namespace FastFoodPrototype
         }
         public void Close()
         {
+            //AI 
+            StopPendingAiReply();
             if(!IsVisible)return;if(talking){talking.conversationPause=false;talking.worker.motor.paused=talking.IsPaused;}talking=null;board.SetActive(false);dialog.SetActive(false);
             var player=tasks.day.burger.carry.GetComponent<FPSController>();player.CanControl=oldControl;Cursor.lockState=oldLock;Cursor.visible=oldCursor;
             if(oldHudCanvas)oldHudCanvas.enabled=oldHudEnabled;
@@ -110,7 +122,45 @@ namespace FastFoodPrototype
         {
             if(!talking)return;
             if(dialogPage==1){if(n<4){var actor=talking;Close();actor.SetRole((StaffRole)(n+1));return;}if(n==4){talking.SetRole(StaffRole.None);dialogBody.text="Đã bỏ phân công. Nhân viên chờ việc mới.";}if(n==5)dialogPage=0;if(n==6)Close();Refresh();return;}
-            if(dialogPage==2){if(n<4)dialogBody.text=talking.Talk(n);if(n==4)dialogPage=0;if(n==5)Close();Refresh();return;}
+            if (dialogPage == 2)
+{
+    StopPendingAiReply();
+
+    if (n >= 0 && n < 4)
+    {
+        string originalReply = talking.Talk(n);
+
+        if (gameObject.scene.name == "Restaurant_District1")
+        {
+            dialogBody.text = "Đang hỏi " + talking.displayName + "…";
+            pendingAiReply = StartCoroutine(
+                StaffCloudAI.Ask(talking, tasks, optionTexts[n].text, originalReply,
+                    reply =>
+                    {
+                        dialogBody.text = reply;
+                        pendingAiReply = null;
+                    })
+            );
+        }
+        else
+        {
+            dialogBody.text = originalReply;
+        }
+    }
+    else if (n == 4)
+    {
+        dialogPage = 0;
+        dialogBody.text = "Bạn muốn giao việc hay trao đổi chuyện gì?";
+    }
+    else if (n == 5)
+    {
+        Close();
+    }
+
+    Refresh();
+    return;
+}
+// AI
             if(n==0){dialogPage=1;dialogBody.text="Chọn vị trí để nhân viên tự xử lý các việc phát sinh.";}
             else if(n>=1&&n<=3){var actor=talking;Close();actor.SetRole(StaffRole.None);actor.worker.Assign(n==1?EmployeeJob.MakeBurger:n==2?EmployeeJob.CookMeat:EmployeeJob.DeliverBurger);return;}
             else if(n==4){dialogPage=2;dialogBody.text="Chọn một chủ đề trao đổi.";}

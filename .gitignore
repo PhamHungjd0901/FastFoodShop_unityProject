@@ -29,3 +29,9 @@ Thumbs.db
 # Blender automatic backup files
 *.blend[0-9]
 *.blend[0-9].meta
+
+# Python backend (khong day API key va moi truong ao len Git)
+.env
+.venv/
+__pycache__/
+*.pyc
