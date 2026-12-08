@@ -18,6 +18,7 @@ namespace FastFoodPrototype
         public CookingTestAction ActiveAction {get;private set;}
         public float MotionTime {get;private set;}
         public float Duration => motion!=null&&motion.clip?motion.clip.length:1;
+        public void RestartMotion(){motion=null;weight=0;MotionTime=0;}
         public int ActionChanges {get;private set;}
         Transform[] bones;
         HumanPoseHandler handler;
@@ -57,7 +58,7 @@ namespace FastFoodPrototype
         {
             Initialize();desired=false;CookingTestAction next=ActiveAction;
             if(worker&&worker.WorkAnimation.HasValue&&(stationLocked||!worker.motor.IsMoving)){desired=true;next=worker.WorkAnimation.Value;}
-            if(player&&player.IsWorking){desired=true;next=CookingTestAction.CuttingLoop;}
+            if(player&&player.IsWorking){desired=true;next=player.Action;}
             if(customer&&(customer.Phase==CustomerPhase.Eating||customer.Phase==CustomerPhase.Drinking))
             {desired=true;next=customer.Phase==CustomerPhase.Drinking?CookingTestAction.Drinking:CookingTestAction.EatingLoop;}
             var found=desired&&library?library.Find(next):null;

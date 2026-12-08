@@ -22,7 +22,7 @@ namespace FastFoodPrototype
         public float Profit => revenue - ingredientCost - fixedExpenses;
         public int Hour => (int)(minutes % 1440) / 60;
         public string Clock => $"NGÀY {day}  ·  {Hour:00}:{(int)minutes % 60:00}";
-        void Awake() { Current = this; BuildSystem.Ensure(this); SaleMoneyFeedback.Ensure(this); }
+        void Awake() { Current = this; BuildSystem.Ensure(this); SaleMoneyFeedback.Ensure(this); if(gameObject.scene.name=="Restaurant_District1"&&!GetComponent<CityLifeController>())gameObject.AddComponent<CityLifeController>(); }
         void Start() { saves.Initialize(); ready = true; }
         void OnDestroy() { if (Current == this) Current = null; }
         void Update() { if (ready && !sleeping && Time.timeScale > 0) Advance(Time.deltaTime * gameMinutesPerSecond); UpdateLighting(); }
@@ -48,6 +48,7 @@ namespace FastFoodPrototype
         }
         void EndDay()
         {
+            var city=GetComponent<CityLifeController>();if(city)city.EndDay();
             if (placement.IsPlacing) placement.Cancel();
             if (BuildSystem.Current) { BuildSystem.Current.menu.Close(); BuildSystem.Current.StopHolding(); }
             if(tasks){tasks.ui.Close();tasks.EndDay();}else if(employee)employee.EndShift();
@@ -55,7 +56,9 @@ namespace FastFoodPrototype
             shop.SetOpen(false); customers.EndService();
             int paid = Math.Min(shop.Money, fixedDailyCost); shop.Spend(paid); unpaid += fixedDailyCost - paid; fixedExpenses += fixedDailyCost;
             lastReport = $"KẾT CA NGÀY {day}\nĐã bán {sales} đơn · Khách bỏ đi {missed}\nDoanh thu ${revenue:N0} · Giá vốn ${ingredientCost:N1}\nChi phí quán ${fixedExpenses:N0} · Lãi/lỗ ${Profit:N1}\nTiền nhập hàng ${purchases:N0} · Mua thiết bị ${equipmentPurchases:N0}\nVật liệu xây và mặt bằng ${buildPurchases:N0}" + (unpaid > 0 ? $"\nKhoản chi còn thiếu ${unpaid:N0}" : "");
+            if(city&&city.data.lastPaidDay==day)lastReport+="\nTrong chi phí có phí bảo kê $"+city.protectionFee;
             day++; revenue = purchases = equipmentPurchases = buildPurchases = sales = missed = fixedExpenses = 0; ingredientCost = 0;
+            if(city)city.BeginDay(day);
             lastSaveSucceeded = saves.Save("Tự lưu lúc 06:00"); hud.Notify(lastSaveSucceeded ? "Đã sang ngày " + day + ". Quán đóng; kiểm tra báo cáo trên PC." : lastSave);
         }
         public bool Sleep()

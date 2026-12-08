@@ -14,7 +14,7 @@ namespace FastFoodPrototype
         public static ControlsMenu Current { get; private set; }
         public static bool IsOpen => Current && Current.panel && Current.panel.activeSelf;
         static int closedFrame = -10;
-        public static bool BlocksGameplay => IsOpen || Time.frameCount <= closedFrame + 1;
+        public static bool BlocksGameplay => IsOpen || PlayerInventory.IsOpen || CityDialogueUI.IsOpen || IngredientStockUI.BlocksGameplay || Time.frameCount <= closedFrame + 1;
         public FPSController player;
         public TMP_FontAsset font;
         GameObject panel;
@@ -67,6 +67,9 @@ namespace FastFoodPrototype
         public void Open()
         {
             if (IsOpen) return;
+            if(IngredientStockUI.Current)IngredientStockUI.Current.Close();
+            if(PlayerInventory.Current)PlayerInventory.Current.Close();
+            if(CityDialogueUI.Current)CityDialogueUI.Current.Close();
             draft = GameBindings.Snapshot(); listening = null;
             previousControl = player && player.CanControl; previousLock = Cursor.lockState; previousCursor = Cursor.visible; previousTimeScale = Time.timeScale;
             foreach (var voice in FindObjectsByType<VietnameseVoice>(FindObjectsSortMode.None)) if (voice.IsRecording) voice.FinishRecording();
@@ -144,6 +147,8 @@ namespace FastFoodPrototype
             var canvasObject=new GameObject("Controls overlay",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));canvasObject.transform.SetParent(transform,false);
             var canvas=canvasObject.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=32000;
             var scaler=canvasObject.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1280,800);scaler.matchWidthOrHeight=.7f;
+            var launcher=Rect("Settings launcher",canvasObject.transform,new Vector2(0,1),new Vector2(0,1),new Vector2(16,-54),new Vector2(176,-16));
+            Button("Settings",launcher,"CÀI ĐẶT [Enter]",Open);
             var dim=Rect("Controls panel",canvasObject.transform,Vector2.zero,Vector2.one,Vector2.zero,Vector2.zero);panel=dim.gameObject;
             dim.gameObject.AddComponent<Image>().color=new Color(0,0,0,.78f);
             var box=Rect("Window",dim,new Vector2(.06f,.055f),new Vector2(.94f,.945f),Vector2.zero,Vector2.zero);box.gameObject.AddComponent<Image>().color=new Color(.055f,.075f,.105f,.99f);

@@ -33,6 +33,49 @@ namespace FastFoodPrototype
         GameObject cleaningTool;
         bool reporting;
         Vector3 reportTarget;
+        public float nameplateDistance=6;
+        bool nameplateStyled;
+        IngredientKind[] waitingIngredients=new IngredientKind[0];
+        public IngredientKind[] WaitingIngredients
+        {
+            get
+            {
+                var kinds=worker&&worker.WaitingIngredient!=IngredientKind.None?new[]{worker.WaitingIngredient}:waitingIngredients;
+                return tasks&&tasks.day.inventory?kinds.Where(kind=>!tasks.day.inventory.Available(kind)).ToArray():kinds;
+            }
+        }
+        public string IngredientWaitStatus=>"Chờ "+string.Join(" + ",WaitingIngredients.Select(FoodInventory.Name));
+        public void SetIngredientWait(params IngredientKind[] kinds){waitingIngredients=kinds??new IngredientKind[0];}
+        public void ClearIngredientWait(){waitingIngredients=new IngredientKind[0];}
+        public string CompactStatus
+        {
+            get
+            {
+                if(conversationPause)return "Đang nói chuyện";
+                if(manuallyPaused)return "Tạm dừng";
+                if(WaitingIngredients.Length>0)return IngredientWaitStatus;
+                var text=((worker.IsBusy?worker.Status:activity)??"").ToLowerInvariant();
+                if(text.Contains("thiếu")||text.Contains("chờ tiếp"))return "Thiếu hàng · "+GameBindings.Label(GameAction.StockOverview)+" xem kho";
+                if(text.Contains("thớt")&&text.Contains("bận"))return "Chờ thớt trống";
+                if(text.Contains("bị chặn")||text.Contains("bị chắn")||text.Contains("không có đường"))return "Chờ mở lối đi";
+                if(worker.WorkAnimation.HasValue)
+                {
+                    switch(worker.WorkAnimation.Value)
+                    {
+                        case CookingTestAction.Grilling:return "Nướng thịt";
+                        case CookingTestAction.CuttingLoop:case CookingTestAction.Cutting:return "Thái rau";
+                        case CookingTestAction.WashingLoop:case CookingTestAction.Washing:return "Rửa rau";
+                        case CookingTestAction.Pan:return "Chiên khoai";
+                        case CookingTestAction.Pouring:case CookingTestAction.StirringLoop:return "Pha nước";
+                        default:return "Làm món";
+                    }
+                }
+                if(reporting)return "Vào vị trí";
+                if(worker.Job==EmployeeJob.DeliverBurger||sideKind!=MealKind.None)return "Giao món";
+                if(IsBusy)return role==StaffRole.Order?"Nhận order":role==StaffRole.Stock?"Tiếp nguyên liệu":role==StaffRole.Cleaning?"Dọn dẹp":"Làm bếp";
+                return role==StaffRole.Kitchen?"Bếp · Sẵn sàng":role==StaffRole.Order?"Order · Sẵn sàng":role==StaffRole.Cleaning?"Dọn dẹp · Sẵn sàng":role==StaffRole.Stock?"Kho · Sẵn sàng":"Chờ phân công";
+            }
+        }
         void Start(){if(!tasks)tasks=RestaurantTasks.Current;tasks.Configure(this);}
         void Update()
         {
@@ -51,6 +94,7 @@ namespace FastFoodPrototype
         }
         void BeginJob(IEnumerator job)
         {
+            ClearIngredientWait();
             reporting=false;
             routine=StartCoroutine(RunJob(job));
         }
@@ -89,14 +133,38 @@ namespace FastFoodPrototype
         void LateUpdate()
         {
             if(!worker||!worker.motor.label)return;
-            worker.motor.label.text=displayName+" · "+RestaurantTasks.RoleName(role)+"\n"+(conversationPause?"Đang nói chuyện":manuallyPaused?"Tạm dừng":worker.IsBusy?worker.Status:activity);
+            var label=worker.motor.label;
+            label.text=displayName+"\n"+CompactStatus;
+            if(!nameplateStyled)
+            {
+                label.fontSize=11;label.enableAutoSizing=false;label.richText=false;
+                label.alignment=TMPro.TextAlignmentOptions.Center;label.overflowMode=TMPro.TextOverflowModes.Ellipsis;
+                label.textWrappingMode=TMPro.TextWrappingModes.NoWrap;label.maxVisibleLines=2;
+                label.rectTransform.sizeDelta=new Vector2(18,3.6f);label.transform.localScale=Vector3.one*.08f;
+                label.outlineWidth=.15f;nameplateStyled=true;
+            }
+            label.transform.position=transform.position+Vector3.up*(worker.motor.agent.height+.25f);
+            var player=tasks.day.burger.carry.transform;
+            var third=player.GetComponent<IUHThirdPerson>();var camera=third?third.followCamera:Camera.main;
+            float distance=Vector3.Distance(player.position,transform.position);
+            bool visible=camera&&distance<nameplateDistance&&!ControlsMenu.BlocksGameplay&&!StaffTaskUI.IsModal&&!tasks.day.computer.IsVisible;
+            if(visible)
+            {
+                var view=camera.WorldToViewportPoint(label.transform.position);
+                visible=view.z>0&&view.x>0&&view.x<1&&view.y>0&&view.y<1;
+                if(visible)
+                    foreach(var hit in Physics.RaycastAll(camera.transform.position,label.transform.position-camera.transform.position,view.z>0?Vector3.Distance(camera.transform.position,label.transform.position):0,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+                        if(!hit.transform.IsChildOf(transform)&&!hit.transform.GetComponentInParent<FPSController>()){visible=false;break;}
+            }
+            label.enabled=visible;
+            if(visible){label.color=new Color(1,1,1,1-Mathf.InverseLerp(nameplateDistance-1.5f,nameplateDistance,distance));label.transform.rotation=Quaternion.LookRotation(label.transform.position-camera.transform.position);}
         }
         public void SetRole(StaffRole value)
         {CancelWork();role=value;manuallyPaused=false;activity=role==StaffRole.None?"Đang chờ phân công":"Đã nhận vị trí "+RestaurantTasks.RoleName(role);worker.Say(activity);}
         public void SetPaused(bool value){manuallyPaused=value;worker.motor.paused=IsPaused;if(worker.IsBusy){if(value)worker.Pause();else worker.Resume();}}
         IEnumerator Ready(){while(IsPaused)yield return null;}
         IEnumerator Walk(Vector3 point,string text)
-        {activity=text;yield return Ready();yield return worker.motor.WalkTo(point);arrived=worker.motor.Arrived;}
+        {activity=text;yield return Ready();yield return worker.motor.WalkTo(point);arrived=worker.motor.Arrived;if(!arrived)activity=worker.motor.BlockedReason;}
         IEnumerator Receive()
         {
             if(!receiving||receiving.leaving){receiving=null;yield break;}
@@ -111,7 +179,8 @@ namespace FastFoodPrototype
             if(!currentTicket||!currentTicket.customer){FinishKitchen(false);yield break;}
             yield return Walk(tasks.TicketApproach,"Tới khay lấy phiếu #"+currentTicket.number);
             if(!arrived){FinishKitchen(false);yield break;}
-            yield return Ready();currentTicket.Carry(worker.hand);worker.workflow=currentLane.workflow;worker.lane=currentLane;
+            yield return Ready();if(!currentTicket||!currentLane||!currentTicket.customer||currentTicket.customer.leaving){FinishKitchen(false);yield break;}
+            currentTicket.Carry(worker.hand);worker.workflow=currentLane.workflow;worker.lane=currentLane;
             bool burgerNeeded=currentTicket.customer.order.burger&&(!MealService.Current||!MealService.Current.Has(currentTicket.slot,MealKind.Burger));
             if(burgerNeeded&&currentLane.workflow.Step!=BurgerStep.CompleteOnTable)
             {
@@ -129,10 +198,12 @@ namespace FastFoodPrototype
         }
         void FinishKitchen(bool success)
         {
+            var reason=WaitingIngredients.Length>0?IngredientWaitStatus:worker.Status;
+            if(MealService.Current)MealService.Current.CancelSide(this);
             if(currentLane)currentLane.cook=null;
             if(currentTicket){if(success)tasks.FinishTicket(currentTicket);else tasks.ReleaseTicket(currentTicket,currentLane);}
             currentTicket=null;currentLane=null;worker.workflow=tasks.day.burger;worker.lane=null;worker.preferredOrderSlot=-1;routine=null;retry=Time.time+3;
-            activity=success?"Đã giao món, chờ phiếu tiếp theo":"Đang chờ nguyên liệu hoặc lối đi để làm tiếp";
+            activity=success?"Đã giao món, chờ phiếu tiếp theo":"Chưa làm xong: "+reason+" · Sẽ thử lại";
         }
         void EnsureCleaningTool()
         {
@@ -148,9 +219,11 @@ namespace FastFoodPrototype
             yield return Walk(spot.approach,"Tới "+spot.Title.ToLowerInvariant());
             if(arrived&&spot.IsDirty)
             {
-                EnsureCleaningTool();cleaningTool.SetActive(true);activity=spot.Title;float elapsed=0;
-                while(elapsed<3){yield return Ready();elapsed+=Time.deltaTime;cleaningTool.transform.localRotation=Quaternion.Euler(0,Mathf.Sin(elapsed*9)*25,spot.kind==CleaningKind.Glass?70:25);yield return null;}
-                spot.Clean();cleaningTool.SetActive(false);activity="Đã dọn sạch, tìm vị trí tiếp theo";
+                var motion=GetComponent<CleaningMotion>();if(!motion)motion=gameObject.AddComponent<CleaningMotion>();
+                var point=spot.transform.position;if(spot.kind==CleaningKind.Table)point.y=1.05f;else if(spot.kind==CleaningKind.Glass)point.y=1.4f;
+                motion.Begin(spot.kind,point);activity=spot.Title;float elapsed=0;
+                while(elapsed<5){yield return Ready();elapsed+=Time.deltaTime;yield return null;}
+                spot.Clean();motion.Stop();activity="Đã dọn sạch, tìm vị trí tiếp theo";
             }
             else activity="Chưa tới được chỗ bẩn";
             if(spot)spot.assigned=null;spot=null;routine=null;retry=Time.time+1;
@@ -165,6 +238,8 @@ namespace FastFoodPrototype
         }
         public void CancelWork(bool requeue=true)
         {
+            ClearIngredientWait();
+            var cleaningMotion=GetComponent<CleaningMotion>();if(cleaningMotion)cleaningMotion.Stop();
             reporting=false;
             if(routine!=null)StopCoroutine(routine);routine=null;
             worker.EndShift();
@@ -182,7 +257,7 @@ namespace FastFoodPrototype
             if(topic==0)return "Em phụ trách "+RestaurantTasks.RoleName(role)+". "+(IsBusy?"Đang làm: "+activity:"Hiện em đang chờ việc phù hợp.");
             if(topic==1)return tasks.day.inventory.Summary+". Nếu thiếu hàng ở tủ bếp, hãy phân người phụ trách kho để tiếp hàng từ kho sau.";
             if(topic==2)return "Order nhận món và in phiếu lên khay. Bếp lấy một phiếu, nấu rồi giao đúng mâm. Một người có thể làm lần lượt nhiều phiếu.";
-            return "Em vẫn ổn. Khi quán đông, mình ưu tiên các phiếu đang chờ nhé. Anh/chị có thể đổi vị trí cho em bằng bảng Shift + V.";
+            return "Em vẫn ổn. Khi quán đông, mình ưu tiên các phiếu đang chờ nhé. Anh/chị có thể đổi vị trí cho em bằng bảng "+GameBindings.Label(GameAction.StaffBoard)+".";
         }
     }
 }

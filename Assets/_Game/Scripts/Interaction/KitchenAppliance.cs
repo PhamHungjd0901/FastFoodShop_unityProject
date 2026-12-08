@@ -35,6 +35,7 @@ namespace FastFoodPrototype
             get
             {
                 if(process!=KitchenProcess.Cut||!workPoint)return false;
+                var site=GetComponentInChildren<KitchenWorkPoint>();if(site&&site.Occupant is EmployeeWorker)return true;
                 foreach(var a in FindObjectsByType<CookingNpcAnimation>(FindObjectsSortMode.None))
                     if(a.worker&&a.props&&a.props.gameObject.activeInHierarchy&&a.IsActive&&
                        (a.ActiveAction==CookingTestAction.CuttingLoop||a.ActiveAction==CookingTestAction.WashingLoop)&&
@@ -42,10 +43,21 @@ namespace FastFoodPrototype
                 return false;
             }
         }
-        public override string Prompt => process==KitchenProcess.Cut ? CuttingPrompt : Item ? Ready ? "[E] Lấy " + Item.Status : "Đang xử lý · " + Mathf.CeilToInt(duration - elapsed) + " giây"
-            : "[E] Đặt món phù hợp để " + (process == KitchenProcess.Heat ? "nướng / hâm nóng" : process == KitchenProcess.Fry ? "chiên" : process == KitchenProcess.Cut ? "sơ chế" : "rửa dụng cụ");
+        public override string Prompt
+        {
+            get
+            {
+                if(Item&&Ready&&carry&&!carry.HandsFree)return "Tay đang bận · Đặt món xuống trước khi lấy thành phẩm";
+                if(process==KitchenProcess.Cut)return CuttingPrompt;
+                if(Item)return Ready?"[E] Lấy "+Item.Status:"Đang xử lý · "+Mathf.Max(0,Mathf.CeilToInt(duration-elapsed))+" giây";
+                if(!carry||!carry.Held)return "Cầm nguyên liệu hoặc dụng cụ phù hợp từ tủ / kệ trước";
+                var held=carry.Held;bool valid=process==KitchenProcess.Heat?held.canHeat:process==KitchenProcess.Fry?held.canFry:held.canWash;
+                if(!valid||held.processed&&process!=KitchenProcess.Wash)return "Món đang cầm không phù hợp hoặc đã sơ chế xong";
+                return "[E] Đặt "+held.displayName+" để "+(process==KitchenProcess.Heat?"nướng / hâm nóng":process==KitchenProcess.Fry?"chiên":"rửa");
+            }
+        }
         string CuttingPrompt => NpcUsing ? "Nhân viên đang dùng thớt này · Chọn thớt trống bên cạnh" : Item ? Ready ? "[E] Lấy "+Item.Status : PlayerWorking ? "Đang thái "+Item.displayName+" · "+Mathf.CeilToInt(duration-elapsed)+"s · Esc dừng" : "[E] Tiếp tục thái "+Item.displayName
-            : carry&&carry.Held ? carry.Held.canCut&&!carry.Held.processed ? "[E] Đặt "+carry.Held.displayName+" lên thớt và thái" : "Nguyên liệu đang cầm không thể thái" : "[E] Cầm rau/củ từ tủ hoặc kệ rồi đặt lên thớt";
+            : carry&&carry.Held ? carry.Held.canCut&&!carry.Held.processed ? "[E] Đặt "+carry.Held.displayName+" lên thớt và thái" : "Nguyên liệu đang cầm không thể thái" : "Cầm rau/củ từ tủ hoặc kệ để thái";
         public override void Interact()
         {
             if(NpcUsing){carry.Tell(CuttingPrompt);return;}
@@ -53,7 +65,7 @@ namespace FastFoodPrototype
             {
                 if (!Ready)
                 {
-                    if(process==KitchenProcess.Cut&&!PlayerWorking){var player=carry.GetComponent<CookingPlayerAction>();if(player&&player.CanBegin(this,out var why))player.Begin(this);else carry.Tell("Tới gần phía trước thớt để tiếp tục thái.");}
+                    if(process==KitchenProcess.Cut&&!PlayerWorking){var player=carry.GetComponent<CookingPlayerAction>();if(player){if(player.CanBegin(this,out var why))player.Begin(this);else carry.Tell(why);}else carry.Tell("Tới gần phía trước thớt để tiếp tục thái.");}
                     else carry.Tell(Prompt);
                     return;
                 }
@@ -74,7 +86,7 @@ namespace FastFoodPrototype
             Item = carry.Release(); Item.transform.SetParent(workPoint, false); Item.transform.localPosition = Vector3.zero; Item.transform.localRotation = Quaternion.identity;
             Ready = false; elapsed = 0;
             FitOnBoard();
-            if(process==KitchenProcess.Cut)action.Begin(this);
+            if(action)action.Begin(this);
         }
         private void Update()
         {

@@ -71,7 +71,7 @@ namespace FastFoodPrototype
             }
             else if(washing)
             {
-                Show(washTub);Show(vegetables);washTub.SetPositionAndRotation(point,frame);
+                if(!contact.npc||!contact.npc.HasWorkContact)Show(washTub);Show(vegetables);washTub.SetPositionAndRotation(point,frame);
                 float offset=Mathf.Clamp(right.position.y-left.position.y,-.035f,.035f);
                 contact.ReachGrip(true,point-Root.right*.055f+Root.up*.09f);
                 contact.ReachGrip(false,point+Root.right*.055f+Root.up*(.09f+offset));
@@ -79,13 +79,14 @@ namespace FastFoodPrototype
             }
             else if(action==CookingTestAction.Pan||action==CookingTestAction.Wok||action==CookingTestAction.Grilling)
             {
-                if(contact.npc&&contact.npc.worker)
+                if(contact.npc&&contact.npc.HasWorkContact)
                 {
                     if(action==CookingTestAction.Grilling){StepGrill(point,frame);return;}
-                    var staff=contact.npc.worker.GetComponent<StaffMember>();
-                    if(staff&&staff.sideStation&&staff.sideStation.kind==MealKind.Fries)
+                    var staff=contact.npc.worker?contact.npc.worker.GetComponent<StaffMember>():null;
+                    var station=staff?staff.sideStation:contact.npc.player?contact.npc.player.SideStation:null;
+                    if(station&&station.kind==MealKind.Fries)
                     {
-                        fryer=staff.sideStation;
+                        fryer=station;
                         if(basketRest==null&&fryer.cookingBaskets!=null){basketRest=new Vector3[fryer.cookingBaskets.Length];for(int i=0;i<basketRest.Length;i++)basketRest[i]=fryer.cookingBaskets[i].localPosition;}
                         float lift=Mathf.Clamp(motion.y*.4f,-.015f,.045f);
                         if(fries){Show(fries);fries.SetPositionAndRotation(point+Root.forward*.24f+Root.up*(-.13f+lift),frame);}
@@ -145,7 +146,7 @@ namespace FastFoodPrototype
             float phase=Mathf.Repeat(cycle,1);
             float slide=SmoothPhase(phase,.08f,.40f)*(1-SmoothPhase(phase,.84f,1));
             float lift=SmoothPhase(phase,.42f,.62f)*(1-SmoothPhase(phase,.70f,.84f));
-            bool atStation=contact.npc&&contact.npc.worker;
+            bool atStation=contact.npc&&contact.npc.HasWorkContact;
             float baseHeight=atStation?-.01f:.034f;
             ToolTipGoal=point+Root.up*(baseHeight+.08f*lift)-Root.forward*(.11f*(1-slide));
             Show(spatula);

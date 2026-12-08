@@ -58,6 +58,47 @@ Không dùng:
 
 Model quay sai hướng thì sửa giá trị `yaw` của model đó trong `Slots`, ở đầu `District1Builder.cs`.
 
+## Citizen và Punk trong phố
+
+```
+Assets/_Game/District1/Characters/
+  CitizenNPCPack/      Source/ (glTF gốc)   Prefabs/ (Citizen_01 … Citizen_14)
+  CyberpunkCharacter/  Source/ (glTF gốc)   Prefabs/ (CyberpunkCharacter)
+```
+
+Trong scene, các model nằm ở nhóm gốc `NPC Sketchfab / District 1` (ngoài nhóm District 1). Các glTF và prefab gốc không có xương; bản có rig Humanoid nằm trong `Assets/_Game/District1/Characters/Animated/`. Khi Play, 14 Citizen đặt trước quán được nhập vào nhóm người đi phố và khách tiềm năng; Cyberpunk tách riêng thành Punk của sự kiện bảo kê, không xuất hiện lẫn trong khách thường. Root motion tắt để tuyến đường điều khiển vị trí. Nhân vật mới có xương tay/chân/thân; chưa có rig ngón tay riêng.
+
+Khách được chọn ngẫu nhiên từ chính các NPC đang đi gần quán, không đổi model khi bước qua cửa. Bộ động tác khách cũ đã được chuyển thành dữ liệu Humanoid trong `Assets/_Game/CityLife/Resources/CitizenCustomerMotions.asset`, nên Citizen có thể order, ngồi chờ, ăn/uống và rời đi. Bộ clip gốc vẫn được giữ cho rig cũ.
+
+Menu **Fast Food Prototype → City NPCs** giữ các công cụ tạo rig và xem animation. Menu **City Life → Install Customers and Punk Story** tạo lại dữ liệu Humanoid và các liên kết trong `CityLifeConfig.asset`. **City Life → Run City Life Checks** thử trọn luồng khách, bảo kê và cảnh sát trên save riêng; báo cáo/ảnh ở `D:/CongNgheMoi/output/CityLife/`.
+
+Mỗi prefab có CapsuleCollider. Texture của nhân vật cyberpunk đã được thu nhỏ từ 4096 xuống 1024 px ngay trên file (khoảng 196 MB còn 12 MB); bản 4K nằm trong file zip tải từ Sketchfab.
+
+## Lượng khách, đánh giá và vệ sinh
+
+Khách chọn ngẫu nhiên một trong sáu đơn burger/khoai/nước đang có. Chỉ khi nhận đủ món mới thanh toán đúng giá, một lần cho mỗi đơn. Khi thanh toán hoặc bỏ đi vì chờ lâu, khách tạo một đánh giá dựa trên thời gian chờ và vệ sinh trong lượt ghé quán. Điểm hài lòng tích lũy kết hợp với vệ sinh hiện tại để điều chỉnh nhịp khách tới khoảng 0,35–1,8 lần, có dao động ngẫu nhiên; không tăng khách vượt số mâm đang trống.
+
+Bấm **Quán & khách** dưới ô ngày/tiền để xem mức hài lòng, vệ sinh, lượng khách và tiến độ vụ bảo kê. Esc thả con trỏ để bấm nút. Không thêm thanh đo âm lượng.
+
+## Punk và hai hướng giải quyết
+
+Punk ghé ngày chơi **2, 4, 6**, rồi **9, 11, 13**… khi quán mở trong giờ 06:00–22:00. Hắn đi vào quán, cản nhịp khách mới, gây thiệt hại $25 mỗi lần và làm bẩn quán. Lần đầu phải tới gần và nhấn **E** để chọn cách xử lý.
+
+- **Đồng ý bảo kê:** trả ngay $200; các ngày tiếp theo tự trừ $200 lúc sang ngày mới, gồm cả ngày hắn không ghé. Mỗi ngày chỉ thu một lần; trạng thái thanh toán được lưu. Thiếu tiền thì không trừ một phần, thỏa thuận dừng và Punk sẽ đòi lại trong lượt tới.
+- **Chống lại:** từ chối bảo kê, dùng nút **Gọi cảnh sát** (hoặc lệnh gọi cảnh sát hiện có), chờ cảnh sát đến rồi tới gần nhấn **E**. Cần chọn thống nhất kế hoạch bắt quả tang. Khi Punk đang đe dọa, gọi cảnh sát tới và yêu cầu hắn nhắc lại lời đòi tiền qua hội thoại. Chỉ bắt được khi đã có kế hoạch, người chơi đứng gần Punk và cảnh sát đang có mặt, đủ gần, không bị tường che. Chỉ gọi cảnh sát hoặc chỉ từ chối trả tiền không tự bắt được hắn.
+
+Sau khi bắt quả tang, Punk được hộ tống ra ngoài, không quay lại trong các lượt sau và không thu phí nữa. Tiến độ kế hoạch, kết quả bắt giữ, đánh giá quán và lịch thanh toán đều nằm trong save hiện tại. Bản lưu cũ chưa có dữ liệu này dùng trạng thái mới mặc định, giữ các tiến trình còn lại.
+
+## Bảng nguyên liệu và nhân viên chờ hàng
+
+Nhấn **C** để xem đủ chín loại nguyên liệu cùng số phần trong quán. Bảng tách **bếp (sẵn dùng / tổng)**, **kho sau**, **thùng tại điểm giao chưa cất**, **đồ ngoài kệ / đang cầm / trong túi**, và **tổng cộng**. Hàng bếp đang được giữ vẫn có trong tổng nhưng chưa dùng được. Thùng chưa mở tính số phần bên trong, không tính thành một phần. Đồ đã dùng để nấu không còn được tính là nguyên liệu sống.
+
+Các dòng hết hàng hoặc sắp hết có màu cảnh báo; nguyên liệu nhân viên đang chờ được tô nền. Bảng hướng dẫn mua thêm trên PC nếu đã hết, hoặc tiếp từ kho sau / điểm giao / túi vào tủ, kệ bếp nếu vẫn còn hàng. Danh sách bên dưới ghi rõ, ví dụ **Lan: Chờ rau xà lách**, **Nam: Chờ ly + nước nền**; khi chỉ thiếu ly thì chỉ ghi ly. Nhãn trên đầu nhân viên cũng ghi tên nguyên liệu thay cho “Chờ nguyên liệu”. Sau khi bổ sung đúng hàng vào tủ, kệ bếp, nhân viên tự làm tiếp; nếu lượt chờ đã hết hạn, họ trả phiếu rồi tự nhận lại, giữ món đang làm và không trừ nguyên liệu lần hai.
+
+Bảng tạm dừng game, đóng bằng **C**, **Esc** hoặc nút **X**. Có thể đổi phím C trong cài đặt **Enter**; bảng dùng đúng phím đã lưu. Enter vẫn mở / đóng cài đặt như trước.
+
+Kiểm thử tại **Fast Food Prototype → Staff → Run Ingredient Stock Checks**, dùng save riêng; kết quả và ảnh bảng ở `D:/CongNgheMoi/output/IngredientStatus/`.
+
 ## Ghi công (CC BY 4.0)
 
 Các model dưới đây dùng giấy phép Creative Commons Attribution, nên phải ghi tên tác giả khi phát hành:
@@ -81,5 +122,7 @@ Các model dưới đây dùng giấy phép Creative Commons Attribution, nên p
 - "Paper Cup (Unperfect)" của RoboHoloclone12
 - "Various Low-Poly Street Lights" của kmb_jr
 - "Chalkboard_sign_V1" của clon6767
+- "Citizen NPC Pack 1 Character Lowpoly Mobile" của 00amza
+- "CyberPunk Character" của AlekseiPresnaykov
 
 Nguồn: sketchfab.com. Giấy phép: creativecommons.org/licenses/by/4.0/

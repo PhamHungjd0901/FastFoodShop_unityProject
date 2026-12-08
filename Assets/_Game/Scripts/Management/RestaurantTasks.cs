@@ -61,7 +61,7 @@ namespace FastFoodPrototype
             var label=new GameObject("Receipt text").AddComponent<TMPro.TextMeshPro>();label.transform.SetParent(paper.transform,false);label.transform.localPosition=new Vector3(0,.6f,0);label.transform.localRotation=Quaternion.Euler(90,0,0);label.transform.localScale=new Vector3(.14f,.14f,1);
             // Counteract the paper mesh scale so the letters remain readable in world space.
             label.font=font;label.fontSize=7;label.color=Color.black;label.alignment=TMPro.TextAlignmentOptions.Center;label.rectTransform.sizeDelta=new Vector2(25,35);ticket.label=label;
-            tickets.Add(ticket);PlacePrinted(ticket);day.hud.Notify("Đã in phiếu #"+ticket.number+" · Mâm "+(ticket.slot+1));return true;
+            tickets.Add(ticket);PlacePrinted(ticket);day.hud.NotifyBackground("Đã in phiếu #"+ticket.number+" · Mâm "+(ticket.slot+1));return true;
         }
         public void PlacePrinted(OrderTicket ticket){ticket.state=TicketState.Printed;ticket.owner=null;ticket.Place(transform,ticketTray.position+Vector3.right*(ticket.slot-1)*.28f);}
         public bool ClaimKitchen(StaffMember member,out OrderTicket ticket,out CookingLane lane)
@@ -162,7 +162,7 @@ namespace FastFoodPrototype
             int count=hasStaff?Mathf.Clamp(save.staff.Length,1,maxStaff):3;
             while(staff.Count>count){var extra=staff[staff.Count-1];staff.RemoveAt(staff.Count-1);extra.CancelWork(false);extra.gameObject.SetActive(false);Destroy(extra.gameObject);}
             while(staff.Count<count)AddEmployee();
-            foreach(var member in staff){member.role=StaffRole.None;member.manuallyPaused=false;}
+            foreach(var member in staff){member.role=hasStaff?StaffRole.None:member.openingRole;member.manuallyPaused=false;}
             if(!hasStaff)return;nextTicket=Mathf.Max(1,save.nextTicket);
             if(save.staff!=null)
             {

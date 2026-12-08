@@ -15,7 +15,7 @@ namespace FastFoodPrototype
         BuildView, BuildMenu, RotateCW, RotateCCW, RotateHalf,
         StaffBoard, Sleep, Voice, GainUp, GainDown, ToggleShop, Demolish, Undo, Cancel,
         Shape1, Shape2, Shape3, Shape4, Shape5, Shape6, Shape7, Shape8, Shape9,
-        UseBicycle
+        UseBicycle, Inventory, StowItem, Drink, StockOverview
     }
 
     [Serializable]
@@ -86,6 +86,8 @@ namespace FastFoodPrototype
         public static readonly Dictionary<GameAction, string> Names = new Dictionary<GameAction, string>
         {
             {GameAction.UseBicycle,"Lên / xuống xe đạp (đứng gần xe)"},
+            {GameAction.Inventory,"Mở / đóng túi đồ"},{GameAction.StowItem,"Cất đồ đang cầm vào túi"},{GameAction.Drink,"Uống ly nước đang cầm"},
+            {GameAction.StockOverview,"Xem nguyên liệu và số lượng trong quán"},
             {GameAction.Forward,"Đi tới / leo lên thang / đạp xe"},{GameAction.Backward,"Đi lùi / xuống thang / phanh xe"},
             {GameAction.Left,"Đi trái / rẽ xe trái"},{GameAction.Right,"Đi phải / rẽ xe phải"},{GameAction.Run,"Chạy / đạp nhanh (giữ + hướng)"},
             {GameAction.Crawl,"Bò thấp (giữ + hướng)"},{GameAction.Narrow,"Lách khe hẹp (giữ + hướng)"},
@@ -105,6 +107,8 @@ namespace FastFoodPrototype
         public static Dictionary<GameAction, GameBinding> Defaults() => new Dictionary<GameAction, GameBinding>
         {
             {GameAction.UseBicycle,new GameBinding(Key.F)},
+            {GameAction.Inventory,new GameBinding(Key.I)}, {GameAction.StowItem,new GameBinding(Key.B)}, {GameAction.Drink,new GameBinding(Key.U)},
+            {GameAction.StockOverview,new GameBinding(Key.C)},
             {GameAction.Forward,new GameBinding(Key.W)}, {GameAction.Backward,new GameBinding(Key.S)},
             {GameAction.Left,new GameBinding(Key.A)}, {GameAction.Right,new GameBinding(Key.D)},
             {GameAction.Run,new GameBinding(Key.LeftShift)}, {GameAction.Crawl,new GameBinding(Key.LeftCtrl)},

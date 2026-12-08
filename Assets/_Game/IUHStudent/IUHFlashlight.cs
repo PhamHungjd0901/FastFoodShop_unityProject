@@ -4,6 +4,8 @@ namespace FastFoodPrototype
     public sealed class IUHFlashlight : KitchenStation
     {
         public Light beam;
+        bool fittedForHand;
+        public void FitForHand(){if(fittedForHand)return;transform.localScale*=.6f;fittedForHand=true;}
         public bool IsOn => beam && beam.enabled;
         public override string Prompt => "Q · Cầm đèn pin";
         public override void Interact()

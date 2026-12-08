@@ -186,7 +186,8 @@ namespace FastFoodPrototype
             }
             capsule.height = low ? .9f : fullHeight;
             capsule.center = low ? new Vector3(fullCenter.x, .45f, fullCenter.z) : fullCenter;
-            aim.transform.localPosition = low ? new Vector3(eye.x, .75f, eye.z) : eye;
+            // Camera height follows stance, independent of the crawl clip's paused frame.
+            aim.transform.localPosition = Vector3.Lerp(aim.transform.localPosition,low ? new Vector3(eye.x, 1.05f, eye.z) : eye,1-Mathf.Exp(-12*Time.deltaTime));
             if (rolling) { direction = transform.forward; speed = 4.2f; return; }
             if (input.sqrMagnitude > .01f)
             {
@@ -227,6 +228,7 @@ namespace FastFoodPrototype
         public void Equip(IUHFlashlight tool)
         {
             if (HasHandTool) return;
+            tool.FitForHand();
             equippedFlashlight = tool; equippedFrame = Time.frameCount;
             tool.transform.SetParent(toolHand, false);
             tool.transform.localPosition = Vector3.zero; tool.transform.localRotation = Quaternion.identity;

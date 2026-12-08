@@ -9,17 +9,26 @@ namespace FastFoodPrototype
         FPSController player;
         GUIStyle style;
         public string CurrentHint { get; private set; }
+        public string CurrentFeedback { get; private set; }
+        public bool FeedbackNeedsSeparateRow => !string.IsNullOrEmpty(CurrentFeedback)&&(string.IsNullOrEmpty(CurrentHint)||!Normalize(CurrentHint).EndsWith(Normalize(CurrentFeedback),System.StringComparison.OrdinalIgnoreCase));
         void Awake() { interaction = GetComponent<PlayerInteraction>(); player = GetComponent<FPSController>(); }
         void LateUpdate()
         {
             CurrentHint = null;
+            CurrentFeedback=null;
+            if(!player||!player.enabled||ControlsMenu.BlocksGameplay||PlayerInventory.IsOpen||StaffTaskUI.IsModal||BuildMenuUI.IsOpenNow||
+                interaction.computer&&interaction.computer.IsVisible||interaction.placement&&interaction.placement.IsPlacing)return;
+            var hud=ShopDay.Current?ShopDay.Current.hud:null;
+            if(hud)CurrentFeedback=Compact(GameBindings.FormatHint(hud.ActiveFeedback));
+            interaction.RefreshTarget();
             var cutting=GetComponent<CookingPlayerAction>();
-            if(cutting&&cutting.IsWorking&&!cutting.IsPaused){CurrentHint=GameBindings.FormatHint(cutting.Station.Prompt);return;}
-            if (!player || !player.enabled || !player.CanControl || Cursor.lockState != CursorLockMode.Locked ||
+            if(cutting&&cutting.IsWorking&&!cutting.IsPaused){CurrentHint=cutting.Station?GameBindings.FormatHint(cutting.Station.Prompt):"Đang thao tác · "+GameBindings.Label(GameAction.Cancel)+" để dừng";return;}
+            if (!player || !player.enabled || !player.CanControl ||
                 ControlsMenu.BlocksGameplay || StaffTaskUI.IsModal || BuildMenuUI.IsOpenNow ||
                 interaction.computer && interaction.computer.IsVisible || interaction.placement && interaction.placement.IsPlacing) return;
             if (BicycleRide.Active && (BicycleRide.Active.IsRiding || BicycleRide.Active.IsNear)) return;
             var third = GetComponent<IUHThirdPerson>();
+            if(interaction.Target is PunkActor||interaction.Target is PoliceCaseInteraction){CurrentHint=GameBindings.FormatHint(interaction.Target.Prompt);return;}
             if (third && !string.IsNullOrEmpty(third.ContextHint)) { CurrentHint = GameBindings.FormatHint(third.ContextHint); return; }
             if(StaffTaskUI.Current&&StaffTaskUI.Current.Target)
             {
@@ -40,13 +49,25 @@ namespace FastFoodPrototype
             }
             else if(interaction.placement&&interaction.placement.Target)
                 CurrentHint=GameBindings.FormatHint(interaction.placement.Hint.Replace("\n"," · "));
+            if(MealService.Current&&MealService.Current.Held==MealKind.Drink)
+                CurrentHint=(string.IsNullOrEmpty(CurrentHint)?"":CurrentHint+" · ")+GameBindings.Label(GameAction.Drink)+" uống nước";
+            if(string.IsNullOrEmpty(CurrentHint)&&GetComponent<KitchenCarry>()&&!GetComponent<KitchenCarry>().HandsFree)
+                CurrentHint=GameBindings.Label(GameAction.StowItem)+" cất vào túi · "+GameBindings.Label(GameAction.Inventory)+" mở túi đồ";
         }
         void OnGUI()
         {
-            if (string.IsNullOrEmpty(CurrentHint)) return;
-            if (style == null) style = new GUIStyle(GUI.skin.box) { fontSize = 17, alignment = TextAnchor.MiddleCenter, wordWrap = true };
+            if (string.IsNullOrEmpty(CurrentHint)&&string.IsNullOrEmpty(CurrentFeedback)) return;
+            if (style == null) style = new GUIStyle(GUI.skin.box) { fontSize = 17, alignment = TextAnchor.MiddleCenter, wordWrap = true,richText=false,padding=new RectOffset(14,14,7,7) };
+            style.fontSize=Mathf.Clamp(Mathf.RoundToInt(Screen.height/45f),14,19);
             float width = Mathf.Min(760, Screen.width - 36);
-            GUI.Box(new Rect((Screen.width - width) * .5f, Screen.height - 72, width, 48), CurrentHint, style);
+            if(!string.IsNullOrEmpty(CurrentHint))GUI.Box(new Rect((Screen.width-width)*.5f,Screen.height-72,width,48),Compact(CurrentHint),style);
+            if(FeedbackNeedsSeparateRow)GUI.Box(new Rect((Screen.width-width)*.5f,Screen.height-132,width,50),CurrentFeedback,style);
+        }
+        static string Normalize(string text)=>text.Trim().TrimEnd('.','!',' ');
+        static string Compact(string text)
+        {
+            if(string.IsNullOrWhiteSpace(text))return null;text=text.Replace("\n"," · ").Trim();
+            return text.Length>170?text.Substring(0,167)+"…":text;
         }
     }
 }

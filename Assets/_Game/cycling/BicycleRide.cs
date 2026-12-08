@@ -24,6 +24,8 @@ namespace FastFoodPrototype
         public Vector3 rearWheelCenter = new Vector3(0, .3612f, -.5671f);
         public float useDistance = 2.4f, speed = 5.5f, fastSpeed = 8f;
         public float acceleration = 3.5f, braking = 10f, steering = 75f;
+        public float reverseSpeed=1.25f, maxSteeringAngle=28;
+        public float SteeringAngle {get;private set;}
         public string saveId = "district1-bicycle";
         public bool IsRiding { get; private set; }
         public float CurrentSpeed { get; private set; }
@@ -39,6 +41,7 @@ namespace FastFoodPrototype
         IUHThirdPerson third;
         Animator animator;
         Transform frontWheel, rearWheel;
+        Transform frontSteering;
         Camera view;
         AudioListener rideListener;
         bool oldControl, oldVisual, oldCapsule, oldCursor;
@@ -62,6 +65,16 @@ namespace FastFoodPrototype
             motor.enabled = false;
             frontWheel = WheelPivot("Front wheel rotation", frontWheelCenter, frontWheelParts);
             rearWheel = WheelPivot("Rear wheel rotation", rearWheelCenter, rearWheelParts);
+            frontSteering=new GameObject("Front steering").transform;frontSteering.SetParent(transform,false);frontSteering.localPosition=new Vector3(0,.9f,.43f);
+            frontWheel.SetParent(frontSteering,true);
+            if(contact&&contact.leftGripAnchor)contact.leftGripAnchor.SetParent(frontSteering,true);
+            if(contact&&contact.rightGripAnchor)contact.rightGripAnchor.SetParent(frontSteering,true);
+            foreach(var renderer in GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if(renderer.transform.IsChildOf(frontSteering)||contact&&renderer.transform.IsChildOf(contact.transform))continue;
+                var p=transform.InverseTransformPoint(renderer.bounds.center);
+                if(p.y>.9f&&p.z>.2f&&p.z<.8f&&renderer.bounds.size.y<.35f)renderer.transform.SetParent(frontSteering,true);
+            }
         }
 
         void Start()
@@ -257,7 +270,7 @@ namespace FastFoodPrototype
 
         void Stop()
         {
-            CurrentSpeed = 0; SetMotion(CyclingContact.StoppedState);
+            CurrentSpeed = 0;if(contact)contact.SetReversing(0); SetMotion(CyclingContact.StoppedState);
         }
 
         void Drive(Vector2 input, bool fast, float dt)
@@ -265,16 +278,18 @@ namespace FastFoodPrototype
             if (dt <= 0) return;
             bool pedal = input.y > .1f;
             if (pedal && motion == CyclingContact.StoppedState) { SetMotion("Idle_To_Riding_Start__01"); startupUntil = Time.time + .35f; }
-            float target = pedal && Time.time >= startupUntil ? fast ? fastSpeed : speed : 0;
+            float target = input.y < -.1f ? -reverseSpeed : pedal && Time.time >= startupUntil ? fast ? fastSpeed : speed : 0;
             CurrentSpeed = Mathf.MoveTowards(CurrentSpeed, target, (input.y < -.1f ? braking : target > CurrentSpeed ? acceleration : 4f) * dt);
+            SteeringAngle=Mathf.Lerp(SteeringAngle,input.x*maxSteeringAngle,1-Mathf.Exp(-10*dt));
+            frontSteering.localRotation=Quaternion.Euler(0,SteeringAngle,0);
             bool blocked = false;
-            if (CurrentSpeed > .05f)
+            if (Mathf.Abs(CurrentSpeed) > .05f)
             {
-                float yaw = input.x * steering * Mathf.Clamp01(CurrentSpeed / 2) * dt;
+                float yaw = input.x * steering * Mathf.Clamp01(Mathf.Abs(CurrentSpeed) / 2) * Mathf.Sign(CurrentSpeed)*dt;
                 var rotation = transform.rotation * Quaternion.Euler(0, yaw, 0);
-                var heading = rotation * Vector3.forward;
+                var heading = rotation * Vector3.forward*Mathf.Sign(CurrentSpeed);
                 // The forward probe protects the wheels beyond the upright character capsule.
-                foreach (var hit in Physics.SphereCastAll(transform.position + Vector3.up * .65f, .27f, heading, .82f + CurrentSpeed * dt, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                foreach (var hit in Physics.SphereCastAll(transform.position + Vector3.up * .65f, .27f, heading, .82f + Mathf.Abs(CurrentSpeed) * dt, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                     if (!hit.transform.IsChildOf(transform) && !hit.transform.IsChildOf(player.transform) && hit.normal.y < .65f) { blocked = true; break; }
                 if (blocked) CurrentSpeed = 0;
                 else transform.rotation = rotation;
@@ -284,11 +299,13 @@ namespace FastFoodPrototype
             var before = transform.position;
             motor.Move((transform.forward * CurrentSpeed + Vector3.up * verticalSpeed) * dt);
             float distance = Vector3.ProjectOnPlane(transform.position - before, Vector3.up).magnitude;
-            if (CurrentSpeed > .1f && distance < CurrentSpeed * dt * .15f) { CurrentSpeed = 0; blocked = true; }
-            if (frontWheel) frontWheel.Rotate(Vector3.right, distance / .3571f * Mathf.Rad2Deg, Space.Self);
-            if (rearWheel) rearWheel.Rotate(Vector3.right, distance / .3571f * Mathf.Rad2Deg, Space.Self);
+            if (Mathf.Abs(CurrentSpeed) > .1f && distance < Mathf.Abs(CurrentSpeed) * dt * .15f) { CurrentSpeed = 0; blocked = true; }
+            float signedDistance=Vector3.Dot(transform.position-before,transform.forward);
+            if (frontWheel) frontWheel.Rotate(Vector3.right, signedDistance / .3571f * Mathf.Rad2Deg, Space.Self);
+            if (rearWheel) rearWheel.Rotate(Vector3.right, signedDistance / .3571f * Mathf.Rad2Deg, Space.Self);
             if (CurrentSpeed <= .05f && (!pedal || blocked)) SetMotion(CyclingContact.StoppedState);
             else if (motion == "Idle_To_Riding_Start__01" && animator.GetCurrentAnimatorStateInfo(0).IsName("Relaxed_Pedal_Seated_Loop")) motion = "Relaxed_Pedal_Seated_Loop";
+            contact.SetReversing(CurrentSpeed<-.05f?-CurrentSpeed:0);
             player.transform.SetPositionAndRotation(transform.position, transform.rotation);
             if (Time.time >= nextSafeReturn)
             {

@@ -25,7 +25,7 @@ namespace FastFoodPrototype
 
         private void Update()
         {
-            if (ControlsMenu.BlocksGameplay) return;
+            if (ControlsMenu.BlocksGameplay || PlayerInventory.IsOpen) return;
             if (!CanControl || thirdPerson && thirdPerson.MenuOpen) return;
             var keyboard = Keyboard.current;
             var mouse = Mouse.current;
