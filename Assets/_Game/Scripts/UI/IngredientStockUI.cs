@@ -39,7 +39,7 @@ namespace FastFoodPrototype
                 if(Time.unscaledTime>=nextRefresh){Refresh();nextRefresh=Time.unscaledTime+.2f;}
                 return;
             }
-            if(GameBindings.Pressed(GameAction.StockOverview)){GameBindings.Consume(GameAction.StockOverview);Open();}
+            if(!StaffTaskUI.IsModal&&GameBindings.Pressed(GameAction.StockOverview)){GameBindings.Consume(GameAction.StockOverview);Open();} // đang gõ chat: C là chữ
         }
         public void Open()
         {

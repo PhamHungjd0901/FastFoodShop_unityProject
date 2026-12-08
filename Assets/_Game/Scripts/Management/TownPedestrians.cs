@@ -44,7 +44,7 @@ namespace FastFoodPrototype
             var body=new GameObject("Người trước quán / "+visual.name).transform;body.SetParent(transform);body.position=position;body.rotation=visual.transform.rotation;visual.transform.SetParent(body,true);
             foreach(var collider in visual.GetComponentsInChildren<Collider>()){collider.enabled=false;Destroy(collider);}
             var animator=visual.GetComponent<Animator>();if(animator){animator.runtimeAnimatorController=controller;animator.enabled=true;animator.applyRootMotion=false;}
-            walkers.Add(new Walker{body=body,animator=animator,from=from,to=nearest,side=0,speed=walkSpeed*Random.Range(.85f,1.1f)});
+            walkers.Add(new Walker{body=body,animator=animator,from=from,to=nearest,side=0,speed=walkSpeed*Random.Range(.85f,1.1f),talk=NpcTalkable.Attach(body.gameObject,"Người đi đường",2.15f,true)});
         }
 
         int Node(Vector3 position) { nodes.Add(position); links.Add(new List<int>()); return nodes.Count - 1; }

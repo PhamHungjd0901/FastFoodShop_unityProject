@@ -21,7 +21,7 @@ namespace FastFoodPrototype
         void Awake(){Current=this;carry=GetComponent<KitchenCarry>();player=GetComponent<FPSController>();}
         void Update()
         {
-            if(ControlsMenu.IsOpen||CityDialogueUI.IsOpen||IngredientStockUI.BlocksGameplay||BicycleRide.Active)return;
+            if(ControlsMenu.IsOpen||CityDialogueUI.IsOpen||IngredientStockUI.BlocksGameplay||BicycleRide.Active||StaffTaskUI.IsModal)return; // đang gõ chat: I/B là chữ, không phải phím tắt
             var binding=GameBindings.Snapshot()[GameAction.Inventory];
             if(binding.Pressed(false)){if(open)Close();else Open();return;}
             if(open){if(Keyboard.current!=null&&Keyboard.current.escapeKey.wasPressedThisFrame)Close();return;}
