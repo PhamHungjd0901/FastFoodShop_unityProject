@@ -1,10 +1,12 @@
+import asyncio
 import json
 import os
+import time
 from typing import Literal
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
-from openai import APIConnectionError, APIStatusError, AsyncOpenAI, RateLimitError
+from openai import APIConnectionError, APIStatusError, APITimeoutError, AsyncOpenAI, RateLimitError
 from pydantic import BaseModel, Field, ValidationError
 
 # ---------------------------------------------------------------------------
@@ -25,6 +27,7 @@ client = AsyncOpenAI(base_url=AI_BASE_URL, api_key=AI_API_KEY, timeout=15, max_r
 app = FastAPI(title="FastFood AI")
 print(f"[AI] {', '.join(AI_MODELS)} @ {AI_BASE_URL}", flush=True)
 RETRY_STATUS = {429, 500, 502, 503, 504}  # lỗi phía nhà cung cấp -> đáng thử model khác
+TOTAL_BUDGET = 20  # giây: phải trả lời trước khi Unity hết kiên nhẫn (timeout 25 giây)
 
 
 # ---------------------------------------------------------------------------
@@ -157,17 +160,29 @@ async def ask_model(system_prompt: str, data: BaseModel) -> str:
     if AI_REASONING:
         kwargs["reasoning_effort"] = AI_REASONING
 
-    response, last_error = None, None
-    for model in AI_MODELS:  # thử lần lượt từng model cho tới khi có 1 cái trả lời
+    # Mỗi model được thử tối đa 2 lần: 503 (quá tải) thường chỉ thoáng qua, thử lại sau 0,5 giây hay được.
+    # Hết thời gian chờ (timeout) thì sang model khác luôn, vì model đó đang chậm.
+    attempts = [model for model in AI_MODELS for _ in range(2)]
+    response, last_error, started, stop_model = None, None, time.monotonic(), None
+    for model in attempts:
+        if model == stop_model:
+            continue
+        remaining = TOTAL_BUDGET - (time.monotonic() - started)
+        if remaining < 3:
+            break  # không còn đủ thời gian cho 1 lần gọi nữa
         try:
-            response = await client.chat.completions.create(model=model, **kwargs)
+            response = await client.chat.completions.create(model=model, timeout=min(15, remaining), **kwargs)
             break
         except APIStatusError as error:  # RateLimitError (429) cũng là APIStatusError
             print(f"[AI] {model}: HTTP {error.status_code}", flush=True)
             last_error = error
             if error.status_code not in RETRY_STATUS:
-                break  # lỗi khác (sai key, sai tên model...) -> đổi model cũng vô ích
-        except APIConnectionError as error:  # gồm cả hết thời gian chờ (timeout)
+                break  # lỗi khác (sai key, sai tên model...) -> thử lại cũng vô ích
+            await asyncio.sleep(0.5)
+        except APITimeoutError as error:
+            print(f"[AI] {model}: quá {min(15, remaining):.0f} giây không trả lời", flush=True)
+            last_error, stop_model = error, model  # model này đang chậm -> bỏ lần thử thứ 2
+        except APIConnectionError as error:
             print(f"[AI] {model}: không kết nối được ({error})", flush=True)
             last_error = error
 
@@ -176,6 +191,8 @@ async def ask_model(system_prompt: str, data: BaseModel) -> str:
             raise HTTPException(429, "AI đang bị giới hạn lượt gọi, thử lại sau ít giây.")
         if isinstance(last_error, APIStatusError):
             raise HTTPException(502, f"AI trả về HTTP {last_error.status_code}.")
+        if isinstance(last_error, APITimeoutError):
+            raise HTTPException(504, "AI phản hồi quá chậm.")
         raise HTTPException(503, "Backend chưa kết nối được tới AI.")
 
     raw = response.choices[0].message.content or ""
