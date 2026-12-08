@@ -234,7 +234,8 @@ namespace FastFoodPrototype
             bool started=worker.AssignTransfer(stockSource,stockTarget);
             if(started)while(worker.IsBusy)yield return null;
             if(stockSource)stockSource.reserved=false;if(stockTarget)stockTarget.reserved=false;stockSource=null;stockTarget=null;
-            activity=started&&worker.LastJobSucceeded?"Đã cất hàng, kiểm tra lượt tiếp theo":"Kiểm tra đường vào kho hoặc ô bảo quản";routine=null;retry=Time.time+2;
+            bool success=started&&worker.LastJobSucceeded;
+            activity=success?"Đã cất hàng, kiểm tra lượt tiếp theo":"Chưa thể tiếp hàng · Kiểm tra kho, ô bảo quản và lối đi";routine=null;retry=Time.time+(success?2:10);
         }
         public void CancelWork(bool requeue=true)
         {

@@ -90,6 +90,12 @@ namespace FastFoodPrototype
             foreach(var door in FindObjectsByType<InteractiveDoor>(FindObjectsSortMode.None).Where(d=>d.transform.position.z<10))door.SetOpen(true);
             var labelGo=new GameObject("Customer speech and patience",typeof(RectTransform));labelGo.transform.SetParent(go.transform,false);
             actor.bubble=labelGo.AddComponent<CustomerSpeechBubble>();actor.bubble.Initialize(actor,font);
+            // Khách cũng có thân va chạm và nói chuyện được. Không tự xoay vì NavMeshAgent đang điều khiển.
+            var talk=NpcTalkable.Attach(go,"Khách trong quán",2.85f,false);
+            talk.situation=()=>"đang ở quán burger, đã gọi "+actor.order.Summary
+                +(actor.OrderAccepted?", đã được nhận order":", chưa ai nhận order")
+                +(actor.IsSeated?", đang ngồi ở bàn":"")
+                +", còn kiên nhẫn khoảng "+Mathf.CeilToInt(actor.patience)+" giây";
             actors[slot]=actor;actor.Begin();return actor;
         }
         public bool TryReserveSeat(CustomerActor actor,out CustomerSeat seat,out Vector3 approach)

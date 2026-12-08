@@ -11,5 +11,6 @@ namespace FastFoodPrototype
         public static MenuOrder Preset(int n)=>new MenuOrder{burger=n%6!=1&&n%6!=2,fries=n%6==1||n%6==3||n%6==4,drink=n%6==2||n%6==3||n%6==5};
     }
     [Serializable] public sealed class SideStationSave {public string id;public float elapsed,cost;public bool busy,ready;}
-    [Serializable] public sealed class MealSave {public SideStationSave[] stations;public MealKind held;public float heldCost;}
+    [Serializable] public sealed class DroppedMealSave {public MealKind kind;public float cost;public UnityEngine.Vector3 position;public UnityEngine.Quaternion rotation;}
+    [Serializable] public sealed class MealSave {public SideStationSave[] stations;public MealKind held;public float heldCost;public DroppedMealSave[] dropped;}
 }

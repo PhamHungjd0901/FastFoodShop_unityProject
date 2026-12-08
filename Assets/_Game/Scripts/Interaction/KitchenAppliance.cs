@@ -83,7 +83,7 @@ namespace FastFoodPrototype
                 if(!action){carry.Tell("Chưa có chức năng sơ chế cho nhân vật.");return;}
                 if(!action.CanBegin(this,out var reason)){carry.Tell(reason);return;}
             }
-            Item = carry.Release(); Item.transform.SetParent(workPoint, false); Item.transform.localPosition = Vector3.zero; Item.transform.localRotation = Quaternion.identity;
+            FoodPlate.Remove(candidate.gameObject); Item = carry.Release(); Item.transform.SetParent(workPoint, false); Item.transform.localPosition = Vector3.zero; Item.transform.localRotation = Quaternion.identity;
             Ready = false; elapsed = 0;
             FitOnBoard();
             if(action)action.Begin(this);

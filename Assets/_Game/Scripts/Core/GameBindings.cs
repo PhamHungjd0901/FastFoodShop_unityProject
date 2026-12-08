@@ -15,7 +15,7 @@ namespace FastFoodPrototype
         BuildView, BuildMenu, RotateCW, RotateCCW, RotateHalf,
         StaffBoard, Sleep, Voice, GainUp, GainDown, ToggleShop, Demolish, Undo, Cancel,
         Shape1, Shape2, Shape3, Shape4, Shape5, Shape6, Shape7, Shape8, Shape9,
-        UseBicycle, Inventory, StowItem, Drink, StockOverview
+        UseBicycle, Inventory, StowItem, Drink, StockOverview, DropItem
     }
 
     [Serializable]
@@ -87,13 +87,13 @@ namespace FastFoodPrototype
         {
             {GameAction.UseBicycle,"Lên / xuống xe đạp (đứng gần xe)"},
             {GameAction.Inventory,"Mở / đóng túi đồ"},{GameAction.StowItem,"Cất đồ đang cầm vào túi"},{GameAction.Drink,"Uống ly nước đang cầm"},
-            {GameAction.StockOverview,"Xem nguyên liệu và số lượng trong quán"},
+            {GameAction.StockOverview,"Xem nguyên liệu và số lượng trong quán"},{GameAction.DropItem,"Thả vật phẩm đang cầm"},
             {GameAction.Forward,"Đi tới / leo lên thang / đạp xe"},{GameAction.Backward,"Đi lùi / xuống thang / phanh xe"},
             {GameAction.Left,"Đi trái / rẽ xe trái"},{GameAction.Right,"Đi phải / rẽ xe phải"},{GameAction.Run,"Chạy / đạp nhanh (giữ + hướng)"},
             {GameAction.Crawl,"Bò thấp (giữ + hướng)"},{GameAction.Narrow,"Lách khe hẹp (giữ + hướng)"},
             {GameAction.Roll,"Lộn về trước"},{GameAction.Push,"Đẩy vật khi đứng sát (giữ)"},
             {GameAction.Interact,"Tương tác với thiết bị"},{GameAction.Primary,"Dùng đồ / đèn / cuốc / đặt vật / tennis thuận tay"},
-            {GameAction.Secondary,"Đặt đồ xuống / gỡ vật liệu / tennis trái tay"},{GameAction.PickupReturn,"Nhặt dụng cụ / trả đồ đang cầm"},
+            {GameAction.Secondary,"Đặt đồ xuống / gỡ vật liệu / tennis trái tay"},{GameAction.PickupReturn,"Nhặt dụng cụ / cất vật liệu"},
             {GameAction.ContextAction,"Nói chuyện / dời thiết bị / xác nhận / tháo dỡ"},
             {GameAction.BuildView,"Đổi camera tổng quan"},{GameAction.BuildMenu,"Mở túi vật liệu xây dựng"},
             {GameAction.RotateCW,"Xoay vật +90°"},{GameAction.RotateCCW,"Xoay vật -90°"},{GameAction.RotateHalf,"Xoay vật 180°"},
@@ -107,8 +107,8 @@ namespace FastFoodPrototype
         public static Dictionary<GameAction, GameBinding> Defaults() => new Dictionary<GameAction, GameBinding>
         {
             {GameAction.UseBicycle,new GameBinding(Key.F)},
-            {GameAction.Inventory,new GameBinding(Key.I)}, {GameAction.StowItem,new GameBinding(Key.B)}, {GameAction.Drink,new GameBinding(Key.U)},
-            {GameAction.StockOverview,new GameBinding(Key.C)},
+            {GameAction.Inventory,new GameBinding(Key.B)}, {GameAction.StowItem,new GameBinding(Key.I)}, {GameAction.Drink,new GameBinding(Key.U)},
+            {GameAction.StockOverview,new GameBinding(Key.C)}, {GameAction.DropItem,new GameBinding(Key.G)},
             {GameAction.Forward,new GameBinding(Key.W)}, {GameAction.Backward,new GameBinding(Key.S)},
             {GameAction.Left,new GameBinding(Key.A)}, {GameAction.Right,new GameBinding(Key.D)},
             {GameAction.Run,new GameBinding(Key.LeftShift)}, {GameAction.Crawl,new GameBinding(Key.LeftCtrl)},
@@ -134,6 +134,15 @@ namespace FastFoodPrototype
                 var data = JsonUtility.FromJson<SaveData>(PlayerPrefs.GetString(PreferenceKey, ""));
                 if (data?.entries != null) foreach (var e in data.entries)
                     if (active.ContainsKey(e.action) && Valid(e.binding)) active[e.action] = e.binding;
+                // Migrate the old default pair while retaining custom bindings.
+                if (PlayerPrefs.GetInt(PreferenceKey + ".InventoryMigration", 0) == 0)
+                {
+                    if (data?.entries != null && active[GameAction.Inventory].Same(new GameBinding(Key.I)) && active[GameAction.StowItem].Same(new GameBinding(Key.B)))
+                    { active[GameAction.Inventory] = new GameBinding(Key.B); active[GameAction.StowItem] = new GameBinding(Key.I); }
+                    PlayerPrefs.SetInt(PreferenceKey + ".InventoryMigration", 1);
+                    PlayerPrefs.SetString(PreferenceKey, JsonUtility.ToJson(new SaveData { entries = active.Select(e => new Entry { action=e.Key, binding=e.Value }).ToArray() }));
+                    PlayerPrefs.Save();
+                }
             }
             catch (Exception) { /* Keep defaults if an older or invalid setting is found. */ }
         }
@@ -145,6 +154,7 @@ namespace FastFoodPrototype
         {
             if (Names.Keys.Any(a => !bindings.ContainsKey(a) || !Valid(bindings[a]))) throw new ArgumentException("Có phím không hợp lệ.");
             active = new Dictionary<GameAction, GameBinding>(bindings);
+            PlayerPrefs.SetInt(PreferenceKey + ".InventoryMigration", 1);
             PlayerPrefs.SetString(PreferenceKey, JsonUtility.ToJson(new SaveData { entries = active.Select(e => new Entry { action=e.Key, binding=e.Value }).ToArray() }));
             PlayerPrefs.Save();
         }

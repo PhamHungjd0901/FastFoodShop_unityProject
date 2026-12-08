@@ -7,7 +7,7 @@ namespace FastFoodPrototype
     public sealed class FPSController : MonoBehaviour
     {
         public Transform cameraTransform;
-        public float moveSpeed = 4f;
+        public float moveSpeed = 4.5f;
         public float mouseSensitivity = 0.12f;
         public float gravity = -20f;
         public IUHThirdPerson thirdPerson;

@@ -61,7 +61,7 @@ namespace FastFoodPrototype
             else
             {
                 var source=p.ingredient;item.ingredient=source.ingredient;item.storage=source.storage;item.units=source.units;item.portionCost=source.portionCost;
-                item.canHeat=source.canHeat;item.canFry=source.canFry;item.canCut=source.canCut;item.canWash=source.canWash;item.rawVisual=source.rawVisual;item.cookedVisual=source.cookedVisual;item.cutVisual=source.cutVisual;
+                item.carryType=source.carryType;item.canHeat=source.canHeat;item.canFry=source.canFry;item.canCut=source.canCut;item.canWash=source.canWash;item.rawVisual=source.rawVisual;item.cookedVisual=source.cookedVisual;item.cutVisual=source.cutVisual;
                 item.visual=Instantiate(source.visual,item.transform);item.visual.transform.localPosition=Vector3.zero;item.visual.transform.localRotation=Quaternion.identity;item.visual.transform.localScale=source.visual.transform.localScale;
                 foreach(var c in item.visual.GetComponentsInChildren<Collider>())Destroy(c);
             }
