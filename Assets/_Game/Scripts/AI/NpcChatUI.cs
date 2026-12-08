@@ -138,7 +138,9 @@ namespace FastFoodPrototype
             var hello = npc.kind == "Khách trong quán" ? CustomerHello : PedestrianHello;
             string line = hello[UnityEngine.Random.Range(0, hello.Length)];
             title.text = npc.displayName + " · " + npc.kind;
-            body.text = "<color=#fc8>" + npc.displayName + ":</color> " + line;
+            var lines = StaffCloudAI.ChatLines(npc.history, npc.displayName); // nói chuyện lần trước vẫn còn
+            lines.Add(StaffCloudAI.ChatLine(npc.displayName, line, false));
+            body.text = StaffCloudAI.FitChat(body, lines);
             npc.Say(line);
             panel.SetActive(true);
             input.text = "";
@@ -178,7 +180,10 @@ namespace FastFoodPrototype
             if (text.Length == 0 || !talking || pending != null) return;
             input.text = "";
             var npc = talking;
-            body.text = "<color=#8cf>Bạn:</color> " + text + "\n\n<i>" + npc.displayName + " đang trả lời…</i>";
+            var lines = StaffCloudAI.ChatLines(npc.history, npc.displayName);
+            lines.Add(StaffCloudAI.ChatLine("Bạn", text, true));
+            lines.Add("<i>" + npc.displayName + " đang trả lời…</i>");
+            body.text = StaffCloudAI.FitChat(body, lines);
             pending = StartCoroutine(Ask(npc, text));
             input.ActivateInputField();
         }
@@ -220,8 +225,14 @@ namespace FastFoodPrototype
             if (!npc) yield break;
             npc.Say(reply, 6);
             if (talking != npc) yield break; // người chơi đã đóng hội thoại
-            body.text = "<color=#8cf>Bạn:</color> " + message + "\n\n<color=#fc8>" + npc.displayName + ":</color> " + reply
-                + (failed ? "\n<size=75%><color=#f99>(AI chưa trả lời được, dùng câu có sẵn)</color></size>" : "");
+            var lines = StaffCloudAI.ChatLines(npc.history, npc.displayName);
+            if (failed) // câu có sẵn không lưu vào lịch sử -> thêm tay để vẫn thấy
+            {
+                lines.Add(StaffCloudAI.ChatLine("Bạn", message, true));
+                lines.Add(StaffCloudAI.ChatLine(npc.displayName, reply, false)
+                    + "\n<size=75%><color=#f99>(AI chưa trả lời được, dùng câu có sẵn)</color></size>");
+            }
+            body.text = StaffCloudAI.FitChat(body, lines);
         }
 
         static void Remember(NpcTalkable npc, string speaker, string text)
@@ -240,14 +251,15 @@ namespace FastFoodPrototype
             scaler.referenceResolution = new Vector2(1600, 900); scaler.matchWidthOrHeight = .5f;
             root.AddComponent<GraphicRaycaster>();
 
-            var box = Panel("Khung chat", root.transform, Vector2.zero, new Vector2(900, 330), new Color(.025f, .045f, .065f, .94f));
+            var box = Panel("Khung chat", root.transform, Vector2.zero, new Vector2(900, 430), new Color(.025f, .045f, .065f, .94f));
             box.anchorMin = box.anchorMax = box.pivot = new Vector2(.5f, 0); box.anchoredPosition = new Vector2(0, 30);
             panel = box.gameObject;
             title = Text("Tên", box, new Vector2(24, -14), new Vector2(850, 40), "", 28);
-            body = Text("Lời thoại", box, new Vector2(24, -62), new Vector2(850, 180), "", 22);
-            body.overflowMode = TextOverflowModes.Ellipsis;
+            // Khung cao hơn để hiện các câu cũ; câu mới ở dưới cùng, đầy khung thì câu cũ nhất bị bỏ (FitChat)
+            body = Text("Lời thoại", box, new Vector2(24, -62), new Vector2(850, 280), "", 21);
+            body.paragraphSpacing = 8; body.overflowMode = TextOverflowModes.Truncate;
 
-            var field = Panel("Ô nhập", box, new Vector2(24, -250), new Vector2(700, 54), new Color(.08f, .13f, .17f));
+            var field = Panel("Ô nhập", box, new Vector2(24, -350), new Vector2(700, 54), new Color(.08f, .13f, .17f));
             field.gameObject.SetActive(false); // tắt tạm để TMP_InputField khởi tạo đúng khi bật lại
             var area = Rect("Text Area", field, new Vector2(14, -7), new Vector2(672, 40));
             area.gameObject.AddComponent<RectMask2D>();
@@ -262,10 +274,10 @@ namespace FastFoodPrototype
             input.onSubmit.AddListener(Send);
             field.gameObject.SetActive(true);
 
-            var send = Panel("Nút gửi", box, new Vector2(740, -250), new Vector2(136, 54), new Color(.12f, .25f, .3f));
+            var send = Panel("Nút gửi", box, new Vector2(740, -350), new Vector2(136, 54), new Color(.12f, .25f, .3f));
             send.gameObject.AddComponent<Button>().onClick.AddListener(() => Send(input.text));
             Text("Chữ", send, new Vector2(0, -10), new Vector2(136, 34), "Gửi", 20).alignment = TextAlignmentOptions.Center;
-            Text("Gợi ý", box, new Vector2(24, -310), new Vector2(850, 24), "Enter để gửi · Esc để kết thúc", 16).color = new Color(1, 1, 1, .55f);
+            Text("Gợi ý", box, new Vector2(24, -410), new Vector2(850, 24), "Enter để gửi · Esc để kết thúc", 16).color = new Color(1, 1, 1, .55f);
             panel.SetActive(false);
         }
 

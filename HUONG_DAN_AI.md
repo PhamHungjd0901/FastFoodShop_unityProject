@@ -729,6 +729,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using TMPro;
 using UnityEngine;
 using UnityEngine.Networking;
 
@@ -779,6 +780,30 @@ namespace FastFoodPrototype
         {
             history.Add(new ChatTurn { speaker = speaker, text = text });
             while (history.Count > MaxHistory) history.RemoveAt(0);
+        }
+
+        // ===== Hiện lịch sử trong khung chat (dùng chung cho nhân viên và người đi đường) =====
+        public static string ChatLine(string who, string text, bool mine) =>
+            (mine ? "<color=#8cf>" : "<color=#fc8>") + who + ":</color> " + text;
+
+        public static List<string> ChatLines(List<ChatTurn> turns, string otherName) =>
+            turns.Select(t => t.speaker == "manager" || t.speaker == "player"
+                ? ChatLine("Bạn", t.text, true) : ChatLine(otherName, t.text, false)).ToList();
+
+        public static List<string> ChatLines(StaffMember member) => ChatLines(HistoryOf(member), member.displayName);
+
+        // Ghép các câu thành đoạn chat. Dài quá khung thì bỏ bớt câu cũ nhất, câu mới nhất luôn hiện.
+        public static string FitChat(TMP_Text box, List<string> lines)
+        {
+            var size = box.rectTransform.rect.size;
+            int start = 0;
+            string text = string.Join("\n", lines);
+            while (start < lines.Count - 1 && box.GetPreferredValues(text, size.x, 0).y > size.y)
+            {
+                start++;
+                text = string.Join("\n", lines.GetRange(start, lines.Count - start));
+            }
+            return text;
         }
 
         // ===== Tính cách: chọn theo tên để mỗi người luôn giữ một tính cách =====
@@ -1101,7 +1126,10 @@ if(GameBindings.Pressed(GameAction.Cancel)||(!Typing&&GameBindings.Pressed(GameA
         {
             if (!talking || pendingAiReply != null) return; // đang chờ AI thì không gửi thêm
             var member = talking;
-            dialogBody.text = "<color=#8cf>Bạn:</color> " + message + "\n\n<i>" + member.displayName + " đang trả lời…</i>";
+            var lines = StaffCloudAI.ChatLines(member); // hiện cả các câu đã nói trước đó
+            lines.Add(StaffCloudAI.ChatLine("Bạn", message, true));
+            lines.Add("<i>" + member.displayName + " đang trả lời…</i>");
+            dialogBody.text = StaffCloudAI.FitChat(dialogBody, lines);
             pendingAiReply = StartCoroutine(StaffCloudAI.Ask(member, tasks, message, fallback,
                 (reply, action) => OnAiAnswer(member, message, reply, action)));
         }
@@ -1110,7 +1138,13 @@ if(GameBindings.Pressed(GameAction.Cancel)||(!Typing&&GameBindings.Pressed(GameA
         {
             pendingAiReply = null;
             if (talking != member) return; // người chơi đã đóng hội thoại
-            dialogBody.text = "<color=#8cf>Bạn:</color> " + message + "\n\n<color=#fc8>" + member.displayName + ":</color> " + reply;
+            var lines = StaffCloudAI.ChatLines(member);
+            if (lines.Count == 0 || !lines[lines.Count - 1].EndsWith(reply)) // AI lỗi -> câu có sẵn chưa nằm trong lịch sử
+            {
+                lines.Add(StaffCloudAI.ChatLine("Bạn", message, true));
+                lines.Add(StaffCloudAI.ChatLine(member.displayName, reply, false));
+            }
+            dialogBody.text = StaffCloudAI.FitChat(dialogBody, lines);
             if (StaffAiActions.IsNone(action)) return;
             if (StaffAiActions.ClosesDialog(action)) { StartCoroutine(CloseThenApply(member, action)); return; }
             string error = StaffAiActions.Apply(member, action);
@@ -1134,7 +1168,7 @@ Giải thích từng hàm:
 |---|---|
 | `EnsureChatInput()` | Tạo ô nhập chữ ở dưới khung trả lời, cạnh đó là nút "Gửi". Dùng lại các hàm `Panel`, `Rect`, `Text`, `Button` **có sẵn** trong file. Mẹo: tắt `box` trước rồi mới `AddComponent<TMP_InputField>`, gán xong mọi thứ mới bật lại, để TMP khởi tạo con trỏ nhập chữ cho đúng. |
 | `SendChat(text)` | Chạy khi bấm Enter hoặc nút Gửi. Bỏ qua nếu ô trống hoặc AI đang trả lời câu trước. Gọi `AskAi` với câu dự phòng là `talking.Talk(0)`. |
-| `AskAi(message, fallback)` | Hiện "Bạn: ..." kèm dòng "Lan đang trả lời…", rồi gọi coroutine `StaffCloudAI.Ask`. |
+| `AskAi(message, fallback)` | Hiện các câu đã nói trước đó, thêm "Bạn: ..." và dòng "Lan đang trả lời…" ở dưới cùng, rồi gọi coroutine `StaffCloudAI.Ask`. Khung đầy thì `StaffCloudAI.FitChat` bỏ bớt câu cũ nhất. |
 | `OnAiAnswer(...)` | Chạy khi AI trả lời xong. Hiện câu trả lời. Nếu có lệnh thì: đổi vị trí hoặc giao việc chạy `CloseThenApply`, còn tạm dừng hoặc làm tiếp thì `Apply` ngay. |
 | `CloseThenApply(...)` | Coroutine: chờ 1,5 giây cho người chơi đọc, đóng hội thoại, rồi chạy lệnh. Thứ tự giống menu cũ (`Close()` trước, giao việc sau). |
 
@@ -1352,7 +1386,10 @@ private void StopPendingAiReply()
         {
             if (!talking || pendingAiReply != null) return; // đang chờ AI thì không gửi thêm
             var member = talking;
-            dialogBody.text = "<color=#8cf>Bạn:</color> " + message + "\n\n<i>" + member.displayName + " đang trả lời…</i>";
+            var lines = StaffCloudAI.ChatLines(member); // hiện cả các câu đã nói trước đó
+            lines.Add(StaffCloudAI.ChatLine("Bạn", message, true));
+            lines.Add("<i>" + member.displayName + " đang trả lời…</i>");
+            dialogBody.text = StaffCloudAI.FitChat(dialogBody, lines);
             pendingAiReply = StartCoroutine(StaffCloudAI.Ask(member, tasks, message, fallback,
                 (reply, action) => OnAiAnswer(member, message, reply, action)));
         }
@@ -1361,7 +1398,13 @@ private void StopPendingAiReply()
         {
             pendingAiReply = null;
             if (talking != member) return; // người chơi đã đóng hội thoại
-            dialogBody.text = "<color=#8cf>Bạn:</color> " + message + "\n\n<color=#fc8>" + member.displayName + ":</color> " + reply;
+            var lines = StaffCloudAI.ChatLines(member);
+            if (lines.Count == 0 || !lines[lines.Count - 1].EndsWith(reply)) // AI lỗi -> câu có sẵn chưa nằm trong lịch sử
+            {
+                lines.Add(StaffCloudAI.ChatLine("Bạn", message, true));
+                lines.Add(StaffCloudAI.ChatLine(member.displayName, reply, false));
+            }
+            dialogBody.text = StaffCloudAI.FitChat(dialogBody, lines);
             if (StaffAiActions.IsNone(action)) return;
             if (StaffAiActions.ClosesDialog(action)) { StartCoroutine(CloseThenApply(member, action)); return; }
             string error = StaffAiActions.Apply(member, action);
