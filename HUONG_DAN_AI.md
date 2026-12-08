@@ -73,7 +73,7 @@ ollama pull gemma2:9b
 | `parse_reply()` | Cắt lấy phần `{...}` trong câu trả lời. Câu bị cắt giữa chừng thì trả `None` để hỏi lại |
 | `clean_action()` | Sửa hành động model trả sai kiểu: ghi vị trí bằng tiếng Việt (`"Bếp"` → `Kitchen`, `"Kho"` → `Stock`), sai hoa thường, hoặc lệnh nghỉ / làm tiếp mà kèm `role` thừa. Sửa không được thì bỏ hành động, chỉ giữ câu nói |
 | `3a) guess_action()` | **Lưới an toàn**: model trả `none` mà câu của quản lý rõ ràng là lệnh thì đoán lệnh bằng từ khóa (bảng bên dưới) |
-| `3b) NpcChatRequest`, `NPC_PROMPT` | Người đi đường / khách: chỉ nói chuyện (xem `HUONG_DAN_NPC.md`) |
+| `3b) NpcChatRequest`, `NPC_PROMPT`, `npc_intro()` | Người đi đường / khách: chỉ nói chuyện, xưng hô theo tên. Trả lời trùng câu cũ thì `/npc` hỏi lại 1 lần (xem `HUONG_DAN_NPC.md`) |
 | `ask_model()` | Gọi AI. JSON hỏng thì hỏi lại (mỗi model tối đa 2 lần, tổng không quá 20 giây). Lỗi thì báo rõ: chưa tải model, Ollama chưa bật… |
 | `/chat`, `/npc` | Nhân viên / người đi đường |
 | `/chat/test`, `/npc/test` | Không gọi AI, dùng khi đặt `StaffCloudAI.UseTestEndpoint = true` để test giao diện |
@@ -395,19 +395,46 @@ hour = mấy giờ trong game, shop_open = quán burger có mở không, history
 - "Người đi đường": dân địa phương, có thể chỉ đường, kể chuyện phố phường, hỏi về quán burger.
 - "Khách trong quán": nói về món đã gọi, thời gian chờ, cảm nhận về quán, dựa vào situation.
 - Không nhận mình là AI. Không hứa làm việc gì trong game.
+- LUÔN đáp thẳng vào message vừa nói, không lảng sang chuyện khác. KHÔNG lặp lại câu mình đã nói trong history.
+- Câu cụt, vô nghĩa (ê, alo, hả...) -> hỏi lại người chơi cần gì.
+- Bị chửi, nói tục, gây sự -> phản ứng đúng tính cách: khó chịu, nhắc ăn nói đàng hoàng, hoặc bảo thôi đi; không chửi tục lại.
+- Hỏi chuyện riêng (gia đình, tên tuổi, nghề nghiệp...) -> trả lời theo vai, tự nghĩ chi tiết đời thường.
+- Xưng hô đúng dòng XƯNG HÔ ở đầu tin nhắn, giữ nguyên suốt cuộc nói chuyện.
+VÍ DỤ của một ông bác (xưng bác, gọi cháu; chỉ để hiểu ý, tự nghĩ câu khác, đừng chép):
+"alo" -> {"reply": "Gì vậy cháu, kêu bác có chuyện chi?"}
+"đồ ngu" -> {"reply": "Ăn nói vậy coi sao được, bác không nói chuyện với cháu nữa đâu."}
+"nhà bác ở đâu" -> {"reply": "Nhà bác trong hẻm Tôn Thất Đạm, đi bộ ra đây có năm phút."}
 - Trong câu trả lời KHÔNG dùng dấu ngoặc kép ("), cần trích tên thì dùng ngoặc đơn (').
 CHỈ trả về MỘT object JSON, không markdown: {"reply": "câu trả lời"}"""
+
+
+ADDRESS = {"bác": ("bác", "cháu"), "chú": ("chú", "cháu"), "cô": ("cô", "cháu"), "dì": ("dì", "cháu"),
+           "ông": ("ông", "cháu"), "bà": ("bà", "cháu"), "anh": ("anh", "em"), "chị": ("chị", "em"),
+           "em": ("em", "anh"), "bé": ("con", "chú")}
+
+
+def npc_intro(data: "NpcChatRequest") -> str:
+    """Model hay lẫn ai là bác ai là cháu -> tính sẵn cách xưng hô theo chữ đầu của tên."""
+    first = unicodedata.normalize("NFC", data.name).split()[0].lower() if data.name.strip() else ""
+    me, you = ADDRESS.get(first, ("tôi", "bạn"))
+    return f"XƯNG HÔ: bạn là {data.name}, tự xưng '{me}', gọi người chơi là '{you}'. Không đổi cách xưng hô."
+
+
+def same_text(a: str, b: str) -> bool:
+    """So 2 câu bỏ qua hoa thường, dấu câu, khoảng trắng."""
+    clean = lambda s: re.sub(r"\W+", " ", s.lower()).strip()
+    return clean(a) == clean(b)
 
 
 # ---------------------------------------------------------------------------
 # 4) ENDPOINT
 # ---------------------------------------------------------------------------
-async def ask_model(system_prompt: str, data: BaseModel, intro: str = "") -> StaffReply:
+async def ask_model(system_prompt: str, data: BaseModel, intro: str = "", temperature: float = 0.5) -> StaffReply:
     """Gọi AI, trả về câu trả lời đã đọc xong. JSON hỏng / bị cắt thì hỏi lại."""
     user_text = (intro + "\n" if intro else "") + data.model_dump_json()
     kwargs = dict(
         messages=[{"role": "system", "content": system_prompt}, {"role": "user", "content": user_text}],
-        temperature=0.5,
+        temperature=temperature,
         max_tokens=AI_MAX_TOKENS,
     )
     if AI_FORCE_JSON:
@@ -480,7 +507,21 @@ async def chat_test(data: StaffChatRequest):
 
 @app.post("/npc", response_model=NpcReply)
 async def npc_chat(data: NpcChatRequest):
-    result = await ask_model(NPC_PROMPT, data)  # dùng chung hàm đọc JSON, chỉ lấy phần reply
+    started = time.monotonic()
+    intro = npc_intro(data)
+    result = await ask_model(NPC_PROMPT, data, intro=intro)  # dùng chung hàm đọc JSON, chỉ lấy phần reply
+    said = [turn.text for turn in data.history if turn.speaker == "npc"]
+    # còn dư thời gian (Unity chờ 25 giây) mới hỏi lại
+    if time.monotonic() - started < 8 and any(same_text(result.reply, old) for old in said):
+        # Bí (thường do bị chửi / câu vô nghĩa) -> model chép lại câu cũ. Hỏi lại 1 lần, dặn rõ đừng lặp.
+        print("[AI] NPC lặp lại câu cũ, hỏi lại", flush=True)
+        note = intro + "\nCâu bạn ĐÃ NÓI, KHÔNG được lặp lại: " + " | ".join(said[-3:]) + ". Hãy đáp thẳng vào message."
+        try:
+            again = await ask_model(NPC_PROMPT, data, intro=note, temperature=0.9)
+            if not any(same_text(again.reply, old) for old in said):
+                result = again
+        except HTTPException:
+            pass  # hỏi lại lỗi -> giữ câu cũ còn hơn không có gì
     return NpcReply(reply=result.reply)
 
 
