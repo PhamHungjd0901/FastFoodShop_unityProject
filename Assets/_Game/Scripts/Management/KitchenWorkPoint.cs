@@ -7,6 +7,16 @@ namespace FastFoodPrototype
     {
         public Vector3 standOffset = new Vector3(0, 0, -.7f);
         Matrix4x4 previousPose;
+        Component occupant;
+        public Component Occupant => occupant;
+        public bool IsOccupiedByOther(Component user) => occupant && occupant != user;
+        public bool TryClaim(Component user)
+        {
+            if(!user||IsOccupiedByOther(user))return false;
+            occupant=user;return true;
+        }
+        public void Release(Component user){if(occupant==user)occupant=null;}
+        void OnDisable(){occupant=null;}
         public Vector3 StandPosition
         {
             get { var p = transform.TransformPoint(standOffset); p.y = .15f; return p; }

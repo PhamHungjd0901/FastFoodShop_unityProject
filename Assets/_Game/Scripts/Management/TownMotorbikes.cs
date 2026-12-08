@@ -10,10 +10,11 @@ namespace FastFoodPrototype
         // Bike + rider models facing +z; wheels are the children named "Bánh xe".
         public Transform[] bikes;
         public float lane = 2.8f, cornerRadius = 5, minSpeed = 5, maxSpeed = 8;
+        public float MaximumWheelSteering {get;private set;}
 
         // A wheel spins about the bike's right axis through its own centre; the box bike's wheels are already centred,
         // an imported model's wheel nodes have their pivot elsewhere, so their centre is measured once at the start.
-        sealed class Wheel { public Transform t; public Vector3 centre; public bool centred; }
+        sealed class Wheel { public Transform t; public Vector3 centre,position; public Quaternion rotation; public bool centred,front; public float spin; }
         sealed class Rider { public Transform body; public Wheel[] wheels; public RoadPath path; public float at, speed; }
         readonly List<Rider> riders = new List<Rider>();
 
@@ -64,11 +65,12 @@ namespace FastFoodPrototype
         static Wheel MakeWheel(Transform bike, Transform t)
         {
             // Model wheels are the mesh node itself ("wheel.vario…"); the box bike's cylinders keep their old spin.
-            if (t.name == "Bánh xe") return new Wheel { t = t };
+            if (t.name == "Bánh xe") return new Wheel { t = t,position=bike.InverseTransformPoint(t.position),rotation=Quaternion.Inverse(bike.rotation)*t.rotation,centre=bike.InverseTransformPoint(t.position),centred=true,front=bike.InverseTransformPoint(t.position).z>0 };
             var rs = t.GetComponentsInChildren<Renderer>(true);
             if (rs.Length == 0) return new Wheel { t = t };
             var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
-            return new Wheel { t = t, centre = bike.InverseTransformPoint(b.center), centred = true };
+            var centre=bike.InverseTransformPoint(b.center);
+            return new Wheel { t = t, centre = centre, centred = true,front=centre.z>0,position=bike.InverseTransformPoint(t.position),rotation=Quaternion.Inverse(bike.rotation)*t.rotation };
         }
 
         static void Place(Rider r)
@@ -85,11 +87,20 @@ namespace FastFoodPrototype
                 Place(r);
                 // Wheel radius ~0.28 m: spin to match the ground speed.
                 float degrees = r.speed / .28f * Mathf.Rad2Deg * Time.deltaTime;
+                r.path.Sample((r.at+2)%r.path.Length,out var ahead,out var aheadHeading);
+                float steer=Mathf.Clamp(Vector3.SignedAngle(r.body.forward,aheadHeading,Vector3.up)*.65f,-30,30);
+                if(r.wheels.Any(w=>w.front))MaximumWheelSteering=Mathf.Max(MaximumWheelSteering,Mathf.Abs(steer));
                 foreach (var w in r.wheels)
                 {
                     if (!w.t) continue;
                     // About the bike's right axis, positive = the top of the wheel moves forward.
-                    if (w.centred) w.t.RotateAround(r.body.TransformPoint(w.centre), r.body.right, degrees);
+                    if (w.centred)
+                    {
+                        w.spin=Mathf.Repeat(w.spin+degrees,360);
+                        var turn=Quaternion.Euler(0,w.front?steer:0,0)*Quaternion.AngleAxis(w.spin,Vector3.right);
+                        w.t.position=r.body.TransformPoint(w.centre+turn*(w.position-w.centre));
+                        w.t.rotation=r.body.rotation*turn*w.rotation;
+                    }
                     else w.t.Rotate(0, degrees, 0, Space.Self);
                 }
             }

@@ -120,7 +120,7 @@ namespace FastFoodPrototype
             if(fingerFood){bowl.gameObject.SetActive(false);spoon.gameObject.SetActive(false);heldMeal.gameObject.SetActive(basic&&!drink);bite.gameObject.SetActive(basic&&!drink);}
             bool plating = action == CookingTestAction.Serving || action == CookingTestAction.SelfServing;
             SetCounterHeight(preview&&(action==CookingTestAction.Grilling||action==CookingTestAction.Pan||action==CookingTestAction.Wok)?.20f:0);
-            counter.gameObject.SetActive(plating||(int)action>=5); receivingPlate.gameObject.SetActive(plating);
+            counter.gameObject.SetActive(preview&&(plating||(int)action>=5)); receivingPlate.gameObject.SetActive(plating);
             chair.gameObject.SetActive(action == CookingTestAction.Eating || action == CookingTestAction.EatingLoop);
             drinkCupRotation=actor.transform.rotation;
             var drinkGrip=Quaternion.LookRotation(new Vector3(-.65f,.60f,.45f),naturalGripReference*Vector3.up);
@@ -254,7 +254,7 @@ namespace FastFoodPrototype
         {
             if ((!preview&&!npc) || (preview&&!preview.Ready) || (npc&&!npc.IsActive) || !actor) return;
             Initialize();
-            if(npc&&npc.worker)receivingPlate.position=npc.worker.WorkContact;
+            if(npc&&npc.HasWorkContact)receivingPlate.position=npc.WorkContact;
             bool drinking = CurrentAction == CookingTestAction.Drinking;
             if(drinking)
             {
@@ -294,7 +294,7 @@ namespace FastFoodPrototype
                 if(preview){GroundFoot(true);GroundFoot(false);}
                 return;
             }
-            if(npc&&npc.worker&&(CurrentAction==CookingTestAction.Serving||CurrentAction==CookingTestAction.SelfServing))
+            if(npc&&npc.HasWorkContact&&(CurrentAction==CookingTestAction.Serving||CurrentAction==CookingTestAction.SelfServing))
             {bowl.gameObject.SetActive(false);spoon.gameObject.SetActive(false);if(tools)tools.StepServing();return;}
             var left = Hand(true); var right = Hand(false);
             bool correctedEating=ApplyEatingMotion();
@@ -399,8 +399,7 @@ namespace FastFoodPrototype
                 }
                 bowl.position = left.position + lf * bowlGrip;
                 bowl.rotation = actor.transform.rotation;
-                var proximal = Digit(right, false, 32); var distal = Digit(right, false, 34);
-                var grip = (proximal.position + distal.position) * .5f - rf * Vector3.forward * .01f;
+                var grip = GripPoint(false);
                 if(BowlEating)
                 {
                     grip=EatingHandlePoint;
@@ -411,7 +410,7 @@ namespace FastFoodPrototype
             else
             {
                 var middle = Digit(right, false, 32);
-                var grip = Vector3.Lerp(right.position, middle.position, .62f) - rf * Vector3.up * .015f;
+                var grip = (middle ? Vector3.Lerp(right.position, middle.position, .62f) : GripPoint(false)) - rf * Vector3.up * .015f;
                 cup.rotation = drinkCupRotation;
                 cup.position = grip - cup.up * .065f + rf * cupOffset;
                 if(!cupGripFitted)FitCupGrip();
@@ -538,6 +537,22 @@ namespace FastFoodPrototype
         public void ReleaseCarriedCup()
         {
             foreach(var f in fingers)if(!f.left&&f.bone)f.bone.localRotation=f.rest;
+        }
+        public void HoldServingPlate(Transform plate,Vector3 center,Quaternion rotation)
+        {
+            Initialize();
+            foreach(var f in fingers)f.bone.localRotation=f.rest*Quaternion.AngleAxis(f.index==0?12:f.joint==1?25:12,f.axis);
+            plate.SetPositionAndRotation(center,rotation);
+            for(int i=0;i<3;i++)
+            {
+                HoldGripAtContact(true,center-rotation*Vector3.right*.17f-Vector3.up*.035f);
+                HoldGripAtContact(false,center+rotation*Vector3.right*.17f-Vector3.up*.035f);
+            }
+        }
+        public void HoldFlashlight(Transform tool,Vector3 target,Quaternion rotation)
+        {
+            Initialize();foreach(var f in fingers)if(!f.left)f.bone.localRotation=f.rest*Quaternion.AngleAxis(f.index==0?20:f.joint==1?65:35,f.axis);
+            HoldGripAtContact(false,target);tool.SetPositionAndRotation(GripPoint(false),rotation);
         }
         void AlignToolWrist(bool left=false,bool palmDown=false)
         {

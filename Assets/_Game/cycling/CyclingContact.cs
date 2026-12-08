@@ -19,6 +19,9 @@ public sealed class CyclingContact : MonoBehaviour
     public bool curlFingers = true;
     public float CurrentCrankAngle { get; private set; }
     public bool IsPedaling { get; private set; }
+    float reverseSpeed,reversePhase;
+    public bool IsReversing=>reverseSpeed>.05f;
+    public void SetReversing(float speed){reverseSpeed=speed;}
     public const string StoppedState = "Seated_Stop";
     public float StopBlend => stopBlend;
     public bool GroundedFootIsRight { get; private set; }
@@ -123,6 +126,7 @@ public sealed class CyclingContact : MonoBehaviour
     {
         Initialize();
         if (!animator || !bikeRoot || !handFramesReady) return;
+        reversePhase+=reverseSpeed*Time.deltaTime*6;
         var state = animator.GetCurrentAnimatorStateInfo(0);
         bool riding = state.IsName("Relaxed_Pedal_Seated_Loop") || state.IsName("Idle_To_Riding_Start__01");
         bool falling = state.IsName("Death_Right");
@@ -211,7 +215,12 @@ public sealed class CyclingContact : MonoBehaviour
         if (!pedal) return;
         var target=pedal.position + bikeRoot.up * .085f;
         bool right=goal==AvatarIKGoal.RightFoot;
-        if(right==GroundedFootIsRight)target=Vector3.Lerp(target,GroundedFootTarget,Mathf.SmoothStep(0,1,stopBlend));
+        if(IsReversing)
+        {
+            float phase=reversePhase+(right?0:Mathf.PI);
+            target=bikeRoot.TransformPoint(new Vector3(right?.22f:-.22f,.075f+Mathf.Max(0,Mathf.Sin(phase))*.09f,-.12f+Mathf.Cos(phase)*.20f));
+        }
+        else if(right==GroundedFootIsRight)target=Vector3.Lerp(target,GroundedFootTarget,Mathf.SmoothStep(0,1,stopBlend));
         animator.SetIKPosition(goal,target);
         animator.SetIKRotation(goal, bikeRoot.rotation);
         var hint=right?AvatarIKHint.RightKnee:AvatarIKHint.LeftKnee;

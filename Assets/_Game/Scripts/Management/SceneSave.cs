@@ -25,6 +25,8 @@ namespace FastFoodPrototype
         public BuildSave build; public int totalSales,buildPurchases;
         public BicycleSaveData[] bicycles;
         public int layoutRevision;
+        public InventoryRecord inventory;
+        public CityLifeSave cityLife;
     }
     public sealed class SceneSave : MonoBehaviour
     {
@@ -107,6 +109,8 @@ namespace FastFoodPrototype
             if(MealService.Current)data.meals=MealService.Current.Capture();
             if(BuildSystem.Current)data.build=BuildSystem.Current.Capture();data.totalSales=day.totalSales;data.buildPurchases=day.buildPurchases;
             data.bicycles=All<BicycleRide>().Select(b=>b.Capture()).ToArray();
+            if(PlayerInventory.Current)data.inventory=PlayerInventory.Current.Capture();
+            var city=day.GetComponent<CityLifeController>();if(city)data.cityLife=city.Capture();
             if(BicycleRide.Active){data.player=BicycleRide.Active.SavedPlayerPosition;data.playerRotation=BicycleRide.Active.transform.rotation;}
             return data;
         }
@@ -140,7 +144,7 @@ namespace FastFoodPrototype
             }
             if(day.tasks){day.tasks.ui.Close();day.tasks.EndDay();}else if(day.employee)day.employee.EndShift();if(day.police)day.police.ResetResponse();
             day.customers.ClearForLoad();if(day.placement.IsPlacing)day.placement.Cancel();if(day.computer.IsVisible)day.computer.Close();
-            var carry=day.burger.carry;carry.Release();
+            var carry=day.burger.carry;var cooking=carry.GetComponent<CookingPlayerAction>();if(cooking)cooking.Cancel();if(PlayerInventory.Current)PlayerInventory.Current.ClearForLoad();carry.Release();
             foreach(var item in All<StockItem>().Where(i=>i.GetComponent<PersistIdentity>()&&!i.GetComponent<PersistIdentity>().spawned))item.transform.SetParent(transform,true);
             foreach(var s in All<StockSlot>()){s.item=null;s.reserved=false;}
             foreach(var a in All<KitchenAppliance>())a.Restore(null,false,0);
@@ -192,6 +196,8 @@ namespace FastFoodPrototype
             day.customers.InvalidateNavigation();Physics.SyncTransforms();
             if(day.tasks)day.tasks.Restore(data.restaurantTasks);
             if(MealService.Current)MealService.Current.Restore(data.meals);
+            if(PlayerInventory.Current)PlayerInventory.Current.Restore(data.inventory);
+            var city=day.GetComponent<CityLifeController>();if(city)city.Restore(data.cityLife);
         }
     }
 }

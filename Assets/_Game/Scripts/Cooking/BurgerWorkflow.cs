@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Linq;
 
 namespace FastFoodPrototype
 {
@@ -56,6 +57,8 @@ namespace FastFoodPrototype
         public Material rawPattyMaterial;
         public Material cookedPattyMaterial;
         private float elapsed;
+        public void StowPrepared(){batchCost=0;SetStep(BurgerStep.Empty);}
+        public void EquipPrepared(float cost){batchCost=cost;PlayerOwns=true;SetStep(BurgerStep.CompleteHeld);}
         private Quaternion pattyRotation;
         private Vector3 pattyPosition;
 
@@ -122,8 +125,9 @@ namespace FastFoodPrototype
         {
             if(EmployeeOwns&&action!=BurgerAction.Order&&action!=BurgerAction.ClearOrder)
                 return "Nhân viên đang dùng trạm bếp này · Chờ làm xong rồi tương tác";
+            if(carry&&!carry.HandsFree&&!carry.BurgerInHands)return "Tay đang bận · Đặt món xuống trước";
             if (action == BurgerAction.ClearOrder) return customers ? "[E] Xem đơn đang chờ" : "[E] Dọn mâm thử nghiệm ở quầy";
-            if (action == BurgerAction.RawPatty && Step == BurgerStep.Empty) return "[E] Lấy 1 miếng thịt sống";
+            if (action == BurgerAction.RawPatty && Step == BurgerStep.Empty) return IngredientHint(IngredientKind.Beef,"[E] Lấy 1 miếng thịt sống");
             if (action == BurgerAction.Grill)
             {
                 if (Step == BurgerStep.RawHeld) return $"[E] Đặt thịt và nướng mặt 1 · {recipe.secondsPerSide:0} giây";
@@ -138,10 +142,10 @@ namespace FastFoodPrototype
                 if (Step == BurgerStep.Sauce) return "[E] Đậy nắp bánh · Hoàn thành burger";
                 if (Step == BurgerStep.CompleteOnTable) return "[E] Cầm khay burger để đưa ra quầy";
             }
-            if (action == BurgerAction.Bun && Step == BurgerStep.TrayOnTable) return "[E] Thêm đế bánh";
-            if (action == BurgerAction.Lettuce && Step == BurgerStep.Bun) return "[E] Thêm rau lên đế bánh";
+            if (action == BurgerAction.Bun && Step == BurgerStep.TrayOnTable) return IngredientHint(IngredientKind.Bun,"[E] Thêm đế bánh");
+            if (action == BurgerAction.Lettuce && Step == BurgerStep.Bun) return IngredientHint(IngredientKind.Lettuce,"[E] Thêm rau lên đế bánh");
             if (action == BurgerAction.Patty && Step == BurgerStep.Lettuce) return "[E] Lấy thịt trong khay đặt lên bánh";
-            if (action == BurgerAction.Sauce && Step == BurgerStep.Patty) return "[E] Thêm sốt";
+            if (action == BurgerAction.Sauce && Step == BurgerStep.Patty) return IngredientHint(IngredientKind.Sauce,"[E] Thêm sốt");
             if (action == BurgerAction.Order)
             {
                 if (Step == BurgerStep.CompleteHeld)
@@ -157,10 +161,12 @@ namespace FastFoodPrototype
             return "Chưa thể dùng · " + Objective.Split('\n')[1];
         }
 
+        string IngredientHint(IngredientKind kind,string available)=>inventory&&!inventory.StoredSlots.Any(s=>s.item.ingredient==kind&&!s.reserved)?"Thiếu "+FoodInventory.Name(kind)+" · Bổ sung vào tủ / kệ bếp":available;
+
         public bool TryAction(BurgerAction action, int orderSlot = -1)
         {
             if(EmployeeOwns&&!employeeAction){Tell("Nhân viên đang dùng trạm bếp này. Chờ làm xong rồi tương tác nhé.");return false;}
-            if (!employeeAction && carry && carry.Held) { Tell("Đặt đồ đang cầm lên bàn hoặc nhấn Q trả lại trước khi làm burger."); return false; }
+            if (!employeeAction && carry && !carry.HandsFree&&!carry.BurgerInHands) { Tell("Tay đang bận · Đặt món xuống trước khi làm burger."); return false; }
             if (action == BurgerAction.ClearOrder) { if (customers) { Tell(customers.OrderSummary); return false; } ClearOrderTrays(); return true; }
             if (action == BurgerAction.Order)
             {
@@ -206,6 +212,17 @@ namespace FastFoodPrototype
             if (inventory && use != IngredientKind.None) { float old = inventory.day.ingredientCost;var source=ingredientSource;ingredientSource=null;if(!inventory.Consume(use,source))return false; batchCost += inventory.day.ingredientCost-old; }
             if(!employeeAction)PlayerOwns=next.Value!=BurgerStep.Empty;
             SetStep(next.Value);
+            if(!employeeAction&&carry)
+            {
+                var player=carry.GetComponent<CookingPlayerAction>();
+                var station=FindObjectsByType<BurgerStation>(FindObjectsSortMode.None).FirstOrDefault(s=>s.workflow==this&&s.action==action);
+                if(player&&station&&(action==BurgerAction.Grill||action==BurgerAction.Lettuce||action==BurgerAction.Sauce||action==BurgerAction.Bun||action==BurgerAction.Patty||action==BurgerAction.Workbench&&next.Value==BurgerStep.CompleteOnTable))
+                {
+                    var lane=FindObjectsByType<CookingLane>(FindObjectsSortMode.None).FirstOrDefault(l=>l.workflow==this);
+                    var point=lane?lane.MotionContact(action):station.transform.position;
+                    player.PlayAt(action==BurgerAction.Grill?CookingTestAction.Grilling:action==BurgerAction.Lettuce?CookingTestAction.CuttingLoop:action==BurgerAction.Sauce?CookingTestAction.Seasoning:CookingTestAction.Serving,point,action==BurgerAction.Grill?3.2f:3.5f);
+                }
+            }
             return true;
         }
 

@@ -14,6 +14,7 @@ namespace FastFoodPrototype
         public int AcceptedCalls {get;private set;}
         public string Status {get;private set;}="Cảnh sát: chưa có cuộc gọi";
         public bool IsResponding => State!=PoliceState.Idle&&State!=PoliceState.Cooldown;
+        public void SetCaseStatus(string text){Status=text;}
         Coroutine routine;
         void Awake(){car.SetActive(false);officer.SetActive(false);CreateSiren();}
         void CreateSiren()
@@ -60,7 +61,8 @@ namespace FastFoodPrototype
                 Status=motor.Arrived?"Cảnh sát Minh: Chúng tôi đã nghe tiếng kêu. Có chuyện gì?":"Cảnh sát Minh: Tôi đang ở cửa quán. Lối đi bên trong bị chặn.";
             }
             else Status="Cảnh sát Minh: Đã tới trước quán, kiểm tra lối vào.";
-            State=PoliceState.Responding;day.hud.Notify(Status);yield return new WaitForSeconds(respondSeconds);
+            State=PoliceState.Responding;day.hud.Notify(Status);float responseElapsed=0;
+            while(responseElapsed<respondSeconds||CityLifeController.Current&&CityLifeController.Current.HoldOfficer&&responseElapsed<120){responseElapsed+=Time.deltaTime;yield return null;}
             State=PoliceState.Returning;Status="Cảnh sát: tiếp tục tuần tra, có việc hãy gọi lớn";
             if(motor.agent.enabled&&motor.agent.isOnNavMesh)yield return motor.WalkTo(new Vector3(-5.1f,.1f,-2.4f));
             motor.Halt();motor.agent.enabled=false;officer.SetActive(false);driver.SetActive(true);State=PoliceState.Leaving;

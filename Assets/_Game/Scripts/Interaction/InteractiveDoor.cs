@@ -8,12 +8,34 @@ namespace FastFoodPrototype
         public float openAngle = 100;
         public bool IsOpen { get; private set; }
         private Quaternion closed;
+        Transform passageFrame;
+        Matrix4x4 closedPanelMatrix;
+        Bounds panelBounds;
+        bool hasPassage;
+        // The panel's closed pose locates the opening even while the leaf is swung open.
+        public bool TryGetPassage(out Bounds bounds)
+        {
+            bounds=default;if(!hasPassage)return false;
+            var matrix=(passageFrame?passageFrame.localToWorldMatrix:Matrix4x4.identity)*closedPanelMatrix;
+            var x=matrix.MultiplyVector(Vector3.right*panelBounds.size.x);
+            var y=matrix.MultiplyVector(Vector3.up*panelBounds.size.y);
+            var z=matrix.MultiplyVector(Vector3.forward*panelBounds.size.z);
+            bounds=new Bounds(matrix.MultiplyPoint3x4(panelBounds.center),new Vector3(Mathf.Abs(x.x)+Mathf.Abs(y.x)+Mathf.Abs(z.x),Mathf.Abs(x.y)+Mathf.Abs(y.y)+Mathf.Abs(z.y),Mathf.Abs(x.z)+Mathf.Abs(y.z)+Mathf.Abs(z.z)));
+            return true;
+        }
         public bool IsFullyOpen => IsOpen && Quaternion.Angle(leaf.localRotation, closed * Quaternion.Euler(0, openAngle, 0)) < 1;
         private void Awake()
         {
             // The kit's legacy Animator otherwise writes the closed pose after our rotation each frame.
             var animator = leaf.GetComponent<Animator>(); if (animator) animator.enabled = false;
             closed = leaf.localRotation;
+            var panel=leaf.GetComponent<BoxCollider>();
+            if(panel)
+            {
+                passageFrame=leaf.parent;
+                closedPanelMatrix=(passageFrame?passageFrame.worldToLocalMatrix:Matrix4x4.identity)*panel.transform.localToWorldMatrix;
+                panelBounds=new Bounds(panel.center,panel.size);hasPassage=true;
+            }
         }
         public override string Prompt => IsOpen ? "[E] Đóng cửa" : "[E] Mở cửa";
         public override void Interact() => SetOpen(!IsOpen);

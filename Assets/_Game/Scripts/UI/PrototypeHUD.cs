@@ -23,12 +23,21 @@ namespace FastFoodPrototype
         public UnityEngine.UI.Image progressFill;
         private string notification;
         private float notificationUntil;
+        string feedback;
+        float feedbackUntil;
+        public string ActiveFeedback => Time.unscaledTime < feedbackUntil ? feedback : null;
 
         public void Notify(string message)
         {
             notification = message;
             notificationUntil = Time.unscaledTime + 5f;
+            feedback=message;feedbackUntil=Time.unscaledTime+3.5f;
         }
+
+        // NPC chatter remains available to the legacy HUD and staff board without
+        // replacing the player's short, actionable feedback in the minimal HUD.
+        public void NotifyBackground(string message){notification=message;notificationUntil=Time.unscaledTime+5f;}
+        public void DismissFeedback(){feedbackUntil=0;}
 
         public void ClearNotification() => notificationUntil = 0f;
 

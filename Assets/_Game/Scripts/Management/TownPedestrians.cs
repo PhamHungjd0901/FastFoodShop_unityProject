@@ -9,6 +9,7 @@ namespace FastFoodPrototype
     {
         public CustomerDirector director;
         public GameObject visualPrefab;
+        public GameObject[] citizenVisualPrefabs = new GameObject[0];
         public RuntimeAnimatorController controller;
         public int strollers = 10;
         public float walkSpeed = 1.5f, sidewalkOffset = 4f, shopFrontZ = -4.75f;
@@ -24,12 +25,26 @@ namespace FastFoodPrototype
         readonly HashSet<int> crossings = new HashSet<int>();
         readonly List<Walker> walkers = new List<Walker>();
         int shopFront = -1, shopDoor = -1;
+        int nextCitizen;
         static readonly int Speed = Animator.StringToHash("Speed"), MotionSpeed = Animator.StringToHash("MotionSpeed"), Grounded = Animator.StringToHash("Grounded");
 
         void Start()
         {
+            if(citizenVisualPrefabs==null||citizenVisualPrefabs.Length==0){var config=Resources.Load<CityLifeConfig>("CityLifeConfig");citizenVisualPrefabs=config&&config.citizenPrefabs!=null?config.citizenPrefabs:new GameObject[0];}
+            citizenVisualPrefabs=citizenVisualPrefabs.Where(p=>p&&!p.name.ToLowerInvariant().Contains("cyberpunk")).ToArray();
             BuildGraph();
             for (int i = 0; i < strollers; i++) Spawn(Random.Range(0, nodes.Count), false);
+            foreach(var citizen in FindObjectsByType<CitizenAmbientAnimation>(FindObjectsSortMode.None).Where(c=>!c.GetComponentInParent<TownPedestrians>()&&!c.GetComponentInParent<CustomerActor>()&&!c.GetComponentInParent<StaffMember>()&&!c.GetComponent<PunkActor>()&&!c.name.ToLowerInvariant().Contains("punk")).ToArray())Adopt(citizen.gameObject);
+        }
+        public GameObject RandomCustomerPrefab(){var choices=citizenVisualPrefabs.Where(p=>p&&!p.name.ToLowerInvariant().Contains("punk")).ToArray();return choices.Length>0?choices[Random.Range(0,choices.Length)]:visualPrefab;}
+        void Adopt(GameObject visual)
+        {
+            var position=visual.transform.position;int nearest=Enumerable.Range(0,nodes.Count).Where(n=>n!=shopDoor).OrderBy(n=>Vector3.Distance(nodes[n],position)).First();
+            int from=Node(position);Link(from,nearest);
+            var body=new GameObject("Người trước quán / "+visual.name).transform;body.SetParent(transform);body.position=position;body.rotation=visual.transform.rotation;visual.transform.SetParent(body,true);
+            foreach(var collider in visual.GetComponentsInChildren<Collider>()){collider.enabled=false;Destroy(collider);}
+            var animator=visual.GetComponent<Animator>();if(animator){animator.runtimeAnimatorController=controller;animator.enabled=true;animator.applyRootMotion=false;}
+            walkers.Add(new Walker{body=body,animator=animator,from=from,to=nearest,side=0,speed=walkSpeed*Random.Range(.85f,1.1f)});
         }
 
         int Node(Vector3 position) { nodes.Add(position); links.Add(new List<int>()); return nodes.Count - 1; }
@@ -72,7 +87,10 @@ namespace FastFoodPrototype
         Walker Spawn(int node, bool toShop)
         {
             var go = new GameObject(toShop ? "Khách đi bộ tới quán" : "Người đi đường"); go.layer = 2; go.transform.SetParent(transform);
-            var visual = Instantiate(visualPrefab, go.transform); visual.transform.localPosition = Vector3.zero; visual.transform.localScale *= Random.Range(.94f, 1.06f);
+            var choices = citizenVisualPrefabs;
+            var template = choices != null && choices.Length > 0 ? choices[nextCitizen++ % choices.Length] : null;
+            if (!template) template = visualPrefab;
+            var visual = Instantiate(template, go.transform); visual.transform.localPosition = Vector3.zero; visual.transform.localScale *= Random.Range(.94f, 1.06f);
             foreach (var c in visual.GetComponentsInChildren<Collider>()) Destroy(c);
             var animator = visual.GetComponentInChildren<Animator>();
             // The customer prefab ships with its animator off (a static pose); pedestrians need it running.
@@ -113,12 +131,12 @@ namespace FastFoodPrototype
                     if (d < distance[n]) { distance[n] = d; previous[n] = best; if (!open.Contains(n)) open.Add(n); }
                 }
             }
-            var starts = Enumerable.Range(0, nodes.Count).Where(n => n != shopFront && n != shopDoor && distance[n] > 25 && distance[n] < 60).ToList();
-            if (starts.Count == 0) return false;
-            int start = starts[Random.Range(0, starts.Count)];
-            var walker = Spawn(start, true); walker.route.Clear();
-            var path = new List<int>(); for (int n = previous[start]; n >= 0; n = previous[n]) path.Add(n);
-            walker.to = path.Count > 0 ? path[0] : shopFront; foreach (int n in path.Skip(1)) walker.route.Enqueue(n);
+            var candidates=walkers.Where(w=>!w.toShop&&w.to>=0&&w.to!=shopDoor&&distance[w.to]<60&&w.animator&&!w.animator.name.ToLowerInvariant().Contains("punk")).ToArray();
+            if(candidates.Length==0)return false;
+            var walker=candidates[Random.Range(0,candidates.Length)];walker.toShop=true;walker.body.name="Khách đi bộ tới quán";walker.route.Clear();
+            var path = new List<int>(); for (int n = previous[walker.to]; n >= 0; n = previous[n]) path.Add(n);
+            foreach (int n in path) walker.route.Enqueue(n);
+            if(walker.to==shopFront)walker.route.Clear();
             walker.route.Enqueue(shopDoor);
             walker.body.rotation = Quaternion.LookRotation(Flat(nodes[walker.to] - nodes[walker.from]));
             return true;
@@ -155,7 +173,7 @@ namespace FastFoodPrototype
             if(visual)director.Spawn(-1,visual);
         }
 
-        void Remove(int index) { Destroy(walkers[index].body.gameObject); walkers.RemoveAt(index); }
+        void Remove(int index) {bool replenish=walkers[index].toShop; Destroy(walkers[index].body.gameObject); walkers.RemoveAt(index);if(replenish)Spawn(Random.Range(0,nodes.Count),false); }
 
         public void Clear() { foreach (var w in walkers.Where(w => w.toShop).ToArray()) { Destroy(w.body.gameObject); walkers.Remove(w); } }
     }

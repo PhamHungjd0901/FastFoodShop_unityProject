@@ -14,13 +14,15 @@ namespace FastFoodPrototype
         {
             if(!GetComponent<ContextInteractionHint>())gameObject.AddComponent<ContextInteractionHint>();
             if(!GetComponent<CookingPlayerAction>())gameObject.AddComponent<CookingPlayerAction>();
+            if(!GetComponent<PlayerInventory>())gameObject.AddComponent<PlayerInventory>();
+            if(!GetComponent<PlayerCarryPose>())gameObject.AddComponent<PlayerCarryPose>();
         }
         private void OnDisable() => Target = null;
 
         public void RefreshTarget()
         {
             Target = null;
-            if (!fpsCamera.gameObject.activeInHierarchy || Cursor.lockState != CursorLockMode.Locked) return;
+            if (!fpsCamera || !fpsCamera.gameObject.activeInHierarchy) return;
             var ray = new Ray(fpsCamera.transform.position, fpsCamera.transform.forward);
             if (Physics.Raycast(ray, out var hit, interactionDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 Target = hit.collider.GetComponentInParent<KitchenStation>();
@@ -49,19 +51,22 @@ namespace FastFoodPrototype
 
         private void Update()
         {
-            if (ControlsMenu.BlocksGameplay) return;
+            if (ControlsMenu.BlocksGameplay || PlayerInventory.IsOpen) return;
+            var cookingAction=GetComponent<CookingPlayerAction>();if(cookingAction&&cookingAction.IsWorking){Target=null;return;}
             if(StaffTaskUI.IsModal){Target=null;return;}
             RefreshTarget();
             if (placement && placement.IsPlacing || computer && computer.IsVisible) return;
             var third = GetComponent<IUHThirdPerson>();
-            if (third && (third.IsClimbing || third.HasHandTool || third.IsPushing || third.IsInNarrowPassage)) return;
+            bool dialogue=Target is PunkActor||Target is PoliceCaseInteraction;
+            if (third && (third.IsClimbing || third.HasHandTool&&!dialogue || third.IsPushing || third.IsInNarrowPassage)) return;
             if (third && (Target is IUHFlashlight || Target is IUHPickaxe)) return;
-            bool click = third && third.CanMouseInteract && GameBindings.Pressed(GameAction.Primary);
-            if (Target && (Keyboard.current != null && GameBindings.Pressed(GameAction.Interact) || click))
+            if (Target && Keyboard.current != null && GameBindings.Pressed(GameAction.Interact))
             {
                 var target = Target;
+                bool actionable=target.Prompt.Contains("[E]");
+                if(ShopDay.Current&&ShopDay.Current.hud)ShopDay.Current.hud.DismissFeedback();
                 target.Interact();
-                if (third) third.AnimateInteraction(target);
+                if (third&&actionable && !GetComponent<CookingPlayerAction>().IsWorking) third.AnimateInteraction(target);
             }
         }
     }

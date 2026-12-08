@@ -56,7 +56,7 @@ namespace FastFoodPrototype
             }
         }
         void LateUpdate()
-        {if(Target&&!IsVisible&&!tasks.day.computer.IsVisible)tasks.day.hud.promptText.text="[F] Nói chuyện với "+Target.displayName+"\nShift + V · Bảng công việc và phân công";}
+        {if(Target&&!IsVisible&&!tasks.day.computer.IsVisible)tasks.day.hud.promptText.text=GameBindings.Label(GameAction.ContextAction)+" · Nói chuyện với "+Target.displayName+"\n"+GameBindings.Label(GameAction.StaffBoard)+" · Bảng công việc và phân công";}
         void EnterModal()
         {
             var player=tasks.day.burger.carry.GetComponent<FPSController>();oldControl=player.CanControl;oldLock=Cursor.lockState;oldCursor=Cursor.visible;player.CanControl=false;Cursor.lockState=CursorLockMode.None;Cursor.visible=true;

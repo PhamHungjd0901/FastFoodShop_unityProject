@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 584a154a7dfca9f49a46f349751688c1, type: 3}
+  m_Name: CityLifeConfig
+  m_EditorClassIdentifier: 
+  punkPrefab: {fileID: 6481609001163388206, guid: 265d7dd1b8785014386e5e18737a1c8e, type: 3}
+  citizenPrefabs:
+  - {fileID: 7604825475804099839, guid: 320b3ee84963f204cb225b95fd5d8153, type: 3}
+  - {fileID: 6993415520921928148, guid: 0f26040a0d21f56428a22d9c133c09cf, type: 3}
+  - {fileID: 9124196237597336803, guid: be4a2b7f3eb12b5408a869850c614b3b, type: 3}
+  - {fileID: 6203106591711166687, guid: e0124a3dc2b670a4da5a88edd6e053d5, type: 3}
+  - {fileID: 7398575624719245227, guid: 3a1e5cdf46aa36048b77d619c12d068c, type: 3}
+  - {fileID: 1757728258990569775, guid: 9d0c8cffd0b073444950d8735ee3ae0d, type: 3}
+  - {fileID: 4506551622593626951, guid: 38da5a652324e1d478efa33747a01fb8, type: 3}
+  - {fileID: 7420851238540924419, guid: 7f4089e23e211e34e8fec07904334d9c, type: 3}
+  - {fileID: 8190093768464011281, guid: b00d732e7a86ce8489adcab253d61345, type: 3}
+  - {fileID: 337649793348401500, guid: 8104ea8a4a371ed4a956f05007653270, type: 3}
+  - {fileID: 8763029213103222789, guid: 588f79cee1988f947bc465afcda586cb, type: 3}
+  - {fileID: 3454050888177134264, guid: c4ae37909344ec54eb6478c536aa8194, type: 3}
+  - {fileID: 2810733984112355996, guid: 806f0ded622b0f6448acc3ddf2abea3c, type: 3}
+  - {fileID: 6110123757439812482, guid: 1473960bb0457a146aabaced2c7949b5, type: 3}
+  threatClip: {fileID: 7400000, guid: 3adc5ed28ed43934f92ed2d9a06d5d34, type: 2}
+  walkingController: {fileID: 9100000, guid: 035023331dbb59f40832fd4d54e4957e, type: 2}
+  customerMotions: {fileID: 11400000, guid: 928d17d4e0aa87c428fd471c7d49fe7c, type: 2}

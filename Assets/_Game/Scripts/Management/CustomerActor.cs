@@ -28,6 +28,7 @@ namespace FastFoodPrototype
         public bool TimerRunning { get; private set; }
         Coroutine routine;
         bool reached, mealReady, saleRecorded;
+        bool reviewed;float waited,cleanlinessSum,cleanlinessTime;
         Vector3 seatApproach;
 
         public void Begin()
@@ -39,6 +40,12 @@ namespace FastFoodPrototype
 
         void Update()
         {
+            if(!leaving&&!saleRecorded)
+            {
+                var reputation=director?director.day.GetComponent<CustomerReputation>():null;
+                if(reputation){cleanlinessSum+=reputation.Cleanliness*Time.deltaTime;cleanlinessTime+=Time.deltaTime;}
+                if(TimerRunning)waited+=Time.deltaTime;
+            }
             if (!TimerRunning || leaving) return;
             // A complete meal meeting its deadline wins before the timer advances.
             if (HasMealReady()) { mealReady = true; TimerRunning = false; return; }
@@ -92,6 +99,7 @@ namespace FastFoodPrototype
             bool collected = MealService.Current ? MealService.Current.Collect(this) : director.day.burger.TakeOrder(slot);
             if (!collected) { AbortNavigation(); yield break; }
             saleRecorded = true;
+            Review(true);
             director.day.RecordSale(MealService.Current ? order.Price : director.burgerPrice);
             if (RestaurantTasks.Current) RestaurantTasks.Current.Paid(this);
             leaving = true;
@@ -203,6 +211,7 @@ namespace FastFoodPrototype
             if (leaving || saleRecorded) return;
             TimerRunning = false; patience = 0; leaving = true;
             director.day.missed++;
+            Review(false);
             if (ticket && RestaurantTasks.Current) RestaurantTasks.Current.CancelTicket(ticket);
             orderReceiver = null;
             if (routine != null) StopCoroutine(routine);
@@ -242,8 +251,13 @@ namespace FastFoodPrototype
         }
         void StopAgent() { if (agent && agent.enabled && agent.isOnNavMesh) { agent.isStopped = true; agent.ResetPath(); } }
         void ReleaseSeat() { if (Seat) Seat.Release(this); Seat = null; }
-        void Notify(string text) { if (director && director.day && director.day.hud) director.day.hud.Notify(text); }
-        void AbortNavigation() { if (!saleRecorded && !leaving) director.day.missed++; Leave("Không tới được chỗ chờ, tôi xin phép rời quán."); }
+        void Notify(string text) { if (director && director.day && director.day.hud) director.day.hud.NotifyBackground(text); }
+        void AbortNavigation() { if (!saleRecorded && !leaving) {director.day.missed++;Review(false);} Leave("Không tới được chỗ chờ, tôi xin phép rời quán."); }
+        void Review(bool served)
+        {
+            if(reviewed)return;reviewed=true;var reputation=director.day.GetComponent<CustomerReputation>();
+            if(reputation)reputation.Review(waited,Mathf.Max(InitialPatience,patience),cleanlinessTime>0?cleanlinessSum/cleanlinessTime:reputation.Cleanliness,served);
+        }
         void OnDestroy() { ReleaseSeat(); }
     }
 }

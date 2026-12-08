@@ -35,11 +35,13 @@ namespace FastFoodPrototype
             // Bounds proxies avoid requiring Read/Write on third-party FBX meshes at runtime.
             var region=new Bounds(new Vector3(-3.75f,1.4f,12),new Vector3(32,3.2f,44));
             var sources=new System.Collections.Generic.List<NavMeshBuildSource>{new NavMeshBuildSource{shape=NavMeshBuildSourceShape.Box,transform=Matrix4x4.TRS(new Vector3(-3.75f,0,12),Quaternion.identity,Vector3.one),size=new Vector3(32,.2f,44),area=0}};
+            var doors=FindObjectsByType<InteractiveDoor>(FindObjectsSortMode.None);
             foreach(var c in FindObjectsByType<Collider>(FindObjectsSortMode.None))
             {
                 if(c.GetComponentInParent<FPSController>()||c.GetComponentInParent<NpcMotor>())continue;
                 var b=c.bounds;
                 if(!c.enabled||c.isTrigger||c.gameObject.layer==2||!b.Intersects(region)||b.max.y<=.4f||b.min.y>2.6f||b.size.x<.1f||b.size.z<.1f||c.GetComponentInParent<StockSlot>()||c.GetComponentInParent<InteractiveDoor>()||c.name.Contains("Entrance")||c.name.Contains("DoorFrame")||c.name.Contains("Door Frame"))continue;
+                if(DoorwayNavigation.AddWallWithOpenings(c,doors,sources))continue;
                 sources.Add(new NavMeshBuildSource{shape=NavMeshBuildSourceShape.Box,transform=Matrix4x4.TRS(b.center,Quaternion.identity,Vector3.one),size=b.size,area=1});
             }
             // The kit entrance is a single mesh with holes; preserve its two staggered openings instead of boxing the holes shut.
@@ -60,7 +62,10 @@ namespace FastFoodPrototype
         void Update()
         {
             if(!day.ready || !day.shop.IsOpen || day.Hour>=22 || day.Hour<6)return;
-            spawnClock-=Time.deltaTime;if(spawnClock>0)return;spawnClock=spawnInterval;if(town&&town.isActiveAndEnabled)town.SendCustomer();else Spawn();
+            if(CityLifeController.Current&&CityLifeController.Current.IsDisrupting)return;
+            spawnClock-=Time.deltaTime;if(spawnClock>0)return;
+            var reputation=day.GetComponent<CustomerReputation>();spawnClock=reputation?reputation.NextArrivalSeconds(spawnInterval):spawnInterval*Random.Range(.8f,1.2f);
+            if(town&&town.isActiveAndEnabled)town.SendCustomer();else Spawn();
         }
         public CustomerActor Spawn(int desired=-1, GameObject arrivingVisual=null)
         {
@@ -68,6 +73,7 @@ namespace FastFoodPrototype
             int slot=desired>=0?desired:System.Array.FindIndex(actors,a=>!a);
             if(slot<0||slot>=actors.Length||actors[slot])return null;
             var go=new GameObject("Khách / Burger / Mâm "+(slot+1));go.layer=2;go.transform.SetParent(transform);go.transform.position=entrance;
+            if(!arrivingVisual&&town){var candidate=town.RandomCustomerPrefab();if(candidate)arrivingVisual=Instantiate(candidate,go.transform);}
             var visual=arrivingVisual?arrivingVisual:Instantiate(visualPrefab,go.transform);
             visual.transform.SetParent(go.transform,false);visual.transform.localPosition=visualPrefab.transform.localPosition;
             foreach(var c in visual.GetComponentsInChildren<Collider>())Destroy(c);

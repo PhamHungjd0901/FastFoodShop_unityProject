@@ -56,3 +56,47 @@ Khách nhận đủ món, thanh toán, trở lại bàn dùng bữa rồi rời 
 **Run District 1 Cooking Playtest** mở District 1, chạy Play, mở quán bằng chức năng bình thường và quan sát khách thật gọi món. Lượt thử chạy nhanh 4 lần, giữ giờ tại 10:00 và dùng tệp lưu riêng `D:/CongNgheMoi/output/CookingPreview/BusinessScratch.json` để không ghi đè tiến trình người chơi. Kết thúc trả tốc độ về bình thường.
 
 Báo cáo đơn hàng, các động tác đã chạy và ảnh cận cảnh nằm tại `D:/CongNgheMoi/output/CookingPreview/`. Dừng Play để thoát lượt thử. Play District 1 bình thường dùng thiết lập lưu game thông thường.
+
+## Phục hồi công việc NPC khi gián đoạn
+
+NPC giữ chỗ thớt trước khi đi tới, dùng chung cơ chế giữ chỗ với người chơi. Khi thớt có nguyên liệu của người chơi hoặc đã có người giữ chỗ, NPC chờ tối đa 20 giây rồi trả phiếu để thử lại; món dở vẫn giữ tại bếp. Thiếu nguyên liệu thì chờ tiếp hàng tối đa 45 giây; có hàng trong lúc chờ sẽ tiếp tục đúng bước. Các thời gian này cấu hình ở `EmployeeWorker.stationWaitSeconds` và `resourceWaitSeconds`.
+
+Đổi vai trò hoặc hủy đơn sẽ nhả phiếu, trạm, dụng cụ và điểm giữ chỗ. Burger đang làm được giữ cho người tiếp nhận; khoai/nước đang mang được trả về trạm với giá vốn cũ. Nguyên liệu đã dùng không bị lấy lại lần thứ hai. Hàng đang được nhân viên kho giữ chỗ không bị bếp lấy mất.
+
+NPC thử tính lại đường khi không tiến lên. Đường hợp lệ dài được tính thêm thời gian theo chiều dài tuyến; nếu đứng kẹt hoặc chờ cửa quá lâu sẽ báo lý do và trả việc để thử lại. Khi dọn vật cản, nhân viên có thể nhận lại phiếu và tiếp tục.
+
+Mở District 1, dừng Play và chạy **Fast Food Prototype → Staff → Run NPC Recovery Checks** để thử thiếu hàng rồi tiếp hàng, thớt bị chiếm, đổi đầu bếp giữa mẻ, hủy đơn khi đang mang nước, đường bị chắn rồi được mở và phục vụ khách thật. Lượt thử dùng `output/NpcRecovery/Fixture.json` riêng; báo cáo nằm tại `output/NpcRecovery/Checks.txt` trong workspace. Dữ liệu thử có bổ sung bánh burger nếu scene gốc chưa có; không bổ sung vào tiến trình thật. Không cần đổi cấu hình build để chạy các kiểm tra này.
+
+## Hướng dẫn và phản hồi gọn trong District 1
+
+Nhãn nhân viên chỉ hiện tên và một trạng thái ngắn trên hai dòng, trong phạm vi 6 m và khi nhìn thấy nhân viên. Đi xa, có vật chắn hoặc đang mở menu thì nhãn ẩn. Thông tin công việc đầy đủ vẫn ở bảng phân công và hội thoại.
+
+Thanh tương tác cho biết thiếu nguyên liệu, tay đang bận, trạm/ô kho đã được giữ chỗ, thời gian đang chế biến hoặc phím lấy thành phẩm. Chỉ thao tác thực hiện được mới có phím tương tác ở đầu. Phản hồi của người chơi tự tắt sau 3,5 giây; lời báo việc của NPC không ghi đè phản hồi này. Nếu phản hồi giống nội dung thanh tương tác thì chỉ vẽ một hàng. HUD nền giữ ngày/tiền, không bật lại bảng chữ lớn hay thanh đo âm lượng.
+
+Hướng dẫn và phản hồi dùng phím đã lưu, gồm tương tác, trả đồ, nói chuyện và bảng nhân viên. Ô vừa lấy nguyên liệu không bị nhận nhầm là ô nhân viên đang giữ; có thể đặt lại bằng phím tương tác hoặc trả bằng phím trả đồ.
+
+**Fast Food Prototype → Run HUD Feedback Checks** kiểm tra trên dữ liệu riêng, tạm đổi E thành G và Q thành R để xác nhận cả chữ và thao tác, rồi khôi phục cài đặt cũ khi hoàn tất hoặc dừng Play. Báo cáo và ảnh nằm ở `output/HudFeedback/` trong workspace.
+
+## Sửa tương tác, túi đồ và thao tác trong District 1
+
+Giữ **Enter** mở/đóng settings. Có nút **CÀI ĐẶT [Enter]** ở góc trên trái; Esc thả con trỏ để bấm nút. Gợi ý tương tác tự dò vật ở gần ngay từ khi vào game, kể cả khi con trỏ chưa khóa; không cần mở settings trước. Thiết bị/cửa dùng **E** mặc định, không mở cửa bằng nút chuột. Chuột trái/phải vẫn dành cho công cụ, xây dựng và tennis theo ngữ cảnh.
+
+**I** mở túi 8 ô, **B** cất đồ đang cầm, chọn món trong túi để lấy ra. Túi chứa nguyên liệu, đèn/cuốc, burger hoàn chỉnh, khoai và nước; món dở cần đặt lại trạm. Số lượng nguyên liệu và giá vốn món được giữ khi cất/lấy và lưu/tải game. Đồ trong túi không được tính là nguyên liệu đã tiếp vào tủ/kệ bếp. Các phím I/B/U đổi được trong settings.
+
+**U** uống ly nước đang cầm. Có animation đưa miệng ly lên miệng, không hiện hai ly cùng lúc; uống xong tiêu thụ đúng một ly và trả điều khiển. Esc hủy thì giữ lại ly. Khi cầm khay thịt hoặc burger/khoai, hai tay đỡ khay; kích thước khay được chỉnh theo nhân vật. Đèn pin và dụng cụ bếp được đặt theo điểm nắm ở lòng bàn tay.
+
+Animation người chơi nối với nướng/lật thịt, thái, rửa, chiên, pha nước và bày món bằng thư viện clip hiện có. Esc dừng thao tác, kết thúc trả điều khiển. Lau bàn, quét, lau sàn và lau kính có chuyển động tay/dụng cụ cho người chơi và nhân viên; thời gian dọn là 5 giây. Các động tác dọn được điều khiển bằng IK, không phải một gói clip mới.
+
+Xe đạp đánh lái bánh trước và tay lái; **S** phanh rồi lùi chậm bằng hai chân để thoát khi sát tường. Lùi không đạp ngược bàn đạp. Xe máy NPC cũng đánh lái bánh trước khi tới góc cua. Camera bò giữ độ cao ổn định khi dừng di chuyển.
+
+NPC di chuyển chậm hơn 20%, ngân sách chờ kẹt đường tối thiểu 60 giây; các đoạn thao tác công việc tăng 1,6 lần và tối thiểu 2,4 giây. Với hai điểm ở trong quán, tuyến đi không được vòng ra ngoài phạm vi quán: nếu lối bị chắn thì báo lý do và thử lại. Bản lưu cũ thiếu dữ liệu phân công dùng vai trò mở ca của scene; vai trò người chơi đã lưu vẫn được giữ.
+
+**Fast Food Prototype → Run Gameplay Repair Checks** chạy 53 kiểm tra chức năng trên save riêng; ảnh và báo cáo ở `D:/CongNgheMoi/output/GameplayRepairs/`. Bộ **Staff → Run NPC Recovery Checks** đạt 45 kiểm tra, gồm phục vụ ít nhất 3 đơn khách thật. Không đổi cấu hình build.
+
+## Cửa bếp và đường tới máy nước
+
+NavMesh từng dùng hộp bao toàn bộ mesh tường có cửa, làm mất lỗ cửa bếp tại khoảng `(-7.5, 16)` trên mặt sàn. Tuyến từ bàn bếp tới máy nước vì vậy dài 82–84 m và đi vòng ra ngoài. `DoorwayNavigation` nhận diện khoảng mở thật trên MeshCollider bằng phép dò riêng trên tường, rồi giữ hai bên tường và phần trên cửa khi tạo vùng đi được. Cửa được định vị theo tư thế đóng, nên mở cánh cửa hoặc tạo lại NavMesh không làm lối đi đổi chỗ. Vật cản thật đặt ở cửa vẫn chặn được đường.
+
+Các tuyến từ ba bàn bếp tới máy nước và quay lại hiện dài khoảng 16–18 m, qua đúng cửa bếp. Nhân viên tự mở cửa đang đóng, chờ mở hết rồi đi qua; luồng rót nước và mang ly về mâm order đã được chạy thử hai chiều.
+
+Menu **Fast Food Prototype → Staff → Run Kitchen Door Navigation Checks** kiểm tra tuyến của cả ba bàn, tạo lại NavMesh khi cửa mở, đặt/gỡ vật cản và thực hiện một đơn nước bằng nhân viên thật. Báo cáo trước/sau và ảnh nhân viên qua cửa nằm trong `D:/CongNgheMoi/output/KitchenDoorNavigation/`; lượt kiểm tra dùng save riêng.

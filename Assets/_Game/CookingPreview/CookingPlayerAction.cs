@@ -12,10 +12,25 @@ namespace FastFoodPrototype
         CookingNpcAnimation animationDriver;
         bool previousControl;
         bool engaged;
+        SideDishStation sideStation;
+        float actionUntil;
+        Vector3 actionContact;
+        public CookingTestAction Action {get;private set;}=CookingTestAction.CuttingLoop;
+        public SideDishStation SideStation=>sideStation;
+        public bool Cancelled {get;private set;}
+        KitchenWorkPoint claimedSite;
         public KitchenAppliance Station { get; private set; }
-        public bool IsWorking => engaged && Station && Station.Item && !Station.Ready;
+        public bool IsWorking => engaged && (Station ? Station.Item && !Station.Ready : sideStation ? sideStation.busy&&!sideStation.ready : Time.time<actionUntil);
         public bool IsPaused => ControlsMenu.BlocksGameplay || StaffTaskUI.IsModal;
-        public Vector3 WorkContact => Station ? Station.workPoint.position : transform.position;
+        public Vector3 WorkContact => Station ? Station.workPoint.position : sideStation ? sideStation.WorkContact : actionContact;
+        public bool PlayAt(CookingTestAction action,Vector3 point,float seconds)
+        {
+            InitializeAnimation();if(!animationDriver||IsWorking||!movement||!movement.enabled)return false;
+            previousControl=movement.CanControl;movement.CanControl=false;engaged=true;Cancelled=false;Action=action;actionContact=point;actionUntil=Time.time+Mathf.Max(1,seconds);
+            animationDriver.RestartMotion();
+            var facing=point-transform.position;facing.y=0;if(facing.sqrMagnitude>.01f)transform.rotation=Quaternion.LookRotation(facing);third.visual.localRotation=Quaternion.identity;return true;
+        }
+        public void BeginSide(SideDishStation station){if(PlayAt(station.kind==MealKind.Fries?CookingTestAction.Pan:CookingTestAction.Pouring,station.WorkContact,station.seconds))sideStation=station;}
 
         void Awake()
         {
@@ -42,6 +57,7 @@ namespace FastFoodPrototype
             if (third.HasHandTool) { reason = "Đặt dụng cụ đang cầm xuống trước khi thái."; return false; }
             var site = station.GetComponentInChildren<KitchenWorkPoint>();
             if (!site) { reason = "Thớt chưa có điểm đứng để sơ chế."; return false; }
+            if(site.IsOccupiedByOther(this)){reason="Nhân viên đã giữ chỗ thớt này. Chọn thớt trống bên cạnh.";return false;}
             if (Vector3.ProjectOnPlane(transform.position - site.StandPosition, Vector3.up).magnitude > 1.3f)
             { reason = "Tới gần phía trước thớt để bắt đầu thái."; return false; }
             var body = GetComponent<CharacterController>();
@@ -57,8 +73,14 @@ namespace FastFoodPrototype
         {
             if (Station == station) return;
             var site = station.GetComponentInChildren<KitchenWorkPoint>();
+            if(!site&&station.process!=KitchenProcess.Cut){PlayAt(station.process==KitchenProcess.Wash?CookingTestAction.WashingLoop:station.process==KitchenProcess.Fry?CookingTestAction.Pan:CookingTestAction.Grilling,station.workPoint.position,station.duration);return;}
+            if(!site||!site.TryClaim(this)){movement.GetComponent<KitchenCarry>().Tell("Thớt đang có người sử dụng.");return;}
+            claimedSite=site;
             previousControl = movement.CanControl;
             Station = station;
+            Action=station.process==KitchenProcess.Cut?CookingTestAction.CuttingLoop:station.process==KitchenProcess.Wash?CookingTestAction.WashingLoop:station.process==KitchenProcess.Fry?CookingTestAction.Pan:CookingTestAction.Grilling;
+            animationDriver.RestartMotion();
+            Cancelled=false;
             engaged = true;
             movement.CanControl = false;
             var body = GetComponent<CharacterController>();
@@ -72,16 +94,19 @@ namespace FastFoodPrototype
         void Update()
         {
             if (!engaged) return;
-            if(GameBindings.Pressed(GameAction.Cancel)){GameBindings.Consume(GameAction.Cancel);StopWorking();return;}
-            if (!Station || !Station.gameObject.activeInHierarchy || !Station.Item || Station.Ready) StopWorking();
+            if(GameBindings.Pressed(GameAction.Cancel)){Cancelled=true;GameBindings.Consume(GameAction.Cancel);StopWorking();return;}
+            if (!IsWorking) StopWorking();
         }
         public void StopWorking()
         {
             if (!engaged) return;
+            if(claimedSite)claimedSite.Release(this);claimedSite=null;
             Station = null;
+            sideStation=null;
             engaged = false;
             if (movement) movement.CanControl = previousControl;
         }
+        public void Cancel(){Cancelled=true;StopWorking();}
         void OnDisable() => StopWorking();
     }
 }
