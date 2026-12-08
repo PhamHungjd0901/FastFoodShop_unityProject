@@ -71,6 +71,7 @@ ollama pull gemma2:9b
 | `SYSTEM_PROMPT` | Câu dặn AI đóng vai nhân viên, kèm **QUY TẮC** (nói sẽ làm gì thì `action` phải đúng việc đó) và **11 ví dụ mẫu**. Thiếu ví dụ thì model 9B hay nói "Dạ em làm liền" mà không chọn hành động |
 | `status_text()` | Viết số liệu quán thành câu: *"TÌNH HÌNH QUÁN: Bếp còn 2 phiếu chưa làm. 3 khách đang chờ…"*. Model đọc câu thì không bịa số |
 | `parse_reply()` | Cắt lấy phần `{...}` trong câu trả lời. Câu bị cắt giữa chừng thì trả `None` để hỏi lại |
+| `clean_action()` | Sửa hành động model trả sai kiểu: ghi vị trí bằng tiếng Việt (`"Bếp"` → `Kitchen`, `"Kho"` → `Stock`), sai hoa thường, hoặc lệnh nghỉ / làm tiếp mà kèm `role` thừa. Sửa không được thì bỏ hành động, chỉ giữ câu nói |
 | `3a) guess_action()` | **Lưới an toàn**: model trả `none` mà câu của quản lý rõ ràng là lệnh thì đoán lệnh bằng từ khóa (bảng bên dưới) |
 | `3b) NpcChatRequest`, `NPC_PROMPT` | Người đi đường / khách: chỉ nói chuyện (xem `HUONG_DAN_NPC.md`) |
 | `ask_model()` | Gọi AI. JSON hỏng thì hỏi lại (mỗi model tối đa 2 lần, tổng không quá 20 giây). Lỗi thì báo rõ: chưa tải model, Ollama chưa bật… |
@@ -112,7 +113,7 @@ from typing import Literal
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from openai import APIConnectionError, APIStatusError, APITimeoutError, AsyncOpenAI
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field
 
 # ---------------------------------------------------------------------------
 # 1) CẤU HÌNH: mặc định Ollama + gemma2:9b; file .env (không bắt buộc) để đổi model
@@ -259,6 +260,31 @@ def status_text(data: StaffChatRequest) -> str:
             f"Nhân viên khác: {others}.")
 
 
+# Model hay ghi vị trí bằng tiếng Việt ("Bếp", "Kho") hoặc sai hoa thường -> đổi về tên Unity hiểu
+ROLE_NAMES = {"kitchen": "Kitchen", "bếp": "Kitchen", "order": "Order", "order và in phiếu": "Order",
+              "quầy": "Order", "cleaning": "Cleaning", "dọn dẹp": "Cleaning", "dọn": "Cleaning",
+              "stock": "Stock", "kho": "Stock", "kho và tiếp nguyên liệu": "Stock",
+              "none": "None", "chưa phân công": "None", "": "None"}
+JOB_NAMES = {"makeburger": "MakeBurger", "cookmeat": "CookMeat", "deliverburger": "DeliverBurger",
+             "none": "None", "": "None"}
+
+
+def clean_action(raw) -> StaffAction:
+    """Sửa hành động model trả về cho đúng danh sách. Sai mà không sửa được -> none (chỉ giữ câu nói)."""
+    if not isinstance(raw, dict):
+        return StaffAction()
+    kind = str(raw.get("type") or "none").strip().lower()
+    role = ROLE_NAMES.get(unicodedata.normalize("NFC", str(raw.get("role") or "None")).strip().lower())
+    job = JOB_NAMES.get(str(raw.get("job") or "None").strip().lower())
+    if kind == "set_role":
+        return StaffAction(type="set_role", role=role) if role else StaffAction()
+    if kind == "assign_job":
+        return StaffAction(type="assign_job", job=job) if job and job != "None" else StaffAction()
+    if kind in ("pause", "resume"):  # nghỉ / làm tiếp không cần role, job -> bỏ phần thừa
+        return StaffAction(type=kind)
+    return StaffAction()
+
+
 def parse_reply(raw: str) -> StaffReply | None:
     """Model đôi khi trả kèm ```json ... ``` hoặc chữ thừa -> cắt lấy phần {...}."""
     text = raw.strip()
@@ -270,10 +296,7 @@ def parse_reply(raw: str) -> StaffReply | None:
             if reply != reply.rstrip():
                 return None  # câu bị cắt giữa chừng ("Dạ, gần đây quán cà phê ") -> hỏi lại
             reply = reply.strip()
-            try:
-                action = StaffAction.model_validate(data.get("action") or {})
-            except ValidationError:
-                action = StaffAction()  # hành động sai danh sách -> bỏ, chỉ giữ câu nói
+            action = clean_action(data.get("action"))
             if reply:
                 return StaffReply(reply=reply, action=action)
         except json.JSONDecodeError:

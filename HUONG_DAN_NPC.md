@@ -180,7 +180,7 @@ from typing import Literal
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from openai import APIConnectionError, APIStatusError, APITimeoutError, AsyncOpenAI
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field
 
 # ---------------------------------------------------------------------------
 # 1) CẤU HÌNH: mặc định Ollama + gemma2:9b; file .env (không bắt buộc) để đổi model
@@ -327,6 +327,31 @@ def status_text(data: StaffChatRequest) -> str:
             f"Nhân viên khác: {others}.")
 
 
+# Model hay ghi vị trí bằng tiếng Việt ("Bếp", "Kho") hoặc sai hoa thường -> đổi về tên Unity hiểu
+ROLE_NAMES = {"kitchen": "Kitchen", "bếp": "Kitchen", "order": "Order", "order và in phiếu": "Order",
+              "quầy": "Order", "cleaning": "Cleaning", "dọn dẹp": "Cleaning", "dọn": "Cleaning",
+              "stock": "Stock", "kho": "Stock", "kho và tiếp nguyên liệu": "Stock",
+              "none": "None", "chưa phân công": "None", "": "None"}
+JOB_NAMES = {"makeburger": "MakeBurger", "cookmeat": "CookMeat", "deliverburger": "DeliverBurger",
+             "none": "None", "": "None"}
+
+
+def clean_action(raw) -> StaffAction:
+    """Sửa hành động model trả về cho đúng danh sách. Sai mà không sửa được -> none (chỉ giữ câu nói)."""
+    if not isinstance(raw, dict):
+        return StaffAction()
+    kind = str(raw.get("type") or "none").strip().lower()
+    role = ROLE_NAMES.get(unicodedata.normalize("NFC", str(raw.get("role") or "None")).strip().lower())
+    job = JOB_NAMES.get(str(raw.get("job") or "None").strip().lower())
+    if kind == "set_role":
+        return StaffAction(type="set_role", role=role) if role else StaffAction()
+    if kind == "assign_job":
+        return StaffAction(type="assign_job", job=job) if job and job != "None" else StaffAction()
+    if kind in ("pause", "resume"):  # nghỉ / làm tiếp không cần role, job -> bỏ phần thừa
+        return StaffAction(type=kind)
+    return StaffAction()
+
+
 def parse_reply(raw: str) -> StaffReply | None:
     """Model đôi khi trả kèm ```json ... ``` hoặc chữ thừa -> cắt lấy phần {...}."""
     text = raw.strip()
@@ -338,10 +363,7 @@ def parse_reply(raw: str) -> StaffReply | None:
             if reply != reply.rstrip():
                 return None  # câu bị cắt giữa chừng ("Dạ, gần đây quán cà phê ") -> hỏi lại
             reply = reply.strip()
-            try:
-                action = StaffAction.model_validate(data.get("action") or {})
-            except ValidationError:
-                action = StaffAction()  # hành động sai danh sách -> bỏ, chỉ giữ câu nói
+            action = clean_action(data.get("action"))
             if reply:
                 return StaffReply(reply=reply, action=action)
         except json.JSONDecodeError:
