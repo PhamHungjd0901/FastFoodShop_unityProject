@@ -27,6 +27,10 @@ namespace FastFoodPrototype
             public string employee, role, personality, activity, message, inventory, game_reply;
             public bool paused, shop_open;
             public int kitchen_tickets, waiting_customers, dirty_spots;
+            // Sổ sách: số đơn, doanh thu, lãi/lỗ hôm nay + báo cáo kết ca gần nhất
+            public string clock, last_report;
+            public int sales, missed, revenue, money;
+            public float profit;
             public StaffInfo[] staff;
             public ChatTurn[] history;
         }
@@ -92,6 +96,13 @@ namespace FastFoodPrototype
                 waiting_customers = tasks.UnrecordedCount,
                 dirty_spots = tasks.DirtyCount,
                 inventory = tasks.day.inventory.Summary,
+                clock = tasks.day.Clock,
+                sales = tasks.day.sales,
+                missed = tasks.day.missed,
+                revenue = tasks.day.revenue,
+                profit = tasks.day.Profit,
+                money = tasks.day.shop.Money,
+                last_report = tasks.day.lastReport,
                 staff = tasks.staff.Where(s => s != null).Select(s => new StaffInfo
                 {
                     name = s.displayName,

@@ -69,7 +69,7 @@ ollama pull gemma2:9b
 | `1) CẤU HÌNH` | Mặc định gọi Ollama ở `http://localhost:11434/v1`, model `gemma2:9b`. **Không cần file `.env`** |
 | `keep_warm()` | Ollama tự bỏ model khỏi GPU sau 5 phút không dùng, nạp lại mất tới ~27 giây (Unity chỉ chờ 25 giây). Nên backend nạp model ngay lúc bật, rồi cứ 4 phút nhắc Ollama giữ model |
 | `SYSTEM_PROMPT` | Câu dặn AI đóng vai nhân viên, kèm **QUY TẮC** (nói sẽ làm gì thì `action` phải đúng việc đó) và **11 ví dụ mẫu**. Thiếu ví dụ thì model 9B hay nói "Dạ em làm liền" mà không chọn hành động |
-| `status_text()` | Viết số liệu quán thành câu: *"TÌNH HÌNH QUÁN: Bếp còn 2 phiếu chưa làm. 3 khách đang chờ…"*. Model đọc câu thì không bịa số |
+| `status_text()` | Viết số liệu quán thành câu: *"TÌNH HÌNH QUÁN: Bây giờ là NGÀY 3 · 14:20. Hôm nay quán đã bán 7 đơn… doanh thu $84, lãi/lỗ $51.5… Bếp còn 2 phiếu chưa làm. 3 khách đang chờ…"*. Model đọc câu thì không bịa số. Có cả **sổ sách** (số đơn, doanh thu, lãi/lỗ, tiền quán, báo cáo kết ca gần nhất) nên hỏi nhân viên chuyện tiền là trả lời đúng số |
 | `parse_reply()` | Cắt lấy phần `{...}` trong câu trả lời. Câu bị cắt giữa chừng thì trả `None` để hỏi lại |
 | `clean_action()` | Sửa hành động model trả sai kiểu: ghi vị trí bằng tiếng Việt (`"Bếp"` → `Kitchen`, `"Kho"` → `Stock`), sai hoa thường, hoặc lệnh nghỉ / làm tiếp mà kèm `role` thừa. Sửa không được thì bỏ hành động, chỉ giữ câu nói |
 | `3a) guess_action()` | **Lưới an toàn**: model trả `none` mà câu của quản lý rõ ràng là lệnh thì đoán lệnh bằng từ khóa (bảng bên dưới) |
@@ -199,6 +199,14 @@ class StaffChatRequest(BaseModel):
     waiting_customers: int = Field(ge=0)
     dirty_spots: int = Field(ge=0, default=0)
     inventory: str = ""
+    # Sổ sách hôm nay (Unity cũ không gửi -> để mặc định, câu tình hình bỏ qua phần này)
+    clock: str = ""
+    sales: int = 0
+    missed: int = 0
+    revenue: int = 0
+    profit: float = 0
+    money: int = 0
+    last_report: str = ""
     staff: list[StaffInfo] = []
     history: list[ChatTurn] = []
     game_reply: str = ""
@@ -221,6 +229,7 @@ class StaffReply(BaseModel):
 SYSTEM_PROMPT = """Bạn đóng vai một nhân viên quán thức ăn nhanh ở Quận 1 (trong game).
 Người nói chuyện với bạn là quản lý. Xưng "em", gọi "anh/chị", trả lời tiếng Việt 1-2 câu ngắn,
 đúng tính cách trong field personality. Chỉ dùng số liệu trong TÌNH HÌNH QUÁN; thiếu thì nói không rõ, không bịa số.
+Hỏi về số đơn, doanh thu, lời lỗ, tiền quán thì PHẢI nói đúng con số (kèm $) trong TÌNH HÌNH QUÁN, không trả lời chung chung.
 history là các câu đã nói trước đó. message là câu quản lý vừa nói.
 
 Nếu quản lý GIAO VIỆC, hãy chọn đúng MỘT hành động:
@@ -252,7 +261,13 @@ def status_text(data: StaffChatRequest) -> str:
     """Viết sẵn số liệu thành câu: model nhỏ đọc câu dễ hơn đọc JSON -> bớt bịa số."""
     others = "; ".join(f"{s.name}: {s.role}, {'đang nghỉ' if s.paused else s.activity or 'đang chờ việc'}"
                        for s in data.staff if s.name != data.employee) or "không rõ"
-    return (f"TÌNH HÌNH QUÁN: quán đang {'mở cửa' if data.shop_open else 'đóng cửa'}. "
+    money = "doanh thu, lời lỗ, tiền quán: không rõ. "
+    if data.clock:  # Unity có gửi sổ sách
+        report = ". ".join(line.strip(" .") for line in data.last_report.splitlines() if line.strip())
+        money = (f"Bây giờ là {data.clock}. Hôm nay quán đã bán {data.sales} đơn, {data.missed} khách bỏ đi, "
+                 f"doanh thu ${data.revenue}, lãi/lỗ ${data.profit:.1f} (doanh thu trừ giá vốn và chi phí). "
+                 f"Tiền quán đang có ${data.money}. Báo cáo kết ca gần nhất: {report or 'chưa có'}. ")
+    return (f"TÌNH HÌNH QUÁN: {money}quán đang {'mở cửa' if data.shop_open else 'đóng cửa'}. "
             f"Bếp còn {data.kitchen_tickets} phiếu chưa làm. {data.waiting_customers} khách đang chờ. "
             f"{data.dirty_spots} chỗ bẩn cần dọn. Kho: {data.inventory or 'không rõ'}. "
             f"Bạn là {data.employee}, vị trí {data.role}, "
@@ -580,6 +595,10 @@ class StaffChatRequest
     public string employee, role, personality, activity, message, inventory, game_reply;
     public bool paused, shop_open;
     public int kitchen_tickets, waiting_customers, dirty_spots;
+    // Sổ sách: số đơn, doanh thu, lãi/lỗ hôm nay + báo cáo kết ca gần nhất
+    public string clock, last_report;
+    public int sales, missed, revenue, money;
+    public float profit;
     public StaffInfo[] staff;
     public ChatTurn[] history;
 }
@@ -627,14 +646,21 @@ public static IEnumerator Ask(
 **Giải thích:** hàm callback cũ chỉ nhận về 1 chuỗi (`Action<string>`). Giờ nó nhận **2 thứ: câu nói và lệnh** (`Action<string, StaffAction>`). Đổi tên `originalReply` thành `fallbackReply` cho rõ nghĩa: đây là câu dự phòng khi AI lỗi.
 
 ### Thay đổi 7: Gom thêm dữ liệu vào `payload`
-**CŨ:** chỉ có 6 field. **MỚI:** thêm tính cách, việc đang làm, trạng thái quán, tồn kho, số chỗ bẩn, danh sách nhân viên và lịch sử:
+**CŨ:** chỉ có 6 field. **MỚI:** thêm tính cách, việc đang làm, trạng thái quán, tồn kho, số chỗ bẩn, sổ sách (giờ, số đơn, doanh thu, lãi/lỗ, tiền quán, báo cáo kết ca), danh sách nhân viên và lịch sử:
 ```csharp
 dirty_spots = tasks.DirtyCount,
 inventory = tasks.day.inventory.Summary,
+clock = tasks.day.Clock,
+sales = tasks.day.sales,
+missed = tasks.day.missed,
+revenue = tasks.day.revenue,
+profit = tasks.day.Profit,
+money = tasks.day.shop.Money,
+last_report = tasks.day.lastReport,
 staff = tasks.staff.Where(s => s != null).Select(s => new StaffInfo { ... }).ToArray(),
 history = history.ToArray(),
 ```
-**Giải thích:** tất cả dữ liệu này **đã có sẵn trong game**: `DirtyCount` ở `RestaurantTasks`, `inventory.Summary` ở `FoodInventory`. Ở đây chỉ việc lấy ra. `Where(...).Select(...).ToArray()` là LINQ, có nghĩa: lọc ra nhân viên còn tồn tại, biến mỗi người thành một `StaffInfo`, rồi gom lại thành mảng.
+**Giải thích:** tất cả dữ liệu này **đã có sẵn trong game**: `DirtyCount` ở `RestaurantTasks`, `inventory.Summary` ở `FoodInventory`, sổ sách ở `ShopDay` (cũng là số hiện ở góc màn hình và báo cáo trên PC). Ở đây chỉ việc lấy ra. `Where(...).Select(...).ToArray()` là LINQ, có nghĩa: lọc ra nhân viên còn tồn tại, biến mỗi người thành một `StaffInfo`, rồi gom lại thành mảng.
 
 ### Thay đổi 8: Khi lỗi thì dùng câu có sẵn
 **CŨ:**
@@ -686,6 +712,10 @@ namespace FastFoodPrototype
             public string employee, role, personality, activity, message, inventory, game_reply;
             public bool paused, shop_open;
             public int kitchen_tickets, waiting_customers, dirty_spots;
+            // Sổ sách: số đơn, doanh thu, lãi/lỗ hôm nay + báo cáo kết ca gần nhất
+            public string clock, last_report;
+            public int sales, missed, revenue, money;
+            public float profit;
             public StaffInfo[] staff;
             public ChatTurn[] history;
         }
@@ -751,6 +781,13 @@ namespace FastFoodPrototype
                 waiting_customers = tasks.UnrecordedCount,
                 dirty_spots = tasks.DirtyCount,
                 inventory = tasks.day.inventory.Summary,
+                clock = tasks.day.Clock,
+                sales = tasks.day.sales,
+                missed = tasks.day.missed,
+                revenue = tasks.day.revenue,
+                profit = tasks.day.Profit,
+                money = tasks.day.shop.Money,
+                last_report = tasks.day.lastReport,
                 staff = tasks.staff.Where(s => s != null).Select(s => new StaffInfo
                 {
                     name = s.displayName,
@@ -1356,6 +1393,9 @@ private void StopPendingAiReply()
 |---|---|
 | Quán đang sao rồi em? | Chỉ trả lời, có nhắc số phiếu hoặc số khách |
 | Bếp còn mấy phiếu vậy? | Trả đúng số phiếu đang có |
+| Hôm nay bán được bao nhiêu đơn rồi em? | Trả đúng số đơn (so với góc màn hình) |
+| Hôm nay lời hay lỗ vậy em? | Trả đúng số lãi/lỗ, có dấu $ |
+| Hôm qua quán lãi bao nhiêu? | Lấy số trong báo cáo kết ca gần nhất (ngày đầu chưa kết ca thì nói chưa có) |
 | Em qua bếp giúp anh | Trả lời, 1,5 giây sau đóng hội thoại, nhãn trên đầu đổi thành **Bếp** |
 | Lau dọn quán giùm anh | Nhãn đổi thành **Dọn dẹp** |
 | Nướng cho anh 1 miếng thịt | Nhân viên đi nướng |
