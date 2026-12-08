@@ -1,33 +1,73 @@
 import asyncio
 import json
 import os
+import re
 import time
+import unicodedata
+import urllib.request
+from contextlib import asynccontextmanager
 from typing import Literal
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
-from openai import APIConnectionError, APIStatusError, APITimeoutError, AsyncOpenAI, RateLimitError
+from openai import APIConnectionError, APIStatusError, APITimeoutError, AsyncOpenAI
 from pydantic import BaseModel, Field, ValidationError
 
 # ---------------------------------------------------------------------------
-# 1) CẤU HÌNH: đọc từ file .env -> đổi Gemini / Ollama / LM Studio không cần sửa code
+# 1) CẤU HÌNH: mặc định Ollama + gemma2:9b; file .env (không bắt buộc) để đổi model
 # ---------------------------------------------------------------------------
 load_dotenv()
-AI_BASE_URL = os.getenv("AI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/")
-# Có thể ghi nhiều model, cách nhau dấu phẩy: model đầu bị quá tải (503) / hết lượt (429) -> thử model sau
-AI_MODELS = [m.strip() for m in os.getenv("AI_MODEL", "gemini-3.5-flash-lite,gemini-3.5-flash").split(",") if m.strip()]
+# Mặc định: Ollama chạy trên máy, model gemma2:9b -> không cần API key, không cần internet.
+# Muốn đổi model / chỗ chạy thì ghi vào .env (vd AI_MODEL=qwen2.5:7b), không cần sửa code.
+AI_BASE_URL = os.getenv("AI_BASE_URL", "http://localhost:11434/v1")
+# Có thể ghi nhiều model, cách nhau dấu phẩy: model đầu lỗi -> thử model sau
+AI_MODELS = [m.strip() for m in os.getenv("AI_MODEL", "gemma2:9b").split(",") if m.strip()]
 AI_MODEL = AI_MODELS[0]
-AI_API_KEY = os.getenv("AI_API_KEY") or os.getenv("GEMINI_API_KEY") or "local"
-AI_MAX_TOKENS = int(os.getenv("AI_MAX_TOKENS", "1024"))  # gồm cả token "suy nghĩ" của model
-AI_REASONING = os.getenv("AI_REASONING", "low")  # low = ít "suy nghĩ" -> nhanh. Ollama/LM Studio: để trống
-AI_FORCE_JSON = os.getenv("AI_FORCE_JSON", "1") == "1"  # LM Studio: đặt 0
+AI_API_KEY = os.getenv("AI_API_KEY", "ollama")  # Ollama không kiểm tra key, chỉ cần có chữ
+AI_MAX_TOKENS = int(os.getenv("AI_MAX_TOKENS", "1024"))
+AI_REASONING = os.getenv("AI_REASONING", "")  # Ollama không hiểu reasoning_effort -> để trống
+AI_FORCE_JSON = os.getenv("AI_FORCE_JSON", "1") == "1"  # bắt model trả JSON. LM Studio: đặt 0
+AI_KEEP_WARM = os.getenv("AI_KEEP_WARM", "1") == "1"  # giữ model nằm sẵn trong GPU (xem keep_warm)
 
-# max_retries=0: tự thử lại thì chậm (SDK mặc định thử lại 2 lần) -> để vòng lặp bên dưới đổi model luôn
-client = AsyncOpenAI(base_url=AI_BASE_URL, api_key=AI_API_KEY, timeout=15, max_retries=0)
-app = FastAPI(title="FastFood AI")
-print(f"[AI] {', '.join(AI_MODELS)} @ {AI_BASE_URL}", flush=True)
-RETRY_STATUS = {429, 500, 502, 503, 504}  # lỗi phía nhà cung cấp -> đáng thử model khác
+# max_retries=0: tự thử lại thì chậm (SDK mặc định thử lại 2 lần) -> để vòng lặp trong ask_model tự xử lý
+client = AsyncOpenAI(base_url=AI_BASE_URL, api_key=AI_API_KEY, max_retries=0)
+RETRY_STATUS = {500, 502, 503, 504}  # lỗi thoáng qua phía Ollama -> đáng thử lại
 TOTAL_BUDGET = 20  # giây: phải trả lời trước khi Unity hết kiên nhẫn (timeout 25 giây)
+CALL_TIMEOUT = 15  # giây tối đa cho 1 lần gọi
+
+
+async def keep_warm():
+    """Ollama tự xả model sau 5 phút rảnh, nạp lại mất ~27 giây (quá lâu, Unity chỉ chờ 25 giây)
+    -> lúc bật backend nạp model sẵn, rồi cứ 4 phút nhắc Ollama giữ model trong GPU."""
+    url = AI_BASE_URL.rstrip("/").removesuffix("/v1") + "/api/generate"
+    ok_before = None
+    while True:
+        for model in AI_MODELS:
+            body = json.dumps({"model": model, "prompt": "", "keep_alive": "10m"}).encode()
+            request = urllib.request.Request(url, body, {"Content-Type": "application/json"})
+            try:
+                await asyncio.to_thread(lambda: urllib.request.urlopen(request, timeout=120).read())
+                ok = True
+            except Exception as error:  # Ollama chưa bật -> chỉ báo 1 lần, 4 phút sau thử lại
+                ok = False
+                if ok_before is not False:
+                    print(f"[AI] chưa nạp được {model} ({error}). Ollama đã bật chưa?", flush=True)
+            if ok and ok_before is not True:
+                print(f"[AI] {model} đã nạp sẵn vào GPU -> chat được rồi", flush=True)
+            ok_before = ok
+        await asyncio.sleep(240)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    task = asyncio.create_task(keep_warm()) if AI_KEEP_WARM else None
+    yield
+    if task:
+        task.cancel()
+
+
+app = FastAPI(title="FastFood AI", lifespan=lifespan)
+print(f"[AI] {', '.join(AI_MODELS)} @ {AI_BASE_URL}", flush=True)
 
 
 # ---------------------------------------------------------------------------
@@ -78,17 +118,44 @@ class StaffReply(BaseModel):
 
 SYSTEM_PROMPT = """Bạn đóng vai một nhân viên quán thức ăn nhanh ở Quận 1 (trong game).
 Người nói chuyện với bạn là quản lý. Xưng "em", gọi "anh/chị", trả lời tiếng Việt 1-2 câu ngắn,
-đúng tính cách trong field personality. Chỉ dùng số liệu trong dữ liệu game; thiếu thì nói không rõ.
+đúng tính cách trong field personality. Chỉ dùng số liệu trong TÌNH HÌNH QUÁN; thiếu thì nói không rõ, không bịa số.
 history là các câu đã nói trước đó. message là câu quản lý vừa nói.
 
 Nếu quản lý GIAO VIỆC, hãy chọn đúng MỘT hành động:
 - set_role: nhận vị trí lâu dài. role = Kitchen (bếp) | Order (nhận order, in phiếu) | Cleaning (dọn dẹp) | Stock (kho, tiếp nguyên liệu) | None (bỏ phân công)
 - assign_job: làm một việc ngay. job = MakeBurger (làm 1 burger) | CookMeat (nướng 1 miếng thịt) | DeliverBurger (giao burger đã xong)
 - pause: tạm dừng làm việc. resume: làm tiếp.
-- none: chỉ nói chuyện, hoặc yêu cầu không nằm trong danh sách trên (khi đó nói lịch sự là em chưa làm được).
+- none: chỉ nói chuyện, hỏi thăm, hoặc yêu cầu không nằm trong danh sách trên (khi đó nói lịch sự là em chưa làm được).
+QUY TẮC: nếu reply nói em sẽ làm một việc trong danh sách thì action PHẢI là đúng việc đó, không được để none.
 
+VÍ DỤ (message -> JSON):
+"em qua đứng quầy order đi" -> {"reply": "Dạ, em qua quầy order liền ạ.", "action": {"type": "set_role", "role": "Order", "job": "None"}}
+"vào bếp phụ anh" -> {"reply": "Dạ em vào bếp ngay.", "action": {"type": "set_role", "role": "Kitchen", "job": "None"}}
+"lau dọn quán giùm anh" -> {"reply": "Dạ để em dọn cho sạch.", "action": {"type": "set_role", "role": "Cleaning", "job": "None"}}
+"ra kho tiếp nguyên liệu đi" -> {"reply": "Dạ em ra kho liền.", "action": {"type": "set_role", "role": "Stock", "job": "None"}}
+"làm cho anh cái burger" -> {"reply": "Có ngay một burger ạ!", "action": {"type": "assign_job", "role": "None", "job": "MakeBurger"}}
+"nướng thêm miếng thịt đi" -> {"reply": "Dạ em nướng liền.", "action": {"type": "assign_job", "role": "None", "job": "CookMeat"}}
+"bưng burger ra cho khách" -> {"reply": "Dạ em đem ra liền.", "action": {"type": "assign_job", "role": "None", "job": "DeliverBurger"}}
+"em nghỉ tay chút đi" -> {"reply": "Dạ em cảm ơn anh.", "action": {"type": "pause", "role": "None", "job": "None"}}
+"thôi làm tiếp đi em" -> {"reply": "Dạ em làm tiếp đây.", "action": {"type": "resume", "role": "None", "job": "None"}}
+"hôm nay em mệt không?" -> {"reply": "Dạ cũng hơi mệt mà vẫn ổn anh ạ.", "action": {"type": "none", "role": "None", "job": "None"}}
+"đi mua cà phê cho anh" -> {"reply": "Dạ cái này em chưa làm được rồi anh ơi.", "action": {"type": "none", "role": "None", "job": "None"}}
+
+Trong câu trả lời KHÔNG dùng dấu ngoặc kép ("), cần trích tên thì dùng ngoặc đơn (').
 CHỈ trả về MỘT object JSON, không markdown, đúng dạng:
 {"reply": "câu trả lời", "action": {"type": "none", "role": "None", "job": "None"}}"""
+
+
+def status_text(data: StaffChatRequest) -> str:
+    """Viết sẵn số liệu thành câu: model nhỏ đọc câu dễ hơn đọc JSON -> bớt bịa số."""
+    others = "; ".join(f"{s.name}: {s.role}, {'đang nghỉ' if s.paused else s.activity or 'đang chờ việc'}"
+                       for s in data.staff if s.name != data.employee) or "không rõ"
+    return (f"TÌNH HÌNH QUÁN: quán đang {'mở cửa' if data.shop_open else 'đóng cửa'}. "
+            f"Bếp còn {data.kitchen_tickets} phiếu chưa làm. {data.waiting_customers} khách đang chờ. "
+            f"{data.dirty_spots} chỗ bẩn cần dọn. Kho: {data.inventory or 'không rõ'}. "
+            f"Bạn là {data.employee}, vị trí {data.role}, "
+            f"{'đang tạm nghỉ' if data.paused else 'đang: ' + (data.activity or 'chờ việc')}. "
+            f"Nhân viên khác: {others}.")
 
 
 def parse_reply(raw: str) -> StaffReply | None:
@@ -98,7 +165,10 @@ def parse_reply(raw: str) -> StaffReply | None:
     if start != -1 and end > start:
         try:
             data = json.loads(text[start : end + 1])
-            reply = str(data.get("reply", "")).strip()
+            reply = str(data.get("reply", ""))
+            if reply != reply.rstrip():
+                return None  # câu bị cắt giữa chừng ("Dạ, gần đây quán cà phê ") -> hỏi lại
+            reply = reply.strip()
             try:
                 action = StaffAction.model_validate(data.get("action") or {})
             except ValidationError:
@@ -111,6 +181,53 @@ def parse_reply(raw: str) -> StaffReply | None:
         return None  # JSON hỏng / bị cắt giữa chừng -> báo lỗi để Unity dùng câu có sẵn
     # Model trả chữ thường (không phải JSON) -> coi cả đoạn là câu nói, không làm gì
     return StaffReply(reply=text[:300])
+
+
+# ---------------------------------------------------------------------------
+# 3a) ĐOÁN LỆNH BẰNG TỪ KHÓA: lưới an toàn khi model trả action "none" dù quản lý đã giao việc
+# ---------------------------------------------------------------------------
+def strip_accents(text: str) -> str:
+    """'Dọn quán' -> 'don quan' (cho người gõ không dấu)."""
+    text = unicodedata.normalize("NFD", text.replace("đ", "d").replace("Đ", "D"))
+    return "".join(c for c in text if unicodedata.category(c) != "Mn")
+
+
+# (hành động, từ khóa có dấu, từ khóa không dấu). Xét từ trên xuống, gặp cái nào trước lấy cái đó.
+# Không dấu phải ghi riêng: "don" vừa là "dọn" vừa là "đơn", "lau" vừa là "lau" vừa là "lâu".
+KEYWORDS = [
+    (("resume", "None", "None"), ["làm tiếp", "tiếp tục", "làm lại đi", "quay lại làm", "làm việc lại"],
+     ["lam tiep", "tiep tuc", "quay lai lam", "lam viec lai"]),
+    (("pause", "None", "None"), ["nghỉ tay", "nghỉ chút", "nghỉ ngơi", "nghỉ đi", "nghỉ xíu", "tạm dừng", "dừng tay", "dừng lại"],
+     ["nghi tay", "nghi chut", "nghi ngoi", "nghi xiu", "tam dung", "dung tay"]),
+    (("assign_job", "None", "DeliverBurger"), ["giao burger", "giao món", "giao bánh", "bưng", "ra món", "đem món", "đem burger"],
+     ["giao burger", "giao mon", "bung mon", "bung burger", "dem burger"]),
+    (("assign_job", "None", "CookMeat"), ["nướng"], ["nuong"]),
+    (("assign_job", "None", "MakeBurger"), [r"làm (\S+ ){0,4}(burger|bánh)"], [r"lam (\S+ ){0,4}burger"]),
+    (("set_role", "Kitchen", "None"), ["vào bếp", "phụ bếp", "đứng bếp", "lo bếp", "xuống bếp", "qua bếp", "trong bếp"],
+     ["vao bep", "phu bep", "dung bep", "lo bep", "xuong bep", "qua bep"]),
+    (("set_role", "Order", "None"), ["order", "thu ngân", "đứng quầy", "in phiếu"], ["order", "thu ngan", "dung quay"]),
+    (("set_role", "Cleaning", "None"), ["dọn", "lau", "quét", "vệ sinh", "rửa"], ["don dep", "lau don", "quet", "ve sinh"]),
+    (("set_role", "Stock", "None"), ["kho", "tiếp hàng", "nhập hàng", "nguyên liệu"], ["kho", "tiep hang", "nhap hang", "nguyen lieu"]),
+]
+NOT_AN_ORDER = (["đừng", "không", "chưa", "khỏi", "sao", "hả"],  # câu phủ định / câu hỏi -> không đoán
+                ["khong", "chua", "khoi", "dung co"])
+
+
+def guess_action(message: str) -> StaffAction:
+    text = unicodedata.normalize("NFC", message.lower())
+    plain = strip_accents(text)
+    typed_accents = text != plain  # có gõ dấu -> so với bảng có dấu, không thì bảng không dấu
+    target = text if typed_accents else plain
+
+    def found(patterns: list[str]) -> bool:  # \b = trọn từ: "kho" không khớp "khoai"
+        return any(re.search(rf"\b(?:{p})\b", target) for p in patterns)
+
+    if "?" in text or found(NOT_AN_ORDER[0 if typed_accents else 1]):
+        return StaffAction()
+    for (kind, role, job), accented, unaccented in KEYWORDS:
+        if found(accented if typed_accents else unaccented):
+            return StaffAction(type=kind, role=role, job=job)
+    return StaffAction()
 
 
 # ---------------------------------------------------------------------------
@@ -139,19 +256,18 @@ hour = mấy giờ trong game, shop_open = quán burger có mở không, history
 - "Người đi đường": dân địa phương, có thể chỉ đường, kể chuyện phố phường, hỏi về quán burger.
 - "Khách trong quán": nói về món đã gọi, thời gian chờ, cảm nhận về quán, dựa vào situation.
 - Không nhận mình là AI. Không hứa làm việc gì trong game.
+- Trong câu trả lời KHÔNG dùng dấu ngoặc kép ("), cần trích tên thì dùng ngoặc đơn (').
 CHỈ trả về MỘT object JSON, không markdown: {"reply": "câu trả lời"}"""
 
 
 # ---------------------------------------------------------------------------
 # 4) ENDPOINT
 # ---------------------------------------------------------------------------
-async def ask_model(system_prompt: str, data: BaseModel) -> str:
-    """Gọi AI (thử lần lượt từng model trong AI_MODELS), trả về chữ thô model trả lời."""
+async def ask_model(system_prompt: str, data: BaseModel, intro: str = "") -> StaffReply:
+    """Gọi AI, trả về câu trả lời đã đọc xong. JSON hỏng / bị cắt thì hỏi lại."""
+    user_text = (intro + "\n" if intro else "") + data.model_dump_json()
     kwargs = dict(
-        messages=[
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": data.model_dump_json()},
-        ],
+        messages=[{"role": "system", "content": system_prompt}, {"role": "user", "content": user_text}],
         temperature=0.5,
         max_tokens=AI_MAX_TOKENS,
     )
@@ -160,86 +276,72 @@ async def ask_model(system_prompt: str, data: BaseModel) -> str:
     if AI_REASONING:
         kwargs["reasoning_effort"] = AI_REASONING
 
-    # Mỗi model được thử tối đa 2 lần: 503 (quá tải) thường chỉ thoáng qua, thử lại sau 0,5 giây hay được.
-    # Hết thời gian chờ (timeout) thì sang model khác luôn, vì model đó đang chậm.
+    # Mỗi model thử tối đa 2 lần (JSON hỏng / lỗi 5xx thoáng qua thì lần 2 thường được).
+    # Quá thời gian thì bỏ model đó. Không kết nối được / sai tên model thì dừng luôn.
     attempts = [model for model in AI_MODELS for _ in range(2)]
-    response, last_error, started, stop_model = None, None, time.monotonic(), None
+    last_error, started, skip_model = None, time.monotonic(), None
     for model in attempts:
-        if model == stop_model:
+        if model == skip_model:
             continue
         remaining = TOTAL_BUDGET - (time.monotonic() - started)
         if remaining < 3:
             break  # không còn đủ thời gian cho 1 lần gọi nữa
+        wait = min(CALL_TIMEOUT, remaining)
         try:
-            response = await client.chat.completions.create(model=model, timeout=min(15, remaining), **kwargs)
-            break
-        except APIStatusError as error:  # RateLimitError (429) cũng là APIStatusError
+            response = await client.chat.completions.create(model=model, timeout=wait, **kwargs)
+            raw = response.choices[0].message.content or ""
+            print(f"[AI] {response.model} <- {data.message!r}\n[AI] -> {raw}", flush=True)
+            result = parse_reply(raw)
+            if result is not None and result.reply:
+                return result
+            print(f"[AI] {model}: JSON hỏng hoặc bị cắt, hỏi lại", flush=True)
+            last_error = ValueError("JSON hỏng")
+        except APIStatusError as error:
             print(f"[AI] {model}: HTTP {error.status_code}", flush=True)
             last_error = error
             if error.status_code not in RETRY_STATUS:
-                break  # lỗi khác (sai key, sai tên model...) -> thử lại cũng vô ích
+                break  # 404 = chưa tải model này -> thử lại cũng vô ích
             await asyncio.sleep(0.5)
         except APITimeoutError as error:
-            print(f"[AI] {model}: quá {min(15, remaining):.0f} giây không trả lời", flush=True)
-            last_error, stop_model = error, model  # model này đang chậm -> bỏ lần thử thứ 2
+            print(f"[AI] {model}: quá {wait:.0f} giây không trả lời", flush=True)
+            last_error, skip_model = error, model  # model này đang chậm -> bỏ lần thử thứ 2
         except APIConnectionError as error:
-            print(f"[AI] {model}: không kết nối được ({error})", flush=True)
+            print(f"[AI] không kết nối được {AI_BASE_URL} ({error})", flush=True)
             last_error = error
+            break  # Ollama chưa bật -> thử lại cũng vô ích
 
-    if response is None:
-        if isinstance(last_error, RateLimitError):
-            raise HTTPException(429, "AI đang bị giới hạn lượt gọi, thử lại sau ít giây.")
-        if isinstance(last_error, APIStatusError):
-            raise HTTPException(502, f"AI trả về HTTP {last_error.status_code}.")
-        if isinstance(last_error, APITimeoutError):
-            raise HTTPException(504, "AI phản hồi quá chậm.")
-        raise HTTPException(503, "Backend chưa kết nối được tới AI.")
-
-    raw = response.choices[0].message.content or ""
-    print(f"[AI] {response.model} <- {data.message!r}\n[AI] -> {raw}", flush=True)
-    return raw
+    if isinstance(last_error, ValueError):
+        raise HTTPException(502, "Model trả về JSON hỏng hoặc trống.")
+    if isinstance(last_error, APIStatusError) and last_error.status_code == 404:
+        raise HTTPException(502, f"Ollama chưa có model {AI_MODEL}. Chạy: ollama pull {AI_MODEL}")
+    if isinstance(last_error, APIStatusError):
+        raise HTTPException(502, f"AI trả về HTTP {last_error.status_code}.")
+    if isinstance(last_error, APITimeoutError):
+        raise HTTPException(504, "AI phản hồi quá chậm (model có thể đang nạp vào GPU, thử lại sau ít giây).")
+    raise HTTPException(503, f"Không kết nối được Ollama ở {AI_BASE_URL}. Ollama đã bật chưa?")
 
 
 @app.post("/chat", response_model=StaffReply)
 async def chat(data: StaffChatRequest):
-    raw = await ask_model(SYSTEM_PROMPT, data)
-    result = parse_reply(raw)
-    if result is None or not result.reply:
-        raise HTTPException(502, "Model trả về JSON hỏng hoặc trống.")
+    result = await ask_model(SYSTEM_PROMPT, data, intro=status_text(data))
+    if result.action.type == "none":
+        guessed = guess_action(data.message)  # model quên chọn việc -> đoán theo từ khóa
+        if guessed.type != "none":
+            print(f"[AI] từ khóa -> {guessed.type} {guessed.role} {guessed.job}", flush=True)
+            result.action = guessed
     return result
 
 
 @app.post("/chat/test", response_model=StaffReply)
 async def chat_test(data: StaffChatRequest):
     """Không gọi AI: đoán lệnh bằng từ khóa -> test phía Unity mà không tốn lượt gọi."""
-    msg = data.message.lower()
-    action = StaffAction()
-    if "dừng" in msg or "nghỉ" in msg:
-        action.type = "pause"
-    elif "tiếp tục" in msg:
-        action.type = "resume"
-    elif "burger" in msg:
-        action.type, action.job = "assign_job", "MakeBurger"
-    elif "nướng" in msg:
-        action.type, action.job = "assign_job", "CookMeat"
-    elif "bếp" in msg:
-        action.type, action.role = "set_role", "Kitchen"
-    elif "order" in msg:
-        action.type, action.role = "set_role", "Order"
-    elif "dọn" in msg:
-        action.type, action.role = "set_role", "Cleaning"
-    elif "kho" in msg:
-        action.type, action.role = "set_role", "Stock"
     reply = f"[TEST] Dạ em là {data.employee}. Bếp {data.kitchen_tickets} phiếu, {data.waiting_customers} khách chờ."
-    return StaffReply(reply=reply, action=action)
+    return StaffReply(reply=reply, action=guess_action(data.message))
 
 
 @app.post("/npc", response_model=NpcReply)
 async def npc_chat(data: NpcChatRequest):
-    raw = await ask_model(NPC_PROMPT, data)
-    result = parse_reply(raw)  # dùng lại hàm cũ, chỉ lấy phần reply
-    if result is None or not result.reply:
-        raise HTTPException(502, "Model trả về JSON hỏng hoặc trống.")
+    result = await ask_model(NPC_PROMPT, data)  # dùng chung hàm đọc JSON, chỉ lấy phần reply
     return NpcReply(reply=result.reply)
 
 
