@@ -231,6 +231,7 @@ namespace FastFoodPrototype
             if (StaffAiActions.ClosesDialog(action)) { StartCoroutine(CloseThenApply(member, action)); return; }
             string error = StaffAiActions.Apply(member, action);
             if (error != null) dialogBody.text += "\n<size=75%><color=#f99>" + error + "</color></size>";
+            else if (action.type == "order_stock") dialogBody.text += "\n<size=75%><color=#9f9>(" + tasks.day.delivery.Status + ")</color></size>";
             Refresh();
         }
 

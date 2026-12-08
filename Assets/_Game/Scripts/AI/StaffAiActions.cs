@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 
 namespace FastFoodPrototype
@@ -55,9 +56,56 @@ namespace FastFoodPrototype
                     member.SetPaused(false);
                     return null;
 
+                case "order_stock":
+                    return OrderStock(a.items);
+
                 default:
                     return "Lệnh không hỗ trợ: " + a.type;
             }
+        }
+
+        // Nhân viên gọi nhà cung cấp: dùng đúng hàm đặt hàng của PC (TruckDelivery.TryOrder)
+        // -> cùng luật: 1-8 thùng mỗi chuyến, tối đa 3 thùng mỗi món, đủ tiền, sân sau còn chỗ.
+        static string OrderStock(StaffCloudAI.OrderLine[] items)
+        {
+            var day = ShopDay.Current;
+            if (!day || !day.delivery || !day.delivery.catalogue) return "Chưa gọi được nhà cung cấp.";
+            var products = day.delivery.catalogue.products;
+            var cart = new int[products.Length];
+
+            int ProductOf(IngredientKind kind)
+            {
+                for (int i = 0; i < products.Length; i++)
+                    if (!products[i].IsEquipment && products[i].ingredient && products[i].ingredient.ingredient == kind) return i;
+                return -1;
+            }
+
+            if (items != null && items.Length > 0) // quản lý nói rõ món + số thùng
+            {
+                foreach (var line in items)
+                {
+                    if (line == null || !System.Enum.TryParse(line.item, out IngredientKind kind) || kind == IngredientKind.None) continue;
+                    int index = ProductOf(kind);
+                    if (index >= 0) cart[index] = Mathf.Clamp(cart[index] + Mathf.Max(1, line.qty), 0, 3);
+                }
+            }
+            else // không nói món nào -> mua 1 thùng mỗi món sắp hết
+            {
+                int low = day.tasks ? day.tasks.lowStockPortions : 2;
+                for (int i = 0; i < products.Length; i++)
+                    if (!products[i].IsEquipment && products[i].ingredient && day.inventory.Count(products[i].ingredient.ingredient) <= low)
+                        cart[i] = 1;
+                if (cart.Sum() == 0) return "Kho còn đủ hàng, chưa cần nhập thêm.";
+            }
+
+            // Mỗi chuyến tối đa 8 thùng: dư thì bớt từ món cuối danh sách
+            for (int i = cart.Length - 1; i >= 0 && cart.Sum() > 8; i--)
+                cart[i] = Mathf.Max(0, cart[i] - (cart.Sum() - 8));
+            if (cart.Sum() == 0) return "Không có món nào trong danh mục để đặt.";
+
+            Debug.Log("[Staff AI] đặt hàng: " + string.Join(", ",
+                cart.Select((n, i) => n > 0 ? products[i].title + " x" + n : null).Where(s => s != null)));
+            return day.delivery.TryOrder(cart, out string message) ? null : message;
         }
     }
 }

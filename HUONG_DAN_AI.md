@@ -91,7 +91,8 @@ ollama pull gemma2:9b
 | Bếp (`Kitchen`) | vào bếp, phụ bếp, đứng bếp, xuống bếp |
 | Order (`Order`) | order, thu ngân, đứng quầy, in phiếu |
 | Dọn dẹp (`Cleaning`) | dọn, lau, quét, vệ sinh, rửa |
-| Kho (`Stock`) | kho, tiếp hàng, nhập hàng, nguyên liệu |
+| Nhập hàng (`order_stock`) | mua thêm thịt, nhập hàng, gọi thêm 3 thùng bánh, đặt hàng (phải có tên hàng: "đi mua cà phê" không tính) |
+| Kho (`Stock`) | kho, tiếp hàng, nguyên liệu |
 
 Câu có `?` hoặc có "đừng / không / chưa / khỏi / sao / hả" thì **không** đoán: "đừng dọn nữa", "sao chưa dọn" không bị hiểu thành lệnh dọn. Gõ không dấu cũng bắt được ("vao bep di"). Muốn thêm cách nói: thêm chữ vào đúng dòng trong `KEYWORDS` ở `server.py`.
 
@@ -215,10 +216,17 @@ class StaffChatRequest(BaseModel):
 # ---------------------------------------------------------------------------
 # 3) DỮ LIỆU trả về Unity: câu nói + 1 hành động (chỉ được chọn trong danh sách)
 # ---------------------------------------------------------------------------
+class OrderLine(BaseModel):
+    """1 dòng trong đơn nhập hàng: món + số thùng (giống giỏ hàng trên PC: tối đa 3 thùng mỗi món)."""
+    item: Literal["Beef", "Bun", "Lettuce", "Cheese", "Tomato", "Sauce", "Potato", "DrinkBase", "Cup"]
+    qty: int = Field(1, ge=1, le=3)
+
+
 class StaffAction(BaseModel):
-    type: Literal["none", "set_role", "assign_job", "pause", "resume"] = "none"
+    type: Literal["none", "set_role", "assign_job", "pause", "resume", "order_stock"] = "none"
     role: Literal["None", "Kitchen", "Order", "Cleaning", "Stock"] = "None"
     job: Literal["None", "MakeBurger", "CookMeat", "DeliverBurger"] = "None"
+    items: list[OrderLine] = []  # chỉ dùng cho order_stock. Rỗng = Unity tự mua các món sắp hết
 
 
 class StaffReply(BaseModel):
@@ -236,6 +244,10 @@ Nếu quản lý GIAO VIỆC, hãy chọn đúng MỘT hành động:
 - set_role: nhận vị trí lâu dài. role = Kitchen (bếp) | Order (nhận order, in phiếu) | Cleaning (dọn dẹp) | Stock (kho, tiếp nguyên liệu) | None (bỏ phân công)
 - assign_job: làm một việc ngay. job = MakeBurger (làm 1 burger) | CookMeat (nướng 1 miếng thịt) | DeliverBurger (giao burger đã xong)
 - pause: tạm dừng làm việc. resume: làm tiếp.
+- order_stock: gọi nhà cung cấp MUA THÊM nguyên liệu (trừ tiền quán, xe tải giao ra sân sau).
+  items = danh sách {"item", "qty"}: item = Beef (thịt bò) | Bun (bánh burger) | Lettuce (rau) | Cheese (phô mai) | Tomato (cà chua)
+  | Sauce (sốt) | Potato (khoai tây) | DrinkBase (nước nền) | Cup (ly giấy); qty = số thùng, 1 đến 3.
+  Quản lý không nói món nào thì items = [] (tự mua các món sắp hết). Khác với Stock: Stock chỉ chuyển hàng CÓ SẴN trong kho vào bếp.
 - none: chỉ nói chuyện, hỏi thăm, hoặc yêu cầu không nằm trong danh sách trên (khi đó nói lịch sự là em chưa làm được).
 QUY TẮC: nếu reply nói em sẽ làm một việc trong danh sách thì action PHẢI là đúng việc đó, không được để none.
 
@@ -249,6 +261,8 @@ VÍ DỤ (message -> JSON):
 "bưng burger ra cho khách" -> {"reply": "Dạ em đem ra liền.", "action": {"type": "assign_job", "role": "None", "job": "DeliverBurger"}}
 "em nghỉ tay chút đi" -> {"reply": "Dạ em cảm ơn anh.", "action": {"type": "pause", "role": "None", "job": "None"}}
 "thôi làm tiếp đi em" -> {"reply": "Dạ em làm tiếp đây.", "action": {"type": "resume", "role": "None", "job": "None"}}
+"gọi thêm 3 thùng thịt với 2 thùng bánh đi" -> {"reply": "Dạ em gọi hàng liền ạ.", "action": {"type": "order_stock", "role": "None", "job": "None", "items": [{"item": "Beef", "qty": 3}, {"item": "Bun", "qty": 2}]}}
+"hết hàng rồi, đi nhập nguyên liệu đi em" -> {"reply": "Dạ em đặt mấy món sắp hết liền.", "action": {"type": "order_stock", "role": "None", "job": "None", "items": []}}
 "hôm nay em mệt không?" -> {"reply": "Dạ cũng hơi mệt mà vẫn ổn anh ạ.", "action": {"type": "none", "role": "None", "job": "None"}}
 "đi mua cà phê cho anh" -> {"reply": "Dạ cái này em chưa làm được rồi anh ơi.", "action": {"type": "none", "role": "None", "job": "None"}}
 
@@ -282,6 +296,32 @@ ROLE_NAMES = {"kitchen": "Kitchen", "bếp": "Kitchen", "order": "Order", "order
               "none": "None", "chưa phân công": "None", "": "None"}
 JOB_NAMES = {"makeburger": "MakeBurger", "cookmeat": "CookMeat", "deliverburger": "DeliverBurger",
              "none": "None", "": "None"}
+ITEM_NAMES = {"beef": "Beef", "thịt": "Beef", "thịt bò": "Beef", "bò": "Beef",
+              "bun": "Bun", "bánh": "Bun", "bánh mì": "Bun", "bánh burger": "Bun", "bánh mì burger": "Bun",
+              "lettuce": "Lettuce", "rau": "Lettuce", "xà lách": "Lettuce", "rau xà lách": "Lettuce",
+              "cheese": "Cheese", "phô mai": "Cheese", "tomato": "Tomato", "cà chua": "Tomato",
+              "sauce": "Sauce", "sốt": "Sauce", "ketchup": "Sauce", "sốt ketchup": "Sauce",
+              "potato": "Potato", "khoai": "Potato", "khoai tây": "Potato",
+              "drinkbase": "DrinkBase", "nước nền": "DrinkBase", "cup": "Cup", "ly": "Cup", "ly giấy": "Cup"}
+
+
+def clean_items(raw_items) -> list[OrderLine] | None:
+    """Đổi tên món (kể cả tiếng Việt) về tên Unity hiểu, gộp món trùng, số thùng 1-3.
+    Trả None nếu model có ghi món nhưng không món nào có trong danh mục (vd 'cà phê') -> không mua."""
+    if not isinstance(raw_items, list) or not raw_items:
+        return []  # không nói món nào -> Unity tự mua món sắp hết
+    boxes: dict[str, int] = {}
+    for entry in raw_items:
+        if not isinstance(entry, dict):
+            continue
+        name = ITEM_NAMES.get(unicodedata.normalize("NFC", str(entry.get("item") or "")).strip().lower())
+        try:
+            qty = int(entry.get("qty") or 1)
+        except (TypeError, ValueError):
+            qty = 1
+        if name:
+            boxes[name] = max(1, min(3, boxes.get(name, 0) + qty))
+    return [OrderLine(item=k, qty=v) for k, v in boxes.items()] or None
 
 
 def clean_action(raw) -> StaffAction:
@@ -297,6 +337,9 @@ def clean_action(raw) -> StaffAction:
         return StaffAction(type="assign_job", job=job) if job and job != "None" else StaffAction()
     if kind in ("pause", "resume"):  # nghỉ / làm tiếp không cần role, job -> bỏ phần thừa
         return StaffAction(type=kind)
+    if kind == "order_stock":
+        items = clean_items(raw.get("items"))
+        return StaffAction(type="order_stock", items=items) if items is not None else StaffAction()
     return StaffAction()
 
 
@@ -340,13 +383,17 @@ KEYWORDS = [
      ["nghi tay", "nghi chut", "nghi ngoi", "nghi xiu", "tam dung", "dung tay"]),
     (("assign_job", "None", "DeliverBurger"), ["giao burger", "giao món", "giao bánh", "bưng", "ra món", "đem món", "đem burger"],
      ["giao burger", "giao mon", "bung mon", "bung burger", "dem burger"]),
+    # mua / nhập + tên hàng (không bắt "đi mua" trơn, kẻo "đi mua cà phê" thành nhập hàng)
+    (("order_stock", "None", "None"),
+     [r"(mua|nhập|đặt|gọi) (thêm )?(\S+ ){0,3}(hàng|nguyên liệu|thịt|bò|bánh|rau|phô mai|cà chua|sốt|khoai|nước nền|ly)"],
+     [r"(mua|nhap|dat|goi) (them )?(\S+ ){0,3}(hang|nguyen lieu|thit|bo|banh|rau|pho mai|ca chua|sot|khoai|nuoc nen|ly)"]),
     (("assign_job", "None", "CookMeat"), ["nướng"], ["nuong"]),
     (("assign_job", "None", "MakeBurger"), [r"làm (\S+ ){0,4}(burger|bánh)"], [r"lam (\S+ ){0,4}burger"]),
     (("set_role", "Kitchen", "None"), ["vào bếp", "phụ bếp", "đứng bếp", "lo bếp", "xuống bếp", "qua bếp", "trong bếp"],
      ["vao bep", "phu bep", "dung bep", "lo bep", "xuong bep", "qua bep"]),
     (("set_role", "Order", "None"), ["order", "thu ngân", "đứng quầy", "in phiếu"], ["order", "thu ngan", "dung quay"]),
     (("set_role", "Cleaning", "None"), ["dọn", "lau", "quét", "vệ sinh", "rửa"], ["don dep", "lau don", "quet", "ve sinh"]),
-    (("set_role", "Stock", "None"), ["kho", "tiếp hàng", "nhập hàng", "nguyên liệu"], ["kho", "tiep hang", "nhap hang", "nguyen lieu"]),
+    (("set_role", "Stock", "None"), ["kho", "tiếp hàng", "nguyên liệu"], ["kho", "tiep hang", "nguyen lieu"]),
 ]
 NOT_AN_ORDER = (["đừng", "không", "chưa", "khỏi", "sao", "hả"],  # câu phủ định / câu hỏi -> không đoán
                 ["khong", "chua", "khoi", "dung co"])
@@ -644,7 +691,8 @@ class StaffChatRequest
     public ChatTurn[] history;
 }
 
-[Serializable] public class StaffAction { public string type = "none", role = "None", job = "None"; }
+[Serializable] public class OrderLine { public string item; public int qty; } // món + số thùng (order_stock)
+[Serializable] public class StaffAction { public string type = "none", role = "None", job = "None"; public OrderLine[] items; }
 [Serializable] class StaffAnswer { public string reply; public StaffAction action; }
 ```
 **Giải thích:**
@@ -763,7 +811,8 @@ namespace FastFoodPrototype
         }
 
         // ===== Dữ liệu nhận về =====
-        [Serializable] public class StaffAction { public string type = "none", role = "None", job = "None"; }
+        [Serializable] public class OrderLine { public string item; public int qty; } // món + số thùng (order_stock)
+        [Serializable] public class StaffAction { public string type = "none", role = "None", job = "None"; public OrderLine[] items; }
         [Serializable] class StaffAnswer { public string reply; public StaffAction action; }
 
         // ===== Trí nhớ hội thoại: mỗi nhân viên một danh sách riêng =====
@@ -933,6 +982,7 @@ Tên file phải đúng chữ hoa, chữ thường. File `.meta` thì Unity tự
 ## 4B. File `StaffAiActions.cs` hoàn chỉnh
 
 ```csharp
+using System.Linq;
 using UnityEngine;
 
 namespace FastFoodPrototype
@@ -990,9 +1040,56 @@ namespace FastFoodPrototype
                     member.SetPaused(false);
                     return null;
 
+                case "order_stock":
+                    return OrderStock(a.items);
+
                 default:
                     return "Lệnh không hỗ trợ: " + a.type;
             }
+        }
+
+        // Nhân viên gọi nhà cung cấp: dùng đúng hàm đặt hàng của PC (TruckDelivery.TryOrder)
+        // -> cùng luật: 1-8 thùng mỗi chuyến, tối đa 3 thùng mỗi món, đủ tiền, sân sau còn chỗ.
+        static string OrderStock(StaffCloudAI.OrderLine[] items)
+        {
+            var day = ShopDay.Current;
+            if (!day || !day.delivery || !day.delivery.catalogue) return "Chưa gọi được nhà cung cấp.";
+            var products = day.delivery.catalogue.products;
+            var cart = new int[products.Length];
+
+            int ProductOf(IngredientKind kind)
+            {
+                for (int i = 0; i < products.Length; i++)
+                    if (!products[i].IsEquipment && products[i].ingredient && products[i].ingredient.ingredient == kind) return i;
+                return -1;
+            }
+
+            if (items != null && items.Length > 0) // quản lý nói rõ món + số thùng
+            {
+                foreach (var line in items)
+                {
+                    if (line == null || !System.Enum.TryParse(line.item, out IngredientKind kind) || kind == IngredientKind.None) continue;
+                    int index = ProductOf(kind);
+                    if (index >= 0) cart[index] = Mathf.Clamp(cart[index] + Mathf.Max(1, line.qty), 0, 3);
+                }
+            }
+            else // không nói món nào -> mua 1 thùng mỗi món sắp hết
+            {
+                int low = day.tasks ? day.tasks.lowStockPortions : 2;
+                for (int i = 0; i < products.Length; i++)
+                    if (!products[i].IsEquipment && products[i].ingredient && day.inventory.Count(products[i].ingredient.ingredient) <= low)
+                        cart[i] = 1;
+                if (cart.Sum() == 0) return "Kho còn đủ hàng, chưa cần nhập thêm.";
+            }
+
+            // Mỗi chuyến tối đa 8 thùng: dư thì bớt từ món cuối danh sách
+            for (int i = cart.Length - 1; i >= 0 && cart.Sum() > 8; i--)
+                cart[i] = Mathf.Max(0, cart[i] - (cart.Sum() - 8));
+            if (cart.Sum() == 0) return "Không có món nào trong danh mục để đặt.";
+
+            Debug.Log("[Staff AI] đặt hàng: " + string.Join(", ",
+                cart.Select((n, i) => n > 0 ? products[i].title + " x" + n : null).Where(s => s != null)));
+            return day.delivery.TryOrder(cart, out string message) ? null : message;
         }
     }
 }
@@ -1149,6 +1246,7 @@ if(GameBindings.Pressed(GameAction.Cancel)||(!Typing&&GameBindings.Pressed(GameA
             if (StaffAiActions.ClosesDialog(action)) { StartCoroutine(CloseThenApply(member, action)); return; }
             string error = StaffAiActions.Apply(member, action);
             if (error != null) dialogBody.text += "\n<size=75%><color=#f99>" + error + "</color></size>";
+            else if (action.type == "order_stock") dialogBody.text += "\n<size=75%><color=#9f9>(" + tasks.day.delivery.Status + ")</color></size>";
             Refresh();
         }
 
@@ -1409,6 +1507,7 @@ private void StopPendingAiReply()
             if (StaffAiActions.ClosesDialog(action)) { StartCoroutine(CloseThenApply(member, action)); return; }
             string error = StaffAiActions.Apply(member, action);
             if (error != null) dialogBody.text += "\n<size=75%><color=#f99>" + error + "</color></size>";
+            else if (action.type == "order_stock") dialogBody.text += "\n<size=75%><color=#9f9>(" + tasks.day.delivery.Status + ")</color></size>";
             Refresh();
         }
 
@@ -1486,6 +1585,8 @@ private void StopPendingAiReply()
 | Làm cho anh 2 cái burger | Nhân viên đi làm burger |
 | Em nghỉ tay chút đi | Tạm dừng (hội thoại vẫn mở) |
 | Làm tiếp đi em | Làm tiếp |
+| Gọi thêm 2 thùng thịt với 2 thùng bánh đi | Trừ tiền quán, xe tải chạy tới sân sau, hội thoại hiện dòng xanh *Đã thanh toán $…* |
+| Hết hàng rồi, đi nhập nguyên liệu đi em | Tự mua 1 thùng mỗi món sắp hết. Xe đang giao đơn trước thì hiện dòng đỏ báo chờ |
 | Đi mua cà phê cho anh | Từ chối lịch sự, không làm gì |
 | (Tắt cửa sổ backend rồi hỏi) | Hiện câu có sẵn, kèm dòng đỏ "(AI chưa trả lời được…)" |
 

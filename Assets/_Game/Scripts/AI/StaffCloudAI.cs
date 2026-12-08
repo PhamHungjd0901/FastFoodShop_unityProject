@@ -37,7 +37,8 @@ namespace FastFoodPrototype
         }
 
         // ===== Dữ liệu nhận về =====
-        [Serializable] public class StaffAction { public string type = "none", role = "None", job = "None"; }
+        [Serializable] public class OrderLine { public string item; public int qty; } // món + số thùng (order_stock)
+        [Serializable] public class StaffAction { public string type = "none", role = "None", job = "None"; public OrderLine[] items; }
         [Serializable] class StaffAnswer { public string reply; public StaffAction action; }
 
         // ===== Trí nhớ hội thoại: mỗi nhân viên một danh sách riêng =====
