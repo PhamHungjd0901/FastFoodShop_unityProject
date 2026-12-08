@@ -44,7 +44,8 @@ namespace FastFoodPrototype
         void Update()
         {
             var k = Keyboard.current;
-            if (k != null && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame))
+            // Đang gõ chat (nhân viên / người đi đường) thì Enter là "gửi", không phải mở menu phím
+            if (k != null && !StaffTaskUI.IsModal && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame))
             { if (IsOpen) Close(); else Open(); return; }
             if (!IsOpen) return;
             if (!listening.HasValue)

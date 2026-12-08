@@ -1,74 +1,138 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
 
 namespace FastFoodPrototype
 {
+    // Gửi câu nói + trạng thái quán lên backend Python, nhận lại câu trả lời + 1 hành động.
     public static class StaffCloudAI
     {
-        private const string Endpoint = "http://127.0.0.1:8011/chat/test";
+        // true = gọi /chat/test (không tốn lượt AI, đoán lệnh bằng từ khóa) · false = gọi AI thật
+        public static bool UseTestEndpoint = false;
+        const string BaseUrl = "http://127.0.0.1:8011";
+        static string Endpoint => BaseUrl + (UseTestEndpoint ? "/chat/test" : "/chat");
+        const int MaxHistory = 6; // nhớ 6 câu gần nhất (3 lượt hỏi-đáp) cho mỗi nhân viên
+
+        // ===== Dữ liệu gửi đi: tên field phải TRÙNG với class Python trong server.py =====
+        [Serializable] public class StaffInfo { public string name, role, activity; public bool paused; }
+        [Serializable] public class ChatTurn { public string speaker, text; }
 
         [Serializable]
-        private class StaffQuestion
+        class StaffChatRequest
         {
-            public string employee;
-            public string role;
-            public string question;
-            public int kitchen_tickets;
-            public int waiting_customers;
-            public string game_reply;
+            public string employee, role, personality, activity, message, inventory, game_reply;
+            public bool paused, shop_open;
+            public int kitchen_tickets, waiting_customers, dirty_spots;
+            public StaffInfo[] staff;
+            public ChatTurn[] history;
         }
 
-        [Serializable]
-        private class StaffAnswer
+        // ===== Dữ liệu nhận về =====
+        [Serializable] public class StaffAction { public string type = "none", role = "None", job = "None"; }
+        [Serializable] class StaffAnswer { public string reply; public StaffAction action; }
+
+        // ===== Trí nhớ hội thoại: mỗi nhân viên một danh sách riêng =====
+        static readonly Dictionary<string, List<ChatTurn>> histories = new Dictionary<string, List<ChatTurn>>();
+
+        static List<ChatTurn> HistoryOf(StaffMember member)
         {
-            public string reply;
+            string key = string.IsNullOrEmpty(member.id) ? member.displayName : member.id;
+            if (!histories.TryGetValue(key, out var list)) histories[key] = list = new List<ChatTurn>();
+            return list;
         }
+
+        static void Remember(List<ChatTurn> history, string speaker, string text)
+        {
+            history.Add(new ChatTurn { speaker = speaker, text = text });
+            while (history.Count > MaxHistory) history.RemoveAt(0);
+        }
+
+        // ===== Tính cách: chọn theo tên để mỗi người luôn giữ một tính cách =====
+        static readonly string[] Personalities =
+        {
+            "chăm chỉ, lễ phép nhưng hay lo lắng",
+            "vui tính, hay pha trò nhẹ nhàng",
+            "ít nói, làm nhanh, trả lời thẳng thắn",
+            "nhiệt tình, hay khen đồng nghiệp",
+        };
+
+        static string PersonalityOf(StaffMember member)
+        {
+            int sum = 0;
+            foreach (char c in member.displayName) sum += c;
+            return Personalities[sum % Personalities.Length];
+        }
+
+        static string ActivityOf(StaffMember s) => s.worker.IsBusy ? s.worker.Status : s.activity;
 
         public static IEnumerator Ask(
-            StaffMember employee,
+            StaffMember member,
             RestaurantTasks tasks,
-            string question,
-            string originalReply,
-            Action<string> showReply)
+            string message,
+            string fallbackReply,
+            Action<string, StaffAction> done)
         {
-            var payload = new StaffQuestion
+            var history = HistoryOf(member);
+
+            // 1) Gom trạng thái game
+            var payload = new StaffChatRequest
             {
-                employee = employee.displayName,
-                role = RestaurantTasks.RoleName(employee.role),
-                question = question,
+                employee = member.displayName,
+                role = RestaurantTasks.RoleName(member.role),
+                personality = PersonalityOf(member),
+                activity = ActivityOf(member),
+                paused = member.manuallyPaused,
+                message = message,
+                shop_open = tasks.day.shop.IsOpen,
                 kitchen_tickets = tasks.KitchenWork,
                 waiting_customers = tasks.UnrecordedCount,
-                game_reply = originalReply
+                dirty_spots = tasks.DirtyCount,
+                inventory = tasks.day.inventory.Summary,
+                staff = tasks.staff.Where(s => s != null).Select(s => new StaffInfo
+                {
+                    name = s.displayName,
+                    role = RestaurantTasks.RoleName(s.role),
+                    activity = ActivityOf(s),
+                    paused = s.manuallyPaused
+                }).ToArray(),
+                history = history.ToArray(),
+                game_reply = fallbackReply
             };
 
             byte[] body = Encoding.UTF8.GetBytes(JsonUtility.ToJson(payload));
 
+            // 2) Gửi POST lên backend
             using (var request = new UnityWebRequest(Endpoint, "POST"))
             {
                 request.uploadHandler = new UploadHandlerRaw(body);
                 request.downloadHandler = new DownloadHandlerBuffer();
                 request.SetRequestHeader("Content-Type", "application/json");
-                request.timeout = 10;
+                request.timeout = 25;
 
                 yield return request.SendWebRequest();
 
+                // 3) Lỗi (backend tắt, mất mạng, hết lượt 429...) -> dùng câu trả lời có sẵn của game
                 if (request.result != UnityWebRequest.Result.Success)
                 {
-                    Debug.LogWarning($"[Staff AI] {request.error}");
-                    showReply("Chưa lấy được câu trả lời từ backend.");
+                    Debug.LogWarning($"[Staff AI] HTTP {request.responseCode} {request.error}\n{request.downloadHandler.text}");
+                    done(fallbackReply + "\n<size=75%><color=#f99>(AI chưa trả lời được, dùng câu có sẵn)</color></size>", null);
                     yield break;
                 }
 
-                var answer = JsonUtility.FromJson<StaffAnswer>(
-                    request.downloadHandler.text
-                );
+                // 4) Đọc JSON trả về
+                StaffAnswer answer = null;
+                try { answer = JsonUtility.FromJson<StaffAnswer>(request.downloadHandler.text); }
+                catch (Exception e) { Debug.LogWarning("[Staff AI] JSON lỗi: " + e.Message); }
 
-                showReply(string.IsNullOrWhiteSpace(answer?.reply)
-                    ? "Backend trả về câu trả lời trống."
-                    : answer.reply);
+                string reply = string.IsNullOrWhiteSpace(answer?.reply) ? fallbackReply : answer.reply;
+
+                Remember(history, "manager", message);
+                Remember(history, "staff", reply);
+                done(reply, answer?.action);
             }
         }
     }

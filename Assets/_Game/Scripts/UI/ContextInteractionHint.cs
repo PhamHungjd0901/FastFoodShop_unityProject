@@ -26,6 +26,12 @@ namespace FastFoodPrototype
                 CurrentHint=GameBindings.Label(GameAction.ContextAction)+" · Nói chuyện với "+StaffTaskUI.Current.Target.displayName;
                 return;
             }
+            if(NpcChatUI.Current&&NpcChatUI.Current.Target)
+            {
+                var npc=NpcChatUI.Current.Target;
+                CurrentHint=GameBindings.Label(GameAction.ContextAction)+" · Nói chuyện với "+npc.displayName+" ("+npc.kind.ToLower()+")";
+                return;
+            }
             if (interaction.Target)
             {
                 var target = interaction.Target;

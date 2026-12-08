@@ -16,7 +16,7 @@ namespace FastFoodPrototype
 
         sealed class Walker
         {
-            public Transform body; public Animator animator;
+            public Transform body; public Animator animator; public NpcTalkable talk;
             public int from, to, previous = -1; public float along, speed, side; public bool toShop; public readonly Queue<int> route = new Queue<int>();
         }
         readonly List<Vector3> nodes = new List<Vector3>();
@@ -78,6 +78,7 @@ namespace FastFoodPrototype
             // The customer prefab ships with its animator off (a static pose); pedestrians need it running.
             if (animator) { animator.runtimeAnimatorController = controller; animator.applyRootMotion = false; animator.enabled = true; }
             var w = new Walker { body = go.transform, animator = animator, from = node, side = Random.Range(-.5f, .5f), toShop = toShop, speed = walkSpeed * Random.Range(.85f, 1.15f) };
+            w.talk = NpcTalkable.Attach(go, "Người đi đường", 2.15f, true); // thân va chạm + tên + nói chuyện được
             w.to = Next(w); go.transform.position = nodes[node];
             if (w.to >= 0) go.transform.rotation = Quaternion.LookRotation(Flat(nodes[w.to] - nodes[w.from]));
             walkers.Add(w); return w;
@@ -130,6 +131,12 @@ namespace FastFoodPrototype
             {
                 var w = walkers[i];
                 if (w.to < 0) { Remove(i); continue; }
+                // Đứng lại khi đang nói chuyện với người chơi, hoặc khi người chơi chắn ngay trước mặt
+                if (w.talk && w.talk.ShouldWait(Flat(nodes[w.to] - nodes[w.from])))
+                {
+                    if (w.animator && w.animator.runtimeAnimatorController) w.animator.SetFloat(Speed, 0);
+                    continue;
+                }
                 Vector3 a = nodes[w.from], b = nodes[w.to]; float length = Vector3.Distance(a, b);
                 w.along += w.speed * Time.deltaTime;
                 if (w.along >= length)
@@ -152,7 +159,11 @@ namespace FastFoodPrototype
             if (!w.toShop || !director.day.shop.IsOpen || director.day.Hour >= 22 || director.day.Hour < 6) return;
             // Transfer the same visual/rig, preserving this pedestrian's identity.
             var visual=w.animator?w.animator.gameObject:w.body.childCount>0?w.body.GetChild(0).gameObject:null;
-            if(visual)director.Spawn(-1,visual);
+            if(!visual)return;
+            var actor=director.Spawn(-1,visual);
+            // Vào quán thành khách: giữ tên, tính cách và những gì đã nói ngoài đường
+            var talk=actor?actor.GetComponent<NpcTalkable>():null;
+            if(talk)talk.CopyFrom(w.talk);
         }
 
         void Remove(int index) { Destroy(walkers[index].body.gameObject); walkers.RemoveAt(index); }
