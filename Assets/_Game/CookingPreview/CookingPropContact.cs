@@ -538,16 +538,64 @@ namespace FastFoodPrototype
         {
             foreach(var f in fingers)if(!f.left&&f.bone)f.bone.localRotation=f.rest;
         }
+        public void ReleaseServingPlate()
+        {
+            foreach(var finger in fingers)if(finger.bone)finger.bone.localRotation=finger.rest;
+        }
+        // Waiter carry: each palm turned up under the plate near its left/right edge, fingers pointing forward and
+        // slightly inward, wrists in line with the forearms, elbows tucked down and back beside the torso.
+        void SupportFromBelow(bool left,Vector3 palmTarget,Vector3 fingersDirection,Vector3 elbowPole)
+        {
+            var upper=Bone(left?HumanBodyBones.LeftUpperArm:HumanBodyBones.RightUpperArm);
+            var lower=Bone(left?HumanBodyBones.LeftLowerArm:HumanBodyBones.RightLowerArm);
+            var hand=Hand(left);if(!upper||!lower||!hand)return;
+            float reach=(Vector3.Distance(upper.position,lower.position)+Vector3.Distance(lower.position,hand.position))*.97f;
+            for(int i=0;i<4;i++)
+            {
+                PalmUp(left,fingersDirection);
+                var desired=hand.position+palmTarget-PalmCenter(left);
+                desired=upper.position+Vector3.ClampMagnitude(desired-upper.position,reach);
+                SolveLimb(upper,lower,hand,desired,elbowPole,true);
+            }
+            PalmUp(left,fingersDirection);
+        }
+        // PalmFrame's up axis is the back of the hand, so "palm up" means that axis points down.
+        void PalmUp(bool left,Vector3 fingersDirection)
+        {
+            var hand=Hand(left);
+            hand.rotation=Quaternion.LookRotation(fingersDirection,Vector3.down)*Quaternion.Inverse(PalmFrame(left))*hand.rotation;
+        }
+        Vector3 PalmCenter(bool left)
+        {
+            var hand=Hand(left);var middle=Digit(hand,left,32);
+            return middle?Vector3.Lerp(hand.position,middle.position,.6f):hand.position;
+        }
         public void HoldServingPlate(Transform plate,Vector3 center,Quaternion rotation)
         {
             Initialize();
-            foreach(var f in fingers)f.bone.localRotation=f.rest*Quaternion.AngleAxis(f.index==0?12:f.joint==1?25:12,f.axis);
+            // Nearly flat fingers: the plate rests on them instead of being clutched.
+            foreach(var f in fingers)f.bone.localRotation=f.rest*Quaternion.AngleAxis(f.index==0?10:f.joint==0?4:8,f.axis);
             plate.SetPositionAndRotation(center,rotation);
-            for(int i=0;i<3;i++)
+            var renderers=plate.GetComponentsInChildren<Renderer>();
+            float radius=.18f,bottom=center.y;
+            if(renderers.Length>0)
             {
-                HoldGripAtContact(true,center-rotation*Vector3.right*.17f-Vector3.up*.035f);
-                HoldGripAtContact(false,center+rotation*Vector3.right*.17f-Vector3.up*.035f);
+                var bounds=renderers[0].bounds;foreach(var renderer in renderers)bounds.Encapsulate(renderer.bounds);
+                radius=Mathf.Clamp(Mathf.Max(bounds.extents.x,bounds.extents.z),.12f,.28f);bottom=bounds.min.y;
             }
+            var right=rotation*Vector3.right;var forward=rotation*Vector3.forward;
+            float side=Mathf.Clamp(radius-.07f,.08f,.16f);
+            // Palm centre sits half a hand's thickness below the plate, a little behind its centre so the fingers reach under it.
+            var under=new Vector3(center.x,bottom-.012f,center.z)-forward*.03f;
+            for(int i=0;i<2;i++)
+                foreach(bool left in new[]{true,false})
+                {
+                    float sign=left?-1:1;
+                    var fingersDirection=Quaternion.AngleAxis(-15*sign,Vector3.up)*forward;
+                    SupportFromBelow(left,under+right*side*sign,fingersDirection,-Vector3.up-forward*.35f+right*.3f*sign);
+                }
+            // The plate can be parented to an animated hand; IK may move that parent.
+            plate.SetPositionAndRotation(center,rotation);
         }
         public void HoldFlashlight(Transform tool,Vector3 target,Quaternion rotation)
         {

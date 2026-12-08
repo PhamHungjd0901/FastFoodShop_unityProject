@@ -10,6 +10,12 @@ namespace FastFoodPrototype
         public int kitchen,available,warehouse,receiving,other;
         public int Total=>kitchen+warehouse+receiving+other;
     }
+    public sealed class WarehouseStockStatus
+    {
+        public int capacity, occupied, reserved;
+        public int Free => Mathf.Max(0, capacity - occupied - reserved);
+        public readonly Dictionary<string, int> goods = new Dictionary<string, int>();
+    }
     public sealed class FoodInventory : MonoBehaviour
     {
         public static readonly IngredientKind[] Ingredients={IngredientKind.Beef,IngredientKind.Bun,IngredientKind.Lettuce,IngredientKind.Sauce,IngredientKind.Cheese,IngredientKind.Tomato,IngredientKind.Potato,IngredientKind.DrinkBase,IngredientKind.Cup};
@@ -53,6 +59,34 @@ namespace FastFoodPrototype
                 else {kind=IngredientKind.None;units=0;}
             }
             return kind!=IngredientKind.None&&System.Enum.IsDefined(typeof(IngredientKind),kind)&&units>0;
+        }
+        public WarehouseStockStatus WarehouseSnapshot()
+        {
+            var result = new WarehouseStockStatus();
+            var seen = new HashSet<StockItem>();
+            foreach (var slot in FindObjectsByType<StockSlot>(FindObjectsSortMode.None))
+            {
+                if (!slot.isActiveAndEnabled || !StockArea.IsWarehouse(slot)) continue;
+                result.capacity++;
+                var item = slot.item;
+                if (!item || !item.gameObject.activeInHierarchy) { if (slot.reserved) result.reserved++; continue; }
+                result.occupied++;
+                if (!seen.Add(item)) continue;
+                var name = item.displayName;
+                int quantity = Mathf.Max(0, item.units);
+                var package = item.GetComponent<DeliveryPackage>();
+                var catalogue = CargoDelivery.Current ? CargoDelivery.Current.catalogue : null;
+                if (package && package.sealedBox && catalogue && package.productIndex >= 0 && package.productIndex < catalogue.products.Length)
+                {
+                    var product = catalogue.products[package.productIndex];
+                    name = product.title + " (thùng)";
+                    quantity = product.IsEquipment ? 1 : product.ingredient ? Mathf.Max(0, product.ingredient.units) : 0;
+                }
+                if (string.IsNullOrEmpty(name)) name = "Vật phẩm";
+                if (!result.goods.ContainsKey(name)) result.goods[name] = 0;
+                result.goods[name] += quantity;
+            }
+            return result;
         }
         public string StockAdvice(IngredientStockStatus row)
         {

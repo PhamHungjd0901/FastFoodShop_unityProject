@@ -14,11 +14,26 @@ namespace FastFoodPrototype
         public CameraModeManager modes;
         public PlayerInteraction interaction;
         public Transform toolHand;
+        [Min(.1f)] public float walkSpeed = 3.2f;
+        [Min(.1f)] public float runSpeed = 6.6f;
         public IUHPickaxe equippedPickaxe;
         public IUHFlashlight equippedFlashlight;
         public bool HasHandTool => equippedPickaxe || equippedFlashlight;
         public bool IsPushing { get; private set; }
         public bool IsInNarrowPassage => passage;
+        // Two-handed carry (stock item, plated meal, burger tray): while standing still the body turns back to the aim.
+        public bool IsHolding
+        {
+            get
+            {
+                var carry = GetComponent<KitchenCarry>();
+                if (!carry) return false;
+                var flow = carry.PlayerBurger;
+                bool platedMeal = MealService.Current && MealService.Current.Held == MealKind.Fries && MealService.Current.HeldVisual;
+                bool burgerPlate = flow && (flow.Step == BurgerStep.TrayHeld || flow.Step == BurgerStep.CompleteHeld);
+                return carry.Held || platedMeal || burgerPlate;
+            }
+        }
         public string ContextHint
         {
             get
@@ -192,13 +207,20 @@ namespace FastFoodPrototype
             if (input.sqrMagnitude > .01f)
             {
                 actionUntil = 0;
+                // The root yaws with the mouse: W alone keeps the body on the aim (angle 0); S/A/D turn it toward the move,
+                // carrying or not, so only the natural forward walk/run clips are ever used.
                 visual.localRotation = Quaternion.Slerp(visual.localRotation, Quaternion.Euler(0, Mathf.Atan2(input.x, input.y) * Mathf.Rad2Deg, 0), 14 * Time.deltaTime);
-                speed = low ? 1.1f : shift ? 5.5f : 2.5f;
+                speed = low ? 1.1f : shift ? runSpeed : walkSpeed;
                 bool upstairs = capsule.isGrounded && capsule.velocity.y > .15f;
                 Play(low ? "DBNO_02_Fwd_Loop" : upstairs ? "Stairs_WalkFwd_Up_Loop" : shift ? "RunFwd_Loop" : "JogFwd_Loop");
             }
-            else if (Time.time >= actionUntil) Play(low ? "DBNO_02_Fwd_Loop" : equippedFlashlight ? "Flashlight_Idle_01_R" : "Idle");
-            animator.speed = low && input.sqrMagnitude < .01f && !rolling ? 0 : 1;
+            else
+            {
+                // Standing still with a carried item: turn back to face the aim.
+                if (!low && IsHolding) visual.localRotation = Quaternion.Slerp(visual.localRotation, Quaternion.identity, 14 * Time.deltaTime);
+                if (Time.time >= actionUntil) Play(low ? "DBNO_02_Fwd_Loop" : equippedFlashlight ? "Flashlight_Idle_01_R" : "Idle");
+            }
+            animator.speed = low && input.sqrMagnitude < .01f && !rolling ? 0 : !low && input.sqrMagnitude > .01f ? (shift ? runSpeed / 5.5f : walkSpeed / 2.5f) : 1;
         }
         public void PlayAction(string state)
         {

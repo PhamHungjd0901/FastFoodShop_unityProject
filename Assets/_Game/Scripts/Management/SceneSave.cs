@@ -11,7 +11,7 @@ namespace FastFoodPrototype
         public bool hasScenePose; public Vector3 scenePosition; public Quaternion sceneRotation; public string sceneGeometry;
     }
     [Serializable] public sealed class StockState
-    { public string id, product, owner, employeeId; public bool spawned, active, held, employeeHeld, processed, washed,package,sealedBox; public int packageIndex,units, visualState; public IngredientKind ingredient; public float cost; public Vector3 position; public Quaternion rotation; }
+    { public string id, product, owner, employeeId; public bool spawned, active, held, employeeHeld, processed, washed,package,sealedBox,dropped; public int packageIndex,units, visualState; public IngredientKind ingredient; public float cost; public Vector3 position; public Quaternion rotation; }
     [Serializable] public sealed class ApplianceState { public string id,item; public bool ready; public float elapsed; }
     [Serializable] public sealed class DoorState { public string id; public bool open; }
     [Serializable] public sealed class DeliveryState { public bool busy,unloaded,boxed; public float elapsed; public int delivered,completed; public int[] manifest,equipment; public string[] food; }
@@ -101,7 +101,7 @@ namespace FastFoodPrototype
             {
                 var p=i.GetComponent<PersistIdentity>();var slot=slots.FirstOrDefault(s=>s.item==i);
                 var employee=All<EmployeeWorker>().FirstOrDefault(e=>e.Held==i);bool staff=employee;
-                var package=i.GetComponent<DeliveryPackage>();return new StockState{id=p.id,product=p.productId,spawned=p.spawned,active=i.gameObject.activeSelf,held=carry.Held==i,employeeHeld=staff,employeeId=employee&&employee.GetComponent<StaffMember>()?employee.GetComponent<StaffMember>().id:null,owner=staff?PersistIdentity.Id(employee.Origin):carry.Held==i?PersistIdentity.Id(carry.Origin):PersistIdentity.Id(slot),units=i.units,ingredient=i.ingredient,cost=i.portionCost,processed=i.processed,washed=i.washed,visualState=i.visualState,position=i.transform.position,rotation=i.transform.rotation,package=package,sealedBox=package&&package.sealedBox,packageIndex=package?package.productIndex:0};
+                var package=i.GetComponent<DeliveryPackage>();return new StockState{id=p.id,product=p.productId,spawned=p.spawned,active=i.gameObject.activeSelf,held=carry.Held==i,employeeHeld=staff,employeeId=employee&&employee.GetComponent<StaffMember>()?employee.GetComponent<StaffMember>().id:null,owner=staff?PersistIdentity.Id(employee.Origin):carry.Held==i?PersistIdentity.Id(carry.Origin):PersistIdentity.Id(slot),units=i.units,ingredient=i.ingredient,cost=i.portionCost,processed=i.processed,washed=i.washed,visualState=i.visualState,position=i.transform.position,rotation=i.transform.rotation,package=package,sealedBox=package&&package.sealedBox,packageIndex=package?package.productIndex:0,dropped=i.GetComponent<DroppedItem>()&&i.GetComponent<DroppedItem>().enabled};
             }).ToArray();
             data.appliances=appliances.Select(a=>new ApplianceState{id=PersistIdentity.Id(a),item=PersistIdentity.Id(a.Item),ready=a.Ready,elapsed=a.Elapsed}).ToArray();
             data.doors=All<InteractiveDoor>().Select(d=>new DoorState{id=PersistIdentity.Id(d),open=d.IsOpen}).Concat(All<KitchenFridge>().Select(f=>new DoorState{id=PersistIdentity.Id(f),open=f.IsOpen})).ToArray();
@@ -185,7 +185,7 @@ namespace FastFoodPrototype
                 if(state.employeeHeld&&day.employee){var employee=day.tasks?day.tasks.staff.FirstOrDefault(s=>s.id==state.employeeId)?.worker:null;(employee?employee:day.employee).RestoreHeld(item,owner);}
                 else if(state.held){if(owner)owner.reserved=true;carry.RestoreHeld(item,owner);}
                 else if(owner&&state.active)owner.Put(item);
-                else {item.transform.SetParent(transform,true);item.transform.SetPositionAndRotation(state.position,state.rotation);}
+                else {item.transform.SetParent(transform,true);item.transform.SetPositionAndRotation(state.position,state.rotation);if(state.dropped&&state.active){item.transform.SetParent(null,true);DroppedItem.PreparePhysics(item.gameObject);var marker=item.GetComponent<DroppedItem>();if(!marker)marker=item.gameObject.AddComponent<DroppedItem>();marker.stock=item;marker.enabled=true;}}
             }
             foreach(var state in data.appliances)if(map.TryGetValue(state.id,out var p)&&p.TryGetComponent<KitchenAppliance>(out var appliance))appliance.Restore(!string.IsNullOrEmpty(state.item)&&map.TryGetValue(state.item,out var item)?item.GetComponent<StockItem>():null,state.ready,state.elapsed);
             foreach(var state in data.doors)if(map.TryGetValue(state.id,out var p)){var door=p.GetComponent<InteractiveDoor>();if(door)door.SetOpen(state.open);var fridge=p.GetComponent<KitchenFridge>();if(fridge)fridge.SetOpen(state.open);}

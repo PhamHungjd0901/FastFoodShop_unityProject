@@ -107,7 +107,7 @@ namespace FastFoodPrototype
         {
             source=null;target=null;var slots=FindObjectsByType<StockSlot>(FindObjectsSortMode.None);
             foreach(var candidate in day.delivery.receivingSlots.Where(s=>s&&s.item&&!s.reserved))
-            {var to=slots.FirstOrDefault(s=>StockArea.IsWarehouse(s)&&!s.item&&!s.reserved);if(to){source=candidate;target=to;break;}}
+            {var to=slots.FirstOrDefault(s=>StockArea.IsWarehouse(s)&&!s.item&&!s.reserved&&Fits(s,candidate.item));if(to){source=candidate;target=to;break;}}
             if(!source)
             foreach(var candidate in slots.Where(s=>StockArea.IsWarehouse(s)&&s.item&&s.item.units>0&&!s.reserved))
             {

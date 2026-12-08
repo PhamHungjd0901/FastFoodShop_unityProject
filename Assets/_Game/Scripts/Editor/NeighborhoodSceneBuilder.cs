@@ -59,7 +59,7 @@ namespace FastFoodPrototype.Editor
             modes.buildCamera.transform.SetPositionAndRotation(new Vector3(-3.75f, 75, 17), Quaternion.Euler(90, 0, 0)); modes.buildCamera.orthographicSize = 43;
             hud.GetComponentsInChildren<TMP_Text>().First(t => t.name == "Subtitle").text = "KHO THỰC PHẨM / VĂN PHÒNG / KHU PHỐ";
             var controls = hud.GetComponentsInChildren<TMP_Text>().FirstOrDefault(t => t.text.Contains("WASD"));
-            if (controls) controls.text = "WASD Di chuyển  /  CHUỘT Nhìn quanh\nE Tương tác  /  Q Trả đồ  /  TAB Tổng quan  /  ESC Mở chuột";
+            if (controls) controls.text = "WASD Di chuyển  /  CHUỘT Nhìn quanh\nE Tương tác  /  G Thả đồ  /  TAB Tổng quan  /  ESC Mở chuột";
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) }.Concat(EditorBuildSettings.scenes.Where(s => s.path != ScenePath)).ToArray();
             Polish();
             AssetDatabase.SaveAssets(); EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene);
@@ -160,7 +160,7 @@ namespace FastFoodPrototype.Editor
             var table=Spawn(Kitchen+"Prop_KitchenTable_01.prefab",pantry,new Vector3(-12.3f,.1f,14.6f));
             float top=Bounds(table).max.y;
             for(int i=0;i<3;i++) Slot(pantry,new Vector3(-12.85f+i*.55f,top,14.6f),SlotStorage.Worktop);
-            Label("BÀN ĐẶT ĐỒ / E đặt · Q trả lại",new Vector3(-12.3f,2.4f,14.7f),pantry,0,3,4);
+            Label("BÀN ĐẶT ĐỒ / E đặt · G thả",new Vector3(-12.3f,2.4f,14.7f),pantry,0,3,4);
             Appliance("Prop_Griller",new Vector3(-10.1f,.1f,12.5f),KitchenProcess.Heat,"BẾP NƯỚNG / HÂM");
             Appliance("Prop_Frier",new Vector3(-12.1f,.1f,12.5f),KitchenProcess.Fry,"BẾP CHIÊN");
             Appliance("Prop_Sink_01",new Vector3(-14.1f,.1f,12.5f),KitchenProcess.Wash,"RỬA DỤNG CỤ");

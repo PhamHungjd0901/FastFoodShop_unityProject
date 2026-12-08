@@ -21,7 +21,7 @@ namespace FastFoodPrototype
         {
             if (ControlsMenu.BlocksGameplay) return;
             if(StaffTaskUI.IsModal)return;
-            if (Cursor.lockState == CursorLockMode.Locked && hand.gameObject.activeInHierarchy && Keyboard.current != null && GameBindings.Pressed(GameAction.PickupReturn)) ReturnToOrigin();
+            if (Cursor.lockState == CursorLockMode.Locked && hand.gameObject.activeInHierarchy && Keyboard.current != null && Held && GameBindings.Pressed(GameAction.DropItem)) Drop();
         }
 
         public bool Take(StockSlot slot)
@@ -42,7 +42,8 @@ namespace FastFoodPrototype
         private void AttachToHand()
         {
             Held.transform.SetParent(hand, false); Held.transform.localPosition = Vector3.zero; Held.transform.localRotation = Quaternion.identity;
-            SetLayer(Held.gameObject, 2); Tell("Đang cầm " + Held.Status + ". Nhìn ô trống và E để đặt; Q trả lại chỗ lấy.");
+            if(Held.NeedsPlate)FoodPlate.Ensure(Held.gameObject);
+            SetPhysics(Held.gameObject, false); SetLayer(Held.gameObject, 2); Tell("Đang cầm " + Held.Status + ". Nhìn ô trống và E để đặt; " + "dùng phím thả để thả xuống.");
         }
 
         public StockItem Release()
@@ -57,15 +58,30 @@ namespace FastFoodPrototype
         public bool Place(StockSlot slot)
         {
             if (!Held || !slot.CanAccept(Held)) return false;
-            slot.Put(Release()); return true;
+            FoodPlate.Remove(Held.gameObject); slot.Put(Release()); return true;
         }
 
-        public bool ReturnToOrigin()
+        public bool Drop()
         {
             if (!Held) return false;
-            if (!origin || origin.item) { Tell("Đặt món này lên một ô trống trên bàn hoặc kệ."); return false; }
-            // Returning is permitted even after closing the fridge: no item can become stranded in the hand.
-            var target = origin; target.Put(Release()); Tell("Đã trả đồ về chỗ vừa lấy."); return true;
+            var item = Release();
+            FoodPlate.Remove(item.gameObject);
+            item.transform.SetParent(null, true);
+            DroppedItem.PreparePhysics(item.gameObject);
+            var dropped = item.GetComponent<DroppedItem>();
+            if (!dropped) dropped = item.gameObject.AddComponent<DroppedItem>();
+            dropped.stock = item; dropped.enabled = true;
+            Tell("Đã thả " + item.Status + ".");
+            return true;
+        }
+
+        private static void SetPhysics(GameObject item, bool dropped)
+        {
+            var body = item.GetComponent<Rigidbody>();
+            if (dropped && !body) body = item.AddComponent<Rigidbody>();
+            if (body) { body.isKinematic = !dropped; body.useGravity = dropped; }
+            foreach (var collider in item.GetComponentsInChildren<Collider>(true)) collider.enabled = dropped;
+            if (dropped && item.GetComponentsInChildren<Collider>(true).Length == 0) item.AddComponent<BoxCollider>();
         }
 
         private static void SetLayer(GameObject go, int layer) { foreach (var t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer; }

@@ -76,7 +76,7 @@ namespace FastFoodPrototype.Editor
                 ingredient=carry.Held;var returnSlot=Object.FindObjectsByType<StockSlot>(FindObjectsSortMode.None).First(s=>!s.item&&!s.reserved&&s.storage==SlotStorage.Worktop);returnSlot.Put(carry.Release());
                 action.StopWorking();MealService.Current.EquipPlayer(MealKind.Drink,4);fps.LockCursor();yield return KeyTap(Key.U);yield return Frame();
                 Check(action.IsWorking&&action.Action==CookingTestAction.Drinking,"U starts player drinking animation");
-                Check(!MealService.Current.ReturnPlayer()&&MealService.Current.Held==MealKind.Drink,"Cannot return and duplicate a drink while consuming it");
+                Check(!MealService.Current.DropPlayer()&&MealService.Current.Held==MealKind.Drink,"Cannot drop a drink while consuming it");
                 Check(MealService.Current.HeldVisual&&!MealService.Current.HeldVisual.activeSelf,"Held cup is hidden while drinking prop animates (no duplicate cup)");
                 Capture(fps.gameObject,"Drinking");
                 yield return KeyTap(Key.Escape);yield return Frame();Check(MealService.Current.Held==MealKind.Drink&&MealService.Current.HeldVisual.activeSelf,"Cancel drinking keeps the drink and restores carried cup");

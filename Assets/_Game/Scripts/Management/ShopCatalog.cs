@@ -9,6 +9,7 @@ namespace FastFoodPrototype
         {
             public string id, title;
             public int price;
+            public Sprite icon;
             public StockItem ingredient;
             public MovableEquipment equipment;
             public bool IsEquipment => equipment;

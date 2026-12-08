@@ -125,6 +125,7 @@ public static class IUHStudentSetup
         controller.AddParameter("Motion",AnimatorControllerParameterType.Int);
         var machine=controller.layers[0].stateMachine;
         for(int i=0;i<clips.Count;i++) {var state=machine.AddState(clips[i].name,new Vector3(250+(i%3)*260,(i/3)*80));state.motion=clips[i];if(i==0)machine.defaultState=state;var tr=machine.AddAnyStateTransition(state);tr.hasExitTime=false;tr.duration=.18f;tr.canTransitionToSelf=false;tr.AddCondition(AnimatorConditionMode.Equals,i,"Motion");}
+        TwoHandedCarrySetup.Configure(controller);
         animator.runtimeAnimatorController=controller;
         var preview=student.AddComponent<IUHAnimationPreview>();preview.animator=animator;preview.animationStates=clips.Select(c=>c.name).ToArray();
         var prefab=PrefabUtility.SaveAsPrefabAsset(student,Output+"Prefabs/IUH_Student_Female.prefab");

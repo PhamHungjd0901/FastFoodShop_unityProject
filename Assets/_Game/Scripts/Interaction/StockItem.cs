@@ -6,6 +6,8 @@ namespace FastFoodPrototype
     public sealed class StockItem : MonoBehaviour
     {
         public string displayName;
+        public CarryItemType carryType;
+        public bool NeedsPlate => carryType == CarryItemType.Food || carryType == CarryItemType.Automatic && processed && ingredient != IngredientKind.None && !(GetComponent<DeliveryPackage>() && GetComponent<DeliveryPackage>().sealedBox);
         public IngredientKind ingredient;
         public int units = 1;
         public float portionCost;

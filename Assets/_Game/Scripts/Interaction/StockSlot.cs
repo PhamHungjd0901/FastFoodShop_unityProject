@@ -36,7 +36,10 @@ namespace FastFoodPrototype
         }
         public void Put(StockItem value)
         {
-            item = value; reserved = false; value.transform.SetParent(anchor ? anchor : transform, false);
+            item = value; reserved = false;
+            var body=value.GetComponent<Rigidbody>();if(body){body.linearVelocity=Vector3.zero;body.angularVelocity=Vector3.zero;body.isKinematic=true;body.useGravity=false;}
+            var dropped=value.GetComponent<DroppedItem>();if(dropped){dropped.enabled=false;Destroy(dropped);}
+            value.transform.SetParent(anchor ? anchor : transform, false);
             value.transform.localPosition = Vector3.zero; value.transform.localRotation = Quaternion.identity;
             var package=value.GetComponent<DeliveryPackage>();if(package&&package.sealedBox&&StockArea.IsWarehouse(this))package.Unpack();
         }

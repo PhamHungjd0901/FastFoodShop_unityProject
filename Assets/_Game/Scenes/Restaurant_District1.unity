@@ -132436,7 +132436,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   cameraTransform: {fileID: 813848124}
-  moveSpeed: 3
+  moveSpeed: 4.5
   mouseSensitivity: 0.12
   gravity: -20
   thirdPerson: {fileID: 961886530}

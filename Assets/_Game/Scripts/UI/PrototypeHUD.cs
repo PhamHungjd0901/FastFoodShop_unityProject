@@ -56,9 +56,9 @@ namespace FastFoodPrototype
                 cookingText.text = burgerWorkflow.CookingDescription;
                 progressFill.fillAmount = burgerWorkflow.Step == BurgerStep.FirstSide || burgerWorkflow.Step == BurgerStep.SecondSide ? burgerWorkflow.SideProgress
                     : burgerWorkflow.Step == BurgerStep.FlipRequired || burgerWorkflow.Step == BurgerStep.Cooked ? 1f : 0f;
-                if (heldText) heldText.text = carry && carry.Held ? "ĐANG CẦM: " + carry.Held.Status + "  /  Q trả lại" : burgerWorkflow.HeldDescription;
+                if (heldText) heldText.text = carry && carry.Held ? "ĐANG CẦM: " + carry.Held.Status + "  /  " + GameBindings.Label(GameAction.DropItem) + " thả" : burgerWorkflow.HeldDescription;
                 if (carry && (carry.Held || interaction.Target is StockSlot || interaction.Target is KitchenFridge || interaction.Target is KitchenAppliance))
-                    objectiveText.text = "KHO & SƠ CHẾ\nE lấy / đặt đồ · Q trả lại\nTủ lạnh: thịt, rau, sữa; tủ đông: kem.\nKệ khô: bánh, gia vị; kệ dụng cụ: chén, đĩa.";
+                    objectiveText.text = "KHO & SƠ CHẾ\nE lấy / đặt đồ · " + GameBindings.Label(GameAction.DropItem) + " thả\nTủ lạnh: thịt, rau, sữa; tủ đông: kem.\nKệ khô: bánh, gia vị; kệ dụng cụ: chén, đĩa.";
             }
             else
             {
