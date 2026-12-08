@@ -1,0 +1,11 @@
+# Thư viện cho backend AI (server.py). Cần Python 3.10 trở lên (đang dùng 3.12).
+# Cài lần đầu, mở PowerShell trong thư mục Backend/FastFoodAI:
+#   py -m venv .venv
+#   .venv\Scripts\pip install -r requirements.txt
+# Chạy backend:
+#   .venv\Scripts\uvicorn.exe server:app --port 8011
+fastapi==0.165.1
+uvicorn==0.55.0
+openai==3.63.0
+pydantic==2.14.4
+python-dotenv==1.2.4
