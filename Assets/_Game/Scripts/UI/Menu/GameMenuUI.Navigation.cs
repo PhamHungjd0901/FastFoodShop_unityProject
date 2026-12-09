@@ -1,6 +1,7 @@
 using System.IO;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 
 namespace FastFoodPrototype
@@ -132,7 +133,11 @@ namespace FastFoodPrototype
             var resume = Choice(content, "Tiếp tục", () => { Resume(); player.CanControl = true; player.LockCursor(); });
             resume.interactable = CanContinue();
             Label(content, SaveHint(), 16, 28);
-            Choice(content, "Chơi mới", AskNew);
+            var newGame = Choice(content, "Chơi mới", AskNew);
+            // The initial menu pauses simulation. Give keyboard/gamepad users a focused
+            // action so Submit works immediately instead of appearing to be ignored.
+            if (EventSystem.current)
+                EventSystem.current.SetSelectedGameObject(resume.interactable ? resume.gameObject : newGame.gameObject);
             Choice(content,"Giới thiệu · Câu chuyện của Hân",()=>StartStoryIntro(true));
             SettingsAndQuit();
         }

@@ -55,8 +55,8 @@ namespace FastFoodPrototype.Editor
             var body=griller.GetComponentInChildren<KitchenAppliance>();var target=body.workPoint.position-Vector3.up*.2f;
             Aim(new Vector3(-10.1f,.14f,11),target);grid.RefreshTarget();Check(grid.Target==griller,"reticle targets a movable kitchen appliance");
             shop.ToggleOpen();Check(!grid.Begin(griller),"open shop prevents moving equipment");shop.ToggleOpen();
-            Press(UnityEngine.InputSystem.Key.F);float started=Time.time;while(Time.time-started<1.1f)yield return .1f;Press();yield return .2f;Check(!grid.IsPlacing,"releasing F before three seconds does not move equipment");
-            Aim(new Vector3(-10.1f,.14f,11),target);Press(UnityEngine.InputSystem.Key.F);started=Time.time;while(!grid.IsPlacing&&Time.time-started<4.5f){yield return .1f;Press(UnityEngine.InputSystem.Key.F);}Press();yield return .2f;Check(grid.Selected==griller,"holding F three seconds enters grid placement / "+grid.Hint);
+            Press(UnityEngine.InputSystem.Key.Y);float started=Time.time;while(Time.time-started<1.1f)yield return .1f;Press();yield return .2f;Check(!grid.IsPlacing,"releasing Y before three seconds does not move equipment");
+            Aim(new Vector3(-10.1f,.14f,11),target);Press(UnityEngine.InputSystem.Key.Y);started=Time.time;while(!grid.IsPlacing&&Time.time-started<4.5f){yield return .1f;Press(UnityEngine.InputSystem.Key.Y);}Press();yield return .2f;Check(grid.Selected==griller,"holding Y three seconds enters grid placement / "+grid.Hint);
             Check(!shop.ToggleOpen()&&!shop.IsOpen,"cannot open shop while moving equipment");
             var before=griller.transform.position;grid.SetCandidate(new Vector3(30,.1f,30),0);Check(!grid.IsValid&&!grid.Confirm(),"out-of-bounds position is red and cannot be placed");
             grid.SetCandidate(new Vector3(-2.5f,.1f,10),0);Check(!grid.IsValid&&grid.Reason.Contains("lối"),"reserved customer aisle is red and protected");
@@ -67,7 +67,7 @@ namespace FastFoodPrototype.Editor
             Aim(new Vector3(-4.5f,.14f,7.3f),new Vector3(-4.5f,.1f,10));Check(grid.Begin(griller),"equipment can be selected again");
             Press(UnityEngine.InputSystem.Key.R);yield return .2f;Press();yield return .15f;Check(Mathf.Abs(Mathf.DeltaAngle(grid.CandidateRotation.eulerAngles.y,90))<1,"R rotates preview ninety degrees");
             Press(UnityEngine.InputSystem.Key.T);yield return .2f;Press();yield return .15f;Check(Mathf.Abs(Mathf.DeltaAngle(grid.CandidateRotation.eulerAngles.y,0))<1,"T rotates in the opposite direction");
-            Press(UnityEngine.InputSystem.Key.F);yield return .2f;Press();yield return .2f;Check(!grid.IsPlacing&&Vector3.Distance(griller.transform.position,new Vector3(-4.5f,.1f,10))<.06f,"second F places equipment on the snapped green grid");
+            Press(UnityEngine.InputSystem.Key.Y);yield return .2f;Press();yield return .2f;Check(!grid.IsPlacing&&Vector3.Distance(griller.transform.position,new Vector3(-4.5f,.1f,10))<.06f,"second Y places equipment on the snapped green grid");
             // Return the original appliance before food/burger regressions.
             griller.transform.position=before;griller.transform.rotation=Quaternion.identity;Physics.SyncTransforms();
             var money=shop.Money;var tooMuch=new int[9];tooMuch[6]=3;tooMuch[8]=3;

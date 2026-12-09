@@ -24,7 +24,7 @@ namespace FastFoodPrototype
         {
             if (placement && placement.IsPlacing) { hud.Notify("Đặt hoặc hủy di dời trước khi mở quán."); return false; }
             if (ShopDay.Current && ShopDay.Current.ready && !IsOpen && !ShopDay.Current.customers.EnsureNavigation()) { hud.Notify("Chưa có đường vào quầy order. Kiểm tra lối đi trước khi mở quán."); return false; }
-            IsOpen = !IsOpen; hud.Notify(IsOpen ? "Quán đã MỞ. Đóng quán để di dời thiết bị." : "Quán đã ĐÓNG. Giữ F 2 giây trên thiết bị để dời."); return true;
+            IsOpen = !IsOpen; hud.Notify(IsOpen ? "Quán đã MỞ. Đóng quán để di dời thiết bị." : "Quán đã ĐÓNG. Giữ "+GameBindings.Label(GameAction.ContextAction)+" 2 giây trên thiết bị để dời."); return true;
         }
         private void Update()
         {

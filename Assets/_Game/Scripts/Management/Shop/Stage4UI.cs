@@ -18,11 +18,11 @@ namespace FastFoodPrototype
             inventoryText.transform.parent.gameObject.SetActive(!day.computer.IsVisible&&!StaffTaskUI.IsModal);
             voiceText.transform.parent.gameObject.SetActive(!day.computer.IsVisible&&!StaffTaskUI.IsModal);
             inventoryText.text=day.inventory.Summary+"\n"+day.customers.OrderSummary;
-            voiceText.text=GameBindings.FormatHint("V nói · Shift + V phân công · F nói chuyện\n")+voice.Status+"\n"+(string.IsNullOrEmpty(voice.LastText)?"‘Lan, nướng thịt’ / ‘làm bánh’ / ‘giao burger’": "Bạn nói: "+voice.LastText)+"\n"+(day.employee?day.employee.Status:"")+"\n"+(day.police?day.police.Status:"");
+            voiceText.text=GameBindings.FormatHint("V nói · Tab phân công · Y nói chuyện\n")+voice.Status+"\n"+(string.IsNullOrEmpty(voice.LastText)?"‘Lan, nướng thịt’ / ‘làm bánh’ / ‘giao burger’": "Bạn nói: "+voice.LastText)+"\n"+(day.employee?day.employee.Status:"")+"\n"+(day.police?day.police.Status:"");
             computerReport.text=day.lastReport+"\n"+day.lastSave;
             sleepPanel.SetActive(day.sleeping);sleepText.text="ĐANG NGỦ\nNghỉ tới 06:00 · Kết ngày và lưu game";
             if(demolition.IsActive){day.hud.promptText.text=demolition.Hint;day.hud.progressFill.fillAmount=demolition.Progress;}
-            if(StaffTaskUI.Current&&StaffTaskUI.Current.Target&&!StaffTaskUI.IsModal)day.hud.promptText.text="[F] Nói chuyện với "+StaffTaskUI.Current.Target.displayName+"\nShift + V · Bảng phân công nhân viên";
+            if(StaffTaskUI.Current&&StaffTaskUI.Current.Target&&!StaffTaskUI.IsModal)day.hud.promptText.text=GameBindings.Label(GameAction.ContextAction)+" · Nói chuyện với "+StaffTaskUI.Current.Target.displayName+"\n"+GameBindings.Label(GameAction.StaffBoard)+" · Bảng phân công nhân viên";
             day.hud.promptText.text=GameBindings.FormatHint(day.hud.promptText.text);
             if(day.hud.isActiveAndEnabled)day.hud.modeText.text=GameBindings.FormatHint(day.hud.modeText.text)+"\nEnter · Phím điều khiển";
             if(day.hud.heldText)day.hud.heldText.text=GameBindings.FormatHint(day.hud.heldText.text);

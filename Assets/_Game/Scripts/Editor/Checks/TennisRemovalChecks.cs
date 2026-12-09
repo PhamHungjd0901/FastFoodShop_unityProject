@@ -57,13 +57,13 @@ namespace FastFoodPrototype.Editor
             var court=all.FirstOrDefault(t=>t.name=="Sân tennis");Check(court,context+"Decorative tennis court remains");
             Check(court&&court.GetComponentsInChildren<Renderer>(true).Length>0,context+"Court renderers remain");
             Check(court&&court.GetComponentsInChildren<Collider>(true).Length>0,context+"Court collision remains");
-            var post=all.FirstOrDefault(t=>t.name=="Trụ sân tennis");Check(post&&!post.GetComponent<KitchenStation>(),context+"Gate is scenery without an interaction prompt");
+            Check(court&&court.GetComponentsInChildren<KitchenStation>(true).Length==0,context+"Tennis court is scenery without interactive gameplay");
             Check(all.Sum(t=>GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(t.gameObject))==0,context+"No missing scripts anywhere in scene");
             Check(Object.FindFirstObjectByType<ShopDay>()&&Object.FindFirstObjectByType<RestaurantTasks>()&&Object.FindFirstObjectByType<MealService>(),context+"Restaurant systems retained");
             Check(Object.FindFirstObjectByType<BicycleRide>()&&Object.FindFirstObjectByType<ControlsMenu>(),context+"Bicycle and settings retained");
             Check(!GameBindings.Names.Values.Any(text=>text.ToLowerInvariant().Contains("tennis")),context+"Control descriptions contain no removed tennis actions");
         }
-        public static void Finish(){File.AppendAllText(Report,failures==0?"DONE: PASS\n":"DONE: "+failures+" FAILURES\n");EditorApplication.isPlaying=false;}
+        public static void Finish(){int count=File.ReadAllLines(Report).Count(line=>line.StartsWith("FAIL "));File.AppendAllText(Report,count==0?"DONE: PASS\n":"DONE: "+count+" FAILURES\n");EditorApplication.isPlaying=false;}
     }
     public sealed class TennisRemovalSmoke:MonoBehaviour
     {

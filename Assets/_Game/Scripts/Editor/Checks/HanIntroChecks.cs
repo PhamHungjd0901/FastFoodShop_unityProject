@@ -57,6 +57,9 @@ namespace FastFoodPrototype.Editor
             day.shop.SetOpen(false);day.customers.ClearForLoad();
             var rules=day.GetComponent<GameOutcome>();var menu=day.GetComponent<GameMenuUI>();
             Check(day.saves.SavePath.StartsWith(HanIntroChecks.Folder),"Uses isolated save");
+            Check(GameBindings.Names.Keys.All(GameBindings.Defaults().ContainsKey),"Every configurable action has a default on subsequent launches");
+            GameBindings.Reload();GameBindings.Reload();
+            Check(GameBindings.Snapshot().ContainsKey(GameAction.PickupNearby),"Nearby pickup binding survives repeated settings reloads");
             Check(rules.RemainingDebt==100000,"New campaign starts with $100,000 debt");
             Check(Resources.Load<HanStorySettings>("HanStorySettings"),"Story values load from editable settings asset");
             Check(rules.DailyTargetFor(1)==500&&rules.DailyTargetFor(2)==600&&rules.DailyTargetFor(10)==1400,"Daily target starts at $500 and rises $100 every day");
@@ -98,6 +101,9 @@ namespace FastFoodPrototype.Editor
             ScreenCapture.CaptureScreenshot(Path.Combine(HanIntroChecks.Folder,"04_Title.png"));yield return new WaitForSecondsRealtime(.5f);
             intro.Skip();yield return null;
             Check(GameMenuUI.IsOpen&&!day.GetComponent<HanStoryIntro>(),"Skipping preview returns to main menu");
+            var selected=UnityEngine.EventSystems.EventSystem.current?UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject:null;
+            Check(selected&&(selected.name=="Tiếp tục"||selected.name=="Chơi mới"),"Merged menu retains keyboard/gamepad selection");
+            Check(menu.GetComponentsInChildren<UnityEngine.UI.Button>(true).Any(b=>b.name=="Giới thiệu · Câu chuyện của Hân"),"Merged menu retains Han story preview button");
             Check(day.shop.Money==money&&day.burger.carry.transform.position==original,"Preview does not change player position or cash");
             Check(enabledRenderers.All(r=>r.enabled),"Preview restores original character renderers");
             menu.StartStoryIntro(false);intro=day.GetComponent<HanStoryIntro>();intro.Skip();yield return null;

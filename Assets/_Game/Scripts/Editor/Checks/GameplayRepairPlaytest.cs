@@ -60,7 +60,13 @@ namespace FastFoodPrototype.Editor
                 Move(station.Approach,station.WorkContact);fps.LockCursor();yield return Aim(station.WorkContact);
                 fps.UnlockCursor();yield return Frame();
                 Check(interaction.Target==station&&!string.IsNullOrEmpty(fps.GetComponent<ContextInteractionHint>().CurrentHint),"Nearby interaction hint works before opening settings, even with cursor unlocked");
-                Check(GameBindings.Defaults()[GameAction.Interact].key==Key.E,"Default interaction is E");
+                var defaults=GameBindings.Defaults();
+                Check(defaults[GameAction.Interact].key==Key.E&&defaults[GameAction.DropItem].key==Key.G&&defaults[GameAction.PickupNearby].key==Key.F,"E interacts, G drops, and F picks nearby items");
+                Check(defaults[GameAction.StowItem].key==Key.Q&&defaults[GameAction.ContextAction].key==Key.Y&&defaults[GameAction.UseBicycle].key==Key.N,"Q stores items; F has no contextual or bicycle binding conflict");
+                Check(defaults.Where(pair=>pair.Key!=GameAction.StowItem).All(pair=>!pair.Value.Same(defaults[GameAction.StowItem])),"Q is not shared with another default action");
+                Check(defaults[GameAction.Crawl].key==Key.C&&defaults[GameAction.Roll].key==Key.C&&defaults[GameAction.Roll].shift,"C crouches and Shift + C rolls");
+                Check(defaults[GameAction.Narrow].key==Key.LeftShift&&defaults[GameAction.Map].key==Key.M&&defaults[GameAction.StaffBoard].key==Key.Tab,"Shift traverses narrow passages, M opens map, and Tab opens assigned tasks");
+                Check(defaults[GameAction.RotateHalf].key!=defaults[GameAction.DropItem].key&&defaults[GameAction.BuildView].key==Key.F3,"Drop does not conflict with build rotation; F3 changes camera view");
                 Check(GameObject.Find("Settings launcher"),"Visible Settings button exists");
                 yield return KeyTap(Key.Enter);Check(ControlsMenu.IsOpen,"Enter still opens settings");yield return KeyTap(Key.Enter);Check(!ControlsMenu.IsOpen,"Enter still closes settings");yield return Frame();
                 fps.LockCursor();
@@ -68,7 +74,7 @@ namespace FastFoodPrototype.Editor
                 InputSystem.QueueStateEvent(mouse,new MouseState().WithButton(MouseButton.Right));yield return Frame();InputSystem.QueueStateEvent(mouse,new MouseState());yield return Frame();Check(!door.IsOpen,"Right click does not open doors");
                 var item=day.inventory.StoredSlots.First(s=>s.item.canCut&&!s.reserved);if(item.fridge)item.fridge.SetOpen(true);
                 Check(carry.Take(item),"Can take real ingredient");var ingredient=carry.Held;int units=ingredient.units;
-                Check(PlayerInventory.Current.Stow()&&!carry.Held&&PlayerInventory.Current.Contains(ingredient),"Inventory stows stock and frees hands");
+                yield return KeyTap(Key.Q);Check(!carry.Held&&PlayerInventory.Current.Contains(ingredient),"Q stores stock in inventory and frees hands");
                 var snapshot=day.saves.Capture();Check(snapshot.inventory.stocks.Contains(PersistIdentity.Id(ingredient)),"Save captures stored ingredient identity");
                 day.saves.Save("Inventory test");Check(day.saves.Load(),"Inventory save reloads");yield return Frame();
                 Check(PlayerInventory.Current.items.Count==1&&PlayerInventory.Current.items[0].units==units,"Inventory survives reload with exact quantity");
@@ -107,7 +113,7 @@ namespace FastFoodPrototype.Editor
                 var light=Object.FindFirstObjectByType<IUHFlashlight>();third.Equip(light);yield return new WaitForSeconds(.3f);yield return Frame();Check(Vector3.Distance(light.transform.position,contact.GripPoint(false))<.035f,"Flashlight is seated in palm");Capture(fps.gameObject,"Flashlight");PlayerInventory.Current.Stow();
                 day.saves.Save("Tool inventory test");Check(PlayerInventory.Current.Equip(0)&&third.HasHandTool,"Inventory equips stored flashlight");day.saves.Load();yield return Frame();
                 Check(PlayerInventory.Current.Count==1&&!third.HasHandTool,"Reloading stored flashlight clears previously equipped reference");Check(PlayerInventory.Current.Equip(0)&&third.HasHandTool,"Flashlight remains usable after inventory save reload");PlayerInventory.Current.Stow();
-                yield return KeyTap(Key.I);Check(PlayerInventory.IsOpen&&!fps.CanControl,"I opens inventory and blocks movement");yield return KeyTap(Key.I);Check(!PlayerInventory.IsOpen&&fps.CanControl,"I closes inventory and restores movement");
+                yield return KeyTap(Key.B);Check(PlayerInventory.IsOpen&&!fps.CanControl,"B opens inventory and blocks movement");yield return KeyTap(Key.B);Check(!PlayerInventory.IsOpen&&fps.CanControl,"B closes inventory and restores movement");
                 var cleaning=fps.GetComponent<CleaningMotion>();if(!cleaning)cleaning=fps.gameObject.AddComponent<CleaningMotion>();
                 foreach(CleaningKind kind in Enum.GetValues(typeof(CleaningKind)))
                 {
@@ -125,7 +131,7 @@ namespace FastFoodPrototype.Editor
                 var wall=GameObject.CreatePrimitive(PrimitiveType.Cube);wall.name="Repair test wall";wall.transform.position=bike.transform.position+bike.transform.forward*1.05f+Vector3.up*.8f;wall.transform.rotation=bike.transform.rotation;wall.transform.localScale=new Vector3(3,2,.2f);Physics.SyncTransforms();
                 Keys(Key.W);yield return new WaitForSeconds(1);Check(Mathf.Abs(bike.CurrentSpeed)<.1f,"Bicycle stops before hitting the wall");at=bike.transform.position;Keys(Key.S);yield return new WaitForSeconds(1);Check(Vector3.Dot(bike.transform.position-at,bike.transform.forward)<-.25f,"S backs bicycle out from the wall");Keys();Destroy(wall);yield return new WaitForSeconds(.4f);
                 Check(bike.TryDismount(),"Can dismount after reversing");
-                Move(new Vector3(254,.15f,250),new Vector3(254,.15f,260));fps.LockCursor();Keys(Key.LeftCtrl,Key.W);yield return new WaitForSeconds(.7f);Keys(Key.LeftCtrl);yield return new WaitForSeconds(.6f);float cameraY=third.followCamera.transform.position.y;yield return new WaitForSeconds(.6f);Check(Mathf.Abs(third.followCamera.transform.position.y-cameraY)<.08f,"Crawl camera stays at stable height when movement stops");Keys();
+                Move(new Vector3(254,.15f,250),new Vector3(254,.15f,260));fps.LockCursor();Keys(Key.C,Key.W);yield return new WaitForSeconds(.7f);Keys(Key.C);yield return new WaitForSeconds(.6f);float cameraY=third.followCamera.transform.position.y;yield return new WaitForSeconds(.6f);Check(Mathf.Abs(third.followCamera.transform.position.y-cameraY)<.08f,"Crawl camera stays at stable height when movement stops");Keys();
                 var traffic=Object.FindFirstObjectByType<TownMotorbikes>();Check(traffic&&traffic.MaximumWheelSteering>5,"NPC motorbike front wheels visibly steer on route corners");
                 day.tasks.Restore(null);Check(day.tasks.staff.All(s=>s.role==s.openingRole),"Missing old staff save restores scene-assigned opening roles");
                 var cleaner=day.tasks.staff.First(s=>s.displayName=="Lan");var spot=day.tasks.cleaning.First(s=>s.gameObject.activeInHierarchy);

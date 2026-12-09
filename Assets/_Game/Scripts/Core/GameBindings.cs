@@ -15,7 +15,7 @@ namespace FastFoodPrototype
         BuildView, BuildMenu, RotateCW, RotateCCW, RotateHalf,
         StaffBoard, Sleep, Voice, GainUp, GainDown, ToggleShop, Demolish, Undo, Cancel,
         Shape1, Shape2, Shape3, Shape4, Shape5, Shape6, Shape7, Shape8, Shape9,
-        UseBicycle, Inventory, StowItem, Drink, StockOverview, DropItem, Map
+        UseBicycle, Inventory, StowItem, Drink, StockOverview, DropItem, Map, PickupNearby
     }
 
     [Serializable]
@@ -87,6 +87,7 @@ namespace FastFoodPrototype
         {
             {GameAction.UseBicycle,"Lên / xuống xe đạp (đứng gần xe)"},
             {GameAction.Inventory,"Mở / đóng túi đồ"},{GameAction.StowItem,"Cất đồ đang cầm vào túi"},{GameAction.Drink,"Uống ly nước đang cầm"},
+            {GameAction.PickupNearby,"Nhặt vật phẩm gần nhất vào túi"},
             {GameAction.StockOverview,"Xem nguyên liệu và số lượng trong quán"},{GameAction.DropItem,"Thả vật phẩm đang cầm"},
             {GameAction.Map,"Mở / đóng bản đồ khu phố"},
             {GameAction.Forward,"Đi tới / leo lên thang / đạp xe"},{GameAction.Backward,"Đi lùi / xuống thang / phanh xe"},
@@ -107,19 +108,20 @@ namespace FastFoodPrototype
         };
         public static Dictionary<GameAction, GameBinding> Defaults() => new Dictionary<GameAction, GameBinding>
         {
-            {GameAction.UseBicycle,new GameBinding(Key.F)},
-            {GameAction.Inventory,new GameBinding(Key.B)}, {GameAction.StowItem,new GameBinding(Key.I)}, {GameAction.Drink,new GameBinding(Key.U)},
-            {GameAction.StockOverview,new GameBinding(Key.C)}, {GameAction.DropItem,new GameBinding(Key.G)}, {GameAction.Map,new GameBinding(Key.M)},
+            {GameAction.UseBicycle,new GameBinding(Key.N)},
+            {GameAction.PickupNearby,new GameBinding(Key.F)},
+            {GameAction.Inventory,new GameBinding(Key.B)}, {GameAction.StowItem,new GameBinding(Key.Q)}, {GameAction.Drink,new GameBinding(Key.U)},
+            {GameAction.StockOverview,new GameBinding(Key.K)}, {GameAction.DropItem,new GameBinding(Key.G)}, {GameAction.Map,new GameBinding(Key.M)},
             {GameAction.Forward,new GameBinding(Key.W)}, {GameAction.Backward,new GameBinding(Key.S)},
             {GameAction.Left,new GameBinding(Key.A)}, {GameAction.Right,new GameBinding(Key.D)},
-            {GameAction.Run,new GameBinding(Key.LeftShift)}, {GameAction.Crawl,new GameBinding(Key.LeftCtrl)},
-            {GameAction.Narrow,new GameBinding(Key.LeftAlt)}, {GameAction.Roll,new GameBinding(Key.W,true,true)},
+            {GameAction.Run,new GameBinding(Key.LeftShift)}, {GameAction.Crawl,new GameBinding(Key.C)},
+            {GameAction.Narrow,new GameBinding(Key.LeftShift)}, {GameAction.Roll,new GameBinding(Key.C,shift:true)},
             {GameAction.Push,new GameBinding(Key.W,shift:true,mouse:1)}, {GameAction.Interact,new GameBinding(Key.E)},
             {GameAction.Primary,new GameBinding(Key.None,mouse:1)}, {GameAction.Secondary,new GameBinding(Key.None,mouse:2)},
-            {GameAction.ContextAction,new GameBinding(Key.F)},
-            {GameAction.BuildView,new GameBinding(Key.Tab)}, {GameAction.BuildMenu,new GameBinding(Key.Tab,shift:true)},
-            {GameAction.RotateCW,new GameBinding(Key.R)}, {GameAction.RotateCCW,new GameBinding(Key.T)}, {GameAction.RotateHalf,new GameBinding(Key.G)},
-            {GameAction.StaffBoard,new GameBinding(Key.V,shift:true)}, {GameAction.Sleep,new GameBinding(Key.F,shift:true)},
+            {GameAction.ContextAction,new GameBinding(Key.Y)},
+            {GameAction.BuildView,new GameBinding(Key.F3)}, {GameAction.BuildMenu,new GameBinding(Key.Tab,shift:true)},
+            {GameAction.RotateCW,new GameBinding(Key.R)}, {GameAction.RotateCCW,new GameBinding(Key.T)}, {GameAction.RotateHalf,new GameBinding(Key.H)},
+            {GameAction.StaffBoard,new GameBinding(Key.Tab)}, {GameAction.Sleep,new GameBinding(Key.F,shift:true)},
             {GameAction.Voice,new GameBinding(Key.V)}, {GameAction.GainUp,new GameBinding(Key.PageUp)}, {GameAction.GainDown,new GameBinding(Key.PageDown)},
             {GameAction.ToggleShop,new GameBinding(Key.O)}, {GameAction.Demolish,new GameBinding(Key.X)}, {GameAction.Undo,new GameBinding(Key.Z)}, {GameAction.Cancel,new GameBinding(Key.Escape)},
             {GameAction.Shape1,new GameBinding(Key.Digit1)}, {GameAction.Shape2,new GameBinding(Key.Digit2)}, {GameAction.Shape3,new GameBinding(Key.Digit3)},
@@ -135,12 +137,43 @@ namespace FastFoodPrototype
                 var data = JsonUtility.FromJson<SaveData>(PlayerPrefs.GetString(PreferenceKey, ""));
                 if (data?.entries != null) foreach (var e in data.entries)
                     if (active.ContainsKey(e.action) && Valid(e.binding)) active[e.action] = e.binding;
+                // Move untouched legacy defaults to the revised control layout without
+                // overwriting player remaps.
+                if (PlayerPrefs.GetInt(PreferenceKey + ".ControlMigration", 0) == 0)
+                {
+                    var old = new Dictionary<GameAction, GameBinding> {
+                        {GameAction.StockOverview,new GameBinding(Key.C)}, {GameAction.Crawl,new GameBinding(Key.LeftCtrl)},
+                        {GameAction.Narrow,new GameBinding(Key.LeftAlt)}, {GameAction.Roll,new GameBinding(Key.W,true,true)},
+                        {GameAction.BuildView,new GameBinding(Key.Tab)}, {GameAction.StaffBoard,new GameBinding(Key.V,shift:true)},
+                        {GameAction.RotateHalf,new GameBinding(Key.G)} };
+                    var defaults = Defaults();
+                    foreach (var pair in old) if (active[pair.Key].Same(pair.Value)) active[pair.Key] = defaults[pair.Key];
+                    PlayerPrefs.SetInt(PreferenceKey + ".ControlMigration", 1);
+                    PlayerPrefs.SetString(PreferenceKey, JsonUtility.ToJson(new SaveData { entries = active.Select(e => new Entry { action=e.Key, binding=e.Value }).ToArray() }));
+                    PlayerPrefs.Save();
+                }
                 // Migrate the old default pair while retaining custom bindings.
                 if (PlayerPrefs.GetInt(PreferenceKey + ".InventoryMigration", 0) == 0)
                 {
                     if (data?.entries != null && active[GameAction.Inventory].Same(new GameBinding(Key.I)) && active[GameAction.StowItem].Same(new GameBinding(Key.B)))
                     { active[GameAction.Inventory] = new GameBinding(Key.B); active[GameAction.StowItem] = new GameBinding(Key.I); }
                     PlayerPrefs.SetInt(PreferenceKey + ".InventoryMigration", 1);
+                    PlayerPrefs.SetString(PreferenceKey, JsonUtility.ToJson(new SaveData { entries = active.Select(e => new Entry { action=e.Key, binding=e.Value }).ToArray() }));
+                    PlayerPrefs.Save();
+                }
+                if (PlayerPrefs.GetInt(PreferenceKey + ".StowQMigration", 0) == 0)
+                {
+                    if (active[GameAction.StowItem].Same(new GameBinding(Key.I))) active[GameAction.StowItem] = new GameBinding(Key.Q);
+                    PlayerPrefs.SetInt(PreferenceKey + ".StowQMigration", 1);
+                    PlayerPrefs.SetString(PreferenceKey, JsonUtility.ToJson(new SaveData { entries = active.Select(e => new Entry { action=e.Key, binding=e.Value }).ToArray() }));
+                    PlayerPrefs.Save();
+                }
+                if (PlayerPrefs.GetInt(PreferenceKey + ".PickupActionMigration", 0) == 0)
+                {
+                    if (active[GameAction.ContextAction].Same(new GameBinding(Key.F))) active[GameAction.ContextAction] = new GameBinding(Key.Y);
+                    if (active[GameAction.UseBicycle].Same(new GameBinding(Key.F))) active[GameAction.UseBicycle] = new GameBinding(Key.N);
+                    active[GameAction.PickupNearby] = new GameBinding(Key.F);
+                    PlayerPrefs.SetInt(PreferenceKey + ".PickupActionMigration", 1);
                     PlayerPrefs.SetString(PreferenceKey, JsonUtility.ToJson(new SaveData { entries = active.Select(e => new Entry { action=e.Key, binding=e.Value }).ToArray() }));
                     PlayerPrefs.Save();
                 }
@@ -155,7 +188,10 @@ namespace FastFoodPrototype
         {
             if (Names.Keys.Any(a => !bindings.ContainsKey(a) || !Valid(bindings[a]))) throw new ArgumentException("Có phím không hợp lệ.");
             active = new Dictionary<GameAction, GameBinding>(bindings);
+            PlayerPrefs.SetInt(PreferenceKey + ".ControlMigration", 1);
             PlayerPrefs.SetInt(PreferenceKey + ".InventoryMigration", 1);
+            PlayerPrefs.SetInt(PreferenceKey + ".StowQMigration", 1);
+            PlayerPrefs.SetInt(PreferenceKey + ".PickupActionMigration", 1);
             PlayerPrefs.SetString(PreferenceKey, JsonUtility.ToJson(new SaveData { entries = active.Select(e => new Entry { action=e.Key, binding=e.Value }).ToArray() }));
             PlayerPrefs.Save();
         }
@@ -164,13 +200,13 @@ namespace FastFoodPrototype
         // so the labels continue to match the player's saved settings.
         static readonly Dictionary<string, GameAction> HintActions = new Dictionary<string, GameAction>(StringComparer.OrdinalIgnoreCase)
         {
-            {"Ctrl + Shift + W",GameAction.Roll},{"Shift + W + chuột trái",GameAction.Push},
+            {"Shift + C",GameAction.Roll},{"Shift + W + chuột trái",GameAction.Push},
             {"Shift + Tab",GameAction.BuildMenu},{"Shift + V",GameAction.StaffBoard},{"Shift + F",GameAction.Sleep},
             {"Chuột trái",GameAction.Primary},{"Chuột phải",GameAction.Secondary},
             {"W",GameAction.Forward},{"S",GameAction.Backward},{"A",GameAction.Left},{"D",GameAction.Right},
-            {"Ctrl",GameAction.Crawl},{"Shift",GameAction.Run},{"Alt",GameAction.Narrow},
-            {"E",GameAction.Interact},{"F",GameAction.ContextAction},{"TAB",GameAction.BuildView},
-            {"R",GameAction.RotateCW},{"T",GameAction.RotateCCW},{"G",GameAction.RotateHalf},{"V",GameAction.Voice},
+            {"C",GameAction.Crawl},{"Shift",GameAction.Run},
+            {"E",GameAction.Interact},{"F",GameAction.PickupNearby},{"Y",GameAction.ContextAction},{"F3",GameAction.BuildView},{"TAB",GameAction.StaffBoard},
+            {"R",GameAction.RotateCW},{"T",GameAction.RotateCCW},{"H",GameAction.RotateHalf},{"G",GameAction.DropItem},{"V",GameAction.Voice},
             {"O",GameAction.ToggleShop},{"X",GameAction.Demolish},{"Z",GameAction.Undo},{"Esc",GameAction.Cancel},
             {"PgUp",GameAction.GainUp},{"PgDn",GameAction.GainDown}
         };
@@ -182,6 +218,35 @@ namespace FastFoodPrototype
         public static bool Held(GameAction a) { EnsureLoaded(); return !ControlsMenu.BlocksGameplay && !Consumed(a) && active[a].Held(Extra(a)); }
         public static bool Pressed(GameAction a) { EnsureLoaded(); return !ControlsMenu.BlocksGameplay && !Consumed(a) && active[a].Pressed(Extra(a)); }
         public static bool Released(GameAction a) { EnsureLoaded(); return !ControlsMenu.BlocksGameplay && active[a].Released(); }
-        public static Vector2 Movement => new Vector2((Held(GameAction.Right)?1:0)-(Held(GameAction.Left)?1:0),(Held(GameAction.Forward)?1:0)-(Held(GameAction.Backward)?1:0));
+        public static Vector2 Movement
+        {
+            get
+            {
+                Vector2 best = new Vector2((Held(GameAction.Right)?1:0)-(Held(GameAction.Left)?1:0),
+                    (Held(GameAction.Forward)?1:0)-(Held(GameAction.Backward)?1:0));
+                var keyboard = Keyboard.current;
+                if (keyboard != null)
+                {
+                    Vector2 arrows = new Vector2((keyboard.rightArrowKey.isPressed?1:0)-(keyboard.leftArrowKey.isPressed?1:0),
+                        (keyboard.upArrowKey.isPressed?1:0)-(keyboard.downArrowKey.isPressed?1:0));
+                    if (arrows.sqrMagnitude > best.sqrMagnitude) best = arrows;
+                }
+                var gamepad = Gamepad.current;
+                if (gamepad != null)
+                {
+                    Vector2 stick = gamepad.leftStick.ReadValue();
+                    Vector2 dpad = gamepad.dpad.ReadValue();
+                    if (dpad.sqrMagnitude > stick.sqrMagnitude) stick = dpad;
+                    if (stick.sqrMagnitude > best.sqrMagnitude) best = stick;
+                }
+                var joystick = Joystick.current;
+                if (joystick != null)
+                {
+                    Vector2 stick = joystick.stick.ReadValue();
+                    if (stick.sqrMagnitude > best.sqrMagnitude) best = stick;
+                }
+                return Vector2.ClampMagnitude(best, 1f);
+            }
+        }
     }
 }
