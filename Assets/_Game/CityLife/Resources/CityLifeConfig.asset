@@ -31,3 +31,5 @@ MonoBehaviour:
   threatClip: {fileID: 7400000, guid: 3adc5ed28ed43934f92ed2d9a06d5d34, type: 2}
   walkingController: {fileID: 9100000, guid: 035023331dbb59f40832fd4d54e4957e, type: 2}
   customerMotions: {fileID: 11400000, guid: 928d17d4e0aa87c428fd471c7d49fe7c, type: 2}
+  policeAvatar: {fileID: 9000000, guid: 6b00d3c357b2cd944a22c7c98ae349f3, type: 3}
+  arrestClip: {fileID: 7400000, guid: b915795c427793d4e823ed729b134028, type: 2}
