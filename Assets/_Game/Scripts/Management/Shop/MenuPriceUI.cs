@@ -67,7 +67,8 @@ namespace FastFoodPrototype
         void Build()
         {
             var screen = computer.panel.transform;
-            openButton = MakeButton("Menu prices", screen, new Vector2(725, -78), new Vector2(375, 42), "BẢNG GIÁ MÓN", () => { if (IsOpen) Close(); else Open(); }, new Color(.45f, .27f, .08f));
+            openButton = MakeButton("Menu prices", screen, new Vector2(966, -78), new Vector2(132, 42), "BẢNG GIÁ MÓN", () => { if (IsOpen) Close(); else Open(); }, new Color(.45f, .27f, .08f));
+            openButton.GetComponentInChildren<TMP_Text>().fontSize = 15; // nằm cuối hàng tab của cửa hàng (ComputerStore)
             var p = Rect("Menu price page", screen, new Vector2(28, -128), new Vector2(1074, 595)); page = p.gameObject;
             p.gameObject.AddComponent<Image>().color = new Color(.06f, .09f, .11f, 1); // nền đặc: chặn bấm nhầm vào danh sách hàng phía dưới
             Text("Title", p, new Vector2(20, -12), new Vector2(700, 40), "BẢNG GIÁ MÓN BÁN", 28);

@@ -29,6 +29,7 @@ namespace FastFoodPrototype
         public CityLifeSave cityLife;
         public OutcomeSave outcome;
         public int[] menuPrices;
+        public string[] storeOwned;
     }
     public sealed class SceneSave : MonoBehaviour
     {
@@ -114,7 +115,7 @@ namespace FastFoodPrototype
             data.bicycles=All<BicycleRide>().Select(b=>b.Capture()).ToArray();
             if(PlayerInventory.Current)data.inventory=PlayerInventory.Current.Capture();
             var city=day.GetComponent<CityLifeController>();if(city)data.cityLife=city.Capture();
-            data.outcome = GetComponent<GameOutcome>()?.Capture();data.menuPrices=MenuPrices.Capture();
+            data.outcome = GetComponent<GameOutcome>()?.Capture();data.menuPrices=MenuPrices.Capture();data.storeOwned=ComputerStore.Owned.ToArray();
             if(BicycleRide.Active){data.player=BicycleRide.Active.SavedPlayerPosition;data.playerRotation=BicycleRide.Active.transform.rotation;}
             return data;
         }
@@ -141,6 +142,7 @@ namespace FastFoodPrototype
         }
         void Apply(DaySaveData data)
         {
+            ComputerStore.RestoreBikes(data.bicycles);
             foreach(var bike in All<BicycleRide>())
             {
                 var saved=data.bicycles?.FirstOrDefault(b=>b.id==bike.saveId);
@@ -157,7 +159,7 @@ namespace FastFoodPrototype
             var map=Map();
             foreach(var item in data.layout.Where(x=>x.spawned))
             {
-                int index=Array.FindIndex(day.delivery.catalogue.products,p=>p.id==item.product);if(index<0)continue;
+                int index=Array.FindIndex(day.delivery.catalogue.products,p=>p.id==item.product);if(index<0){var store=ComputerStore.Rebuild(item.product);if(store)store.GetComponent<PersistIdentity>().id=item.id;continue;}
                 var go=Instantiate(day.delivery.catalogue.products[index].equipment.gameObject);Register(go,index);go.GetComponent<PersistIdentity>().id=item.id;
                 int n=0;foreach(var slot in go.GetComponentsInChildren<StockSlot>(true))slot.GetComponent<PersistIdentity>().id=item.id+"/slot/"+n++;
                 n=0;foreach(var a in go.GetComponentsInChildren<KitchenAppliance>(true))a.GetComponent<PersistIdentity>().id=item.id+"/appliance/"+n++;
@@ -202,7 +204,7 @@ namespace FastFoodPrototype
             if(MealService.Current)MealService.Current.Restore(data.meals);
             if(PlayerInventory.Current)PlayerInventory.Current.Restore(data.inventory);
             var city=day.GetComponent<CityLifeController>();if(city)city.Restore(data.cityLife);
-            GetComponent<GameOutcome>()?.Restore(data.outcome);MenuPrices.Set(data.menuPrices);
+            GetComponent<GameOutcome>()?.Restore(data.outcome);MenuPrices.Set(data.menuPrices);ComputerStore.RestoreOwned(data.storeOwned);
         }
     }
 }

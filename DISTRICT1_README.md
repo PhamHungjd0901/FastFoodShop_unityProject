@@ -143,10 +143,23 @@ Khi vào Quận 1, chọn **Chơi mới** hoặc **Tiếp tục**. Bấm **Esc**
 
 Quán xét kết quả lúc 06:00 kết thúc mỗi ngày, kể cả khi ngủ. Quán trả nợ cũ trước, sau đó trả phí ngày hiện tại.
 
-- **Thắng** khi còn ít nhất **$10.000**, hài lòng từ **60%**, nợ bằng **$0**, chậm nhất cuối ngày **20**.
+- **Thắng** khi còn ít nhất **$5.000**, hài lòng từ **60%**, nợ bằng **$0**, chậm nhất cuối ngày **5** (vốn đầu $2.500; xem lý do chọn mức này ở đầu `GameOutcome.cs`).
 - **Phá sản** khi còn nợ **3** cuối ngày liên tiếp. **Mất uy tín** khi hài lòng dưới **20%** trong **2** cuối ngày liên tiếp. Chuỗi được đặt lại khi quán phục hồi.
-- **Hết hạn** nếu cuối ngày 20 vẫn chưa đạt mục tiêu. Sau khi thắng, chọn **Chơi tiếp (không giới hạn)** để bỏ thời hạn. Nợ và uy tín vẫn được xét.
+- **Hết hạn** nếu cuối ngày 5 vẫn chưa đạt mục tiêu. Sau khi thắng, chọn **Chơi tiếp (không giới hạn)** để bỏ thời hạn. Nợ và uy tín vẫn được xét.
 
 Trong Play Mode, chọn đối tượng có **ShopDay → GameOutcome** trong Inspector để thử các ngưỡng. Muốn đổi mặc định cho các ván sau, chỉnh các trường được đánh dấu `SerializeField` trong `GameOutcome.cs`.
 
 Game tự lưu cuối ngày và cho lưu giữa ngày ở menu tạm dừng. File `RestaurantStage4/slot1.json` lưu cả kết quả, số ngày vi phạm liên tiếp và chế độ không giới hạn. Bản lưu cũ thiếu phần kết quả bắt đầu với hai bộ đếm bằng 0. Ván đã kết thúc sẽ khóa **Tiếp tục**. Sau khi thua, có thể tải lại nếu bản `.bak` thuộc Quận 1 và được lưu trước khi thua.
+
+## Nhân viên, cảnh sát, giá bán và cửa hàng trên máy tính
+
+- **Tuyển và lương:** tuyển một nhân viên mất **$150**, mỗi người được trả **$15/ngày** lúc 06:00 cùng chi phí cố định (thiếu tiền thì thành nợ). Bảng phân công có nút **Sa thải** (bấm 2 lần để xác nhận, quán luôn giữ ít nhất 1 người). Số nhân viên và lương được lưu cùng bản lưu.
+- **Cảnh sát:** sĩ quan và tài xế dùng rig SWAT với hoạt ảnh đứng / đi bộ; khi bắt Punk thì sĩ quan quay về phía Punk và chơi động tác khống chế (`CityLifeConfig.arrestClip`).
+- **Bảng giá món** (nút **BẢNG GIÁ MÓN** trên máy tính): chỉnh giá burger / khoai / nước (mặc định $42 / $18 / $12, từ $1 đến $150). Chỉ áp dụng khi quán **đóng** và không còn khách. Bán đắt thì ít khách hơn, bán rẻ thì đông hơn. Giá mới dùng cho tính tiền, giao tận nơi, phiếu order và được lưu.
+- **Cửa hàng nhiều tab** trên máy tính quán (`ComputerStore.cs`, danh mục `Resources/StoreCatalog.asset`), mỗi món có tên, giá và nút **MUA**. Bấm mua là trừ tiền quán ngay, thiếu tiền thì nút bị khoá:
+  - **Nguyên liệu:** giỏ hàng xe tải như cũ (giờ chỉ còn nguyên liệu).
+  - **Vật liệu xây:** gạch, gỗ, bê tông, đá, kính vào túi xây dựng.
+  - **Thiết bị quán:** dĩa ($15), khay ($20), dao ($35), ghế đẩu ($40), ghế ($55), bàn ($110), cùng thiết bị bếp $250–600. Hàng giao ngay ra 3 ô nhận hàng ở sân sau; khi hết ô thì không mua được. Đóng quán rồi **giữ F** để mang vào và đặt trong quán.
+  - **Xe:** xe đạp giao hàng ($800) và xe đạp thể thao ($1.200, nhanh hơn ~30%), đậu ngay trước cửa quán, lại gần bấm E để lên xe.
+  - **Đồ nhân vật:** giày chạy bộ ($90, nhanh hơn 15%), ba lô lớn ($120, thêm 4 ô túi đồ).
+  - Đồ trang bị, xe và đồ nhân vật đã mua đều được lưu và tải lại. Mô hình bàn ghế / dĩa / khay dùng shader Standard nên được đổi sang URP Lit lúc dựng, không sửa asset gốc.
