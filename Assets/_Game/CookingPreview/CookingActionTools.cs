@@ -8,6 +8,8 @@ namespace FastFoodPrototype
         public Transform pan,wok,knife,board,vegetables,meat,fries,spatula,shaker,bottle,mixingCup,blender,washTub;
         public Transform[] all;
         public LineRenderer liquid;
+        // Optional cinematic contact; normal gameplay keeps using its existing station.
+        public Transform workPointOverride;
         CookingTestAction action;
         Vector3 firstRight;
         bool measured;
@@ -16,7 +18,7 @@ namespace FastFoodPrototype
         public Vector3 ToolTipGoal {get;private set;}
         public Vector3 LeftGripGoal {get;private set;}
         Transform Root=>contact.npc?contact.npc.transform:contact.actor.transform;
-        public Vector3 WorkPoint=>contact.npc&&contact.npc.HasWorkContact?contact.npc.WorkContact:
+        public Vector3 WorkPoint=>workPointOverride?workPointOverride.position:contact.npc&&contact.npc.HasWorkContact?contact.npc.WorkContact:
             Root.TransformPoint(action==CookingTestAction.Grilling||action==CookingTestAction.Pan||action==CookingTestAction.Wok?new Vector3(0,1.20f,.56f):new Vector3(0,1,.45f));
         public void Prepare(CookingTestAction value)
         {

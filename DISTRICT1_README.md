@@ -141,12 +141,14 @@ Nguồn: sketchfab.com. Giấy phép: creativecommons.org/licenses/by/4.0/
 
 Khi vào Quận 1, chọn **Chơi mới** hoặc **Tiếp tục**. Bấm **Esc** hoặc **MENU [Esc]** để tạm dừng, lưu, chỉnh điều khiển hoặc về menu chính. Chơi mới có bản lưu sẽ hỏi trước khi xóa. Khi về menu chính, có thể lưu hoặc bỏ thay đổi từ lần lưu gần nhất.
 
-Quán xét kết quả lúc 06:00 kết thúc mỗi ngày, kể cả khi ngủ. Quán trả nợ cũ trước, sau đó trả phí ngày hiện tại.
+Chọn **Chơi mới** để xem intro 60 giây về **Hân** và khoản nợ **$100.000**. Intro có cảnh quán, nấu ăn, phục vụ và Punk; dùng phụ đề tiếng Việt, nhạc nền và hiệu ứng âm thanh được tạo trong game, chưa có lồng tiếng. Bấm **Bỏ qua [Esc]** để vào chơi. **Giới thiệu · Câu chuyện của Hân** ở menu chính cho xem lại; xem lại hoặc bỏ qua không thay đổi tiền và vị trí nhân vật. Các actor, camera và dụng cụ trong intro là bản sao tạm, được dọn khi kết thúc.
 
-- **Thắng** khi còn ít nhất **$10.000**, hài lòng từ **60%**, nợ bằng **$0**, chậm nhất cuối ngày **20**.
-- **Phá sản** khi còn nợ **3** cuối ngày liên tiếp. **Mất uy tín** khi hài lòng dưới **20%** trong **2** cuối ngày liên tiếp. Chuỗi được đặt lại khi quán phục hồi.
-- **Hết hạn** nếu cuối ngày 20 vẫn chưa đạt mục tiêu. Sau khi thắng, chọn **Chơi tiếp (không giới hạn)** để bỏ thời hạn. Nợ và uy tín vẫn được xét.
+Quán xét kết quả lúc 06:00 kết thúc mỗi ngày, kể cả khi ngủ. Quán thanh toán khoản chi vận hành còn thiếu và phí ngày hiện tại trước, rồi dùng lợi nhuận dương để trả khoản vay của Hân, giữ lại ít nhất $500 vốn vận hành. Khoản vay cốt truyện được lưu riêng với tiền phí vận hành quá hạn.
 
-Trong Play Mode, chọn đối tượng có **ShopDay → GameOutcome** trong Inspector để thử các ngưỡng. Muốn đổi mặc định cho các ván sau, chỉnh các trường được đánh dấu `SerializeField` trong `GameOutcome.cs`.
+- **Mục tiêu lợi nhuận mỗi ngày**: ngày 1 **$500**, ngày 2 **$600**, ngày 3 **$700**; mỗi ngày tăng **$100**. HUD dự trù phí cuối ngày khi tính tiến độ. Đạt mục tiêu mới được ngủ để kết ngày sớm. Đồng hồ vẫn sang ngày bình thường; nếu chưa đạt sẽ ghi cảnh báo và kết quả vào báo cáo.
+- **Thắng** khi trả hết khoản vay **$100.000**, hài lòng từ **60%** và không thiếu phí vận hành. Không còn hạn 20 ngày của luật cũ. Trả nợ không trừ hai lần khi xử lý lại cùng một ngày.
+- **Phá sản** khi thiếu phí vận hành **3** cuối ngày liên tiếp. **Mất uy tín** khi hài lòng dưới **20%** trong **2** cuối ngày liên tiếp. Chuỗi được đặt lại khi quán phục hồi. Sau khi thắng có thể **Chơi tiếp (không giới hạn)**.
+
+Chỉnh số nợ, target ngày đầu, mức tăng target và vốn giữ lại tại **Assets/_Game/Story/Resources/HanStorySettings.asset** trong Inspector, ngoài Play Mode để lưu cấu hình cho các ván sau. Logic ở `Scripts/Management/Shop/GameOutcome.cs`; intro và menu ở `Scripts/UI/Menu`. Chạy **Fast Food Prototype → Checks → Han Intro and Story Targets** để kiểm thử bằng save riêng.
 
 Game tự lưu cuối ngày và cho lưu giữa ngày ở menu tạm dừng. File `RestaurantStage4/slot1.json` lưu cả kết quả, số ngày vi phạm liên tiếp và chế độ không giới hạn. Bản lưu cũ thiếu phần kết quả bắt đầu với hai bộ đếm bằng 0. Ván đã kết thúc sẽ khóa **Tiếp tục**. Sau khi thua, có thể tải lại nếu bản `.bak` thuộc Quận 1 và được lưu trước khi thua.

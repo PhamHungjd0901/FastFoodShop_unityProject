@@ -11,11 +11,14 @@ namespace FastFoodPrototype
         public PrototypeHUD hud;
         public Stage4UI businessUI;
         GameOutcome outcome;
+        ReputationHUD reputationUI;
         void Start() { if (day) outcome = day.GetComponent<GameOutcome>(); Apply(); }
         void LateUpdate() => Apply();
         public void Apply()
         {
             if (!day || !hud || !businessUI) return;
+            if(!reputationUI)reputationUI=day.GetComponent<ReputationHUD>()??day.gameObject.AddComponent<ReputationHUD>();
+            reputationUI.Refresh(day.GetComponent<CustomerReputation>(),hud.modeText?hud.modeText.font:null);
             var canvas = hud.GetComponentInParent<Canvas>();
             if (canvas)
                 foreach (Transform child in canvas.transform)
@@ -36,7 +39,7 @@ namespace FastFoodPrototype
                 {
                     string color = outcome.DebtStrikes + outcome.ReputationStrikes > 0 ? "#ffac54" : "#cbe2db";
                     businessUI.dayText.text += $"\n<size=15><color={color}>{outcome.Goal}</color></size>";
-                    panel.sizeDelta = new Vector2(280, 100);
+                    panel.sizeDelta = new Vector2(280, 124);
                 }
                 businessUI.dayText.fontSize = 22;
                 businessUI.dayText.alignment = TextAlignmentOptions.MidlineLeft;

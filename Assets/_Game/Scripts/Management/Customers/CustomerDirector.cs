@@ -105,7 +105,7 @@ namespace FastFoodPrototype
             seat=null;approach=default;return false;
         }
         public void EndService()
-        { if(town)town.Clear();foreach(var a in GetComponentsInChildren<CustomerActor>())if(a){if(!a.leaving)day.missed++;a.gameObject.SetActive(false);Destroy(a.gameObject);}actors=new CustomerActor[3]; }
+        { if(town)town.Clear();foreach(var a in GetComponentsInChildren<CustomerActor>())if(a){if(!a.leaving){day.missed++;a.RecordUnservedReview();}a.gameObject.SetActive(false);Destroy(a.gameObject);}actors=new CustomerActor[3]; }
         public void ClearForLoad() { if(town)town.Clear();foreach(var a in GetComponentsInChildren<CustomerActor>())if(a){a.gameObject.SetActive(false);Destroy(a.gameObject);}actors=new CustomerActor[3]; }
         public void ReleaseCounter(CustomerActor actor){if(actor.slot>=0&&actor.slot<actors.Length&&actors[actor.slot]==actor)actors[actor.slot]=null;}
         public string GreetNearest()
