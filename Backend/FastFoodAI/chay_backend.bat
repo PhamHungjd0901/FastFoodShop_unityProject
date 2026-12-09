@@ -10,6 +10,13 @@ if not exist ".venv\Scripts\uvicorn.exe" (
     pause & exit /b 1
 )
 
+rem .env co dong AI_BASE_URL= khong phai Ollama (vd Groq) -> bo qua phan kiem tra Ollama
+findstr /b /c:"AI_BASE_URL=" .env 2>nul | findstr /v ":11434" >nul
+if not errorlevel 1 (
+    echo AI chay tren dich vu ngoai ^(Groq^), can co internet.
+    goto start
+)
+
 rem AI chay bang Ollama. Ollama trong WSL thi phai danh thuc WSL truoc.
 curl -s -o nul http://localhost:11434/api/version
 if errorlevel 1 (
@@ -25,6 +32,7 @@ if errorlevel 1 (
 )
 
 echo Ollama da chay. Cho dong "da nap san vao GPU" (~30 giay lan dau) roi moi Play Unity.
+:start
 echo Backend AI: http://127.0.0.1:8011  ^(dong cua so nay = tat backend^)
 ".venv\Scripts\uvicorn.exe" server:app --host 127.0.0.1 --port 8011
 pause
