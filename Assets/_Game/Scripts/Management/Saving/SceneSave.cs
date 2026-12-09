@@ -28,6 +28,7 @@ namespace FastFoodPrototype
         public InventoryRecord inventory;
         public CityLifeSave cityLife;
         public OutcomeSave outcome;
+        public int[] menuPrices;
     }
     public sealed class SceneSave : MonoBehaviour
     {
@@ -113,7 +114,7 @@ namespace FastFoodPrototype
             data.bicycles=All<BicycleRide>().Select(b=>b.Capture()).ToArray();
             if(PlayerInventory.Current)data.inventory=PlayerInventory.Current.Capture();
             var city=day.GetComponent<CityLifeController>();if(city)data.cityLife=city.Capture();
-            data.outcome = GetComponent<GameOutcome>()?.Capture();
+            data.outcome = GetComponent<GameOutcome>()?.Capture();data.menuPrices=MenuPrices.Capture();
             if(BicycleRide.Active){data.player=BicycleRide.Active.SavedPlayerPosition;data.playerRotation=BicycleRide.Active.transform.rotation;}
             return data;
         }
@@ -201,7 +202,7 @@ namespace FastFoodPrototype
             if(MealService.Current)MealService.Current.Restore(data.meals);
             if(PlayerInventory.Current)PlayerInventory.Current.Restore(data.inventory);
             var city=day.GetComponent<CityLifeController>();if(city)city.Restore(data.cityLife);
-            GetComponent<GameOutcome>()?.Restore(data.outcome);
+            GetComponent<GameOutcome>()?.Restore(data.outcome);MenuPrices.Set(data.menuPrices);
         }
     }
 }

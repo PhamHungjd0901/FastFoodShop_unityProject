@@ -84,7 +84,7 @@ namespace FastFoodPrototype
             if(!day.ready || !day.shop.IsOpen || day.Hour>=22 || day.Hour<6)return;
             if(CityLifeController.Current&&CityLifeController.Current.IsDisrupting)return;
             spawnClock-=Time.deltaTime;if(spawnClock>0)return;
-            var reputation=day.GetComponent<CustomerReputation>();spawnClock=reputation?reputation.NextArrivalSeconds(spawnInterval):spawnInterval*Random.Range(.8f,1.2f);
+            var reputation=day.GetComponent<CustomerReputation>();spawnClock=(reputation?reputation.NextArrivalSeconds(spawnInterval):spawnInterval*Random.Range(.8f,1.2f))/MenuPrices.DemandFactor();
             if(town&&town.isActiveAndEnabled)town.SendCustomer();else Spawn();
         }
         public CustomerActor Spawn(int desired=-1, GameObject arrivingVisual=null)

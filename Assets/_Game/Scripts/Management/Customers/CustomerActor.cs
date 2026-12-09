@@ -100,7 +100,7 @@ namespace FastFoodPrototype
             if (!collected) { AbortNavigation(); yield break; }
             saleRecorded = true;
             Review(true);
-            director.day.RecordSale(MealService.Current ? order.Price : director.burgerPrice);
+            director.day.RecordSale(MealService.Current ? order.Price : MenuPrices.Burger);
             if (RestaurantTasks.Current) RestaurantTasks.Current.Paid(this);
             leaving = true;
             bubble.Set(CustomerSpeechBubble.Mood.Happy, "Cảm ơn! Đã nhận món và thanh toán.", 0, 1, false);

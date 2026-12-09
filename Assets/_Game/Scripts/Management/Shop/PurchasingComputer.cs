@@ -29,7 +29,7 @@ namespace FastFoodPrototype
         {
             Cart = new int[catalogue.products.Length];
             for (int i = 0; i < addButtons.Length; i++) { int n = i; addButtons[i].onClick.AddListener(() => Add(n+page*addButtons.Length)); removeButtons[i].onClick.AddListener(() => Remove(n+page*addButtons.Length)); }
-            checkoutButton.onClick.AddListener(Checkout); clearButton.onClick.AddListener(Clear); closeButton.onClick.AddListener(Close); toggleButton.onClick.AddListener(() => shop.ToggleOpen());
+            MenuPriceUI.Ensure(this);checkoutButton.onClick.AddListener(Checkout); clearButton.onClick.AddListener(Clear); closeButton.onClick.AddListener(Close); toggleButton.onClick.AddListener(() => shop.ToggleOpen());
             panel.SetActive(false);
         }
         public override void Interact()
@@ -37,7 +37,7 @@ namespace FastFoodPrototype
             if (placement.IsPlacing || !carry.HandsFree) { shop.hud.Notify("Đặt đồ đang cầm xuống trước khi dùng PC."); return; }
             IsVisible = true; panel.SetActive(true); if(gameplayHUD)gameplayHUD.SetActive(false); if(statusPanel)statusPanel.SetActive(false); modes.playerController.CanControl = false; modes.playerController.UnlockCursor(); messageText.text = "Chọn hàng, kiểm tra tổng tiền rồi nhấn ĐẶT HÀNG."; Refresh();
         }
-        public void Close() { IsVisible = false; panel.SetActive(false); if(gameplayHUD)gameplayHUD.SetActive(true); if(statusPanel)statusPanel.SetActive(true); modes.playerController.CanControl = !modes.IsBuildMode; if (!modes.IsBuildMode) modes.playerController.LockCursor(); }
+        public void Close() { IsVisible = false; var prices = GetComponent<MenuPriceUI>(); if (prices) prices.Close(); panel.SetActive(false); if(gameplayHUD)gameplayHUD.SetActive(true); if(statusPanel)statusPanel.SetActive(true); modes.playerController.CanControl = !modes.IsBuildMode; if (!modes.IsBuildMode) modes.playerController.LockCursor(); }
         public void Add(int index) { if (index < 0 || index >= Cart.Length || Cart[index] >= 3 || Cart.Sum() >= 8) { messageText.text = "Tối đa 8 món/chuyến, 3 món mỗi loại."; return; } Cart[index]++; Refresh(); }
         public void Remove(int index) { if (index >= 0 && index < Cart.Length && Cart[index] > 0) Cart[index]--; Refresh(); }
         public void Clear() { System.Array.Clear(Cart, 0, Cart.Length); Refresh(); }
