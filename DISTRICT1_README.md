@@ -103,6 +103,12 @@ Bảng tạm dừng game, đóng bằng **C**, **Esc** hoặc nút **X**. Có th
 
 Kiểm thử tại **Fast Food Prototype → Staff → Run Ingredient Stock Checks**, dùng save riêng; kết quả và ảnh bảng ở `D:/CongNgheMoi/output/IngredientStatus/`.
 
+## Giao hàng tận nơi và bản đồ (phím M)
+
+Khi quán mở, khoảng 20 giây sau sẽ có đơn giao tận nơi đầu tiên; các đơn sau cách nhau 45–100 giây. Mỗi lúc chỉ có một đơn. Đơn giao tới một trong tám điểm trên vỉa hè: Chợ Bến Thành, Casino - sân tennis, Bitexco, Dinh Độc Lập, Nhà thờ Đức Bà, cổng nam công viên, Chung cư, dãy cửa hàng. Lấy túi ở **bàn GIAO HÀNG** bên phải cửa quán (**E**), chạy tới cột sáng cam ở điểm giao rồi bấm **E** để giao. Tiền nhận gồm giá món, phí ship $10 và $10 tiền boa nếu giao trong 3 phút; khoản này được tính vào doanh thu và số đơn bán (`Management/HomeDelivery.cs`). Đơn đang giao không được lưu vào save.
+
+**Chỉ đường:** minimap ở góc dưới bên trái, mũi tên trên màn hình kèm số mét còn lại, và vạch vàng trên mặt đường. Khu phố không có NavMesh (NavMesh chỉ dựng trong quán cho khách), nên đường đi đi theo lưới đường của `TownLayout`, có thể cắt qua công viên (`Management/TownRoute.cs`). **M** mở / đóng bản đồ toàn khu nhìn từ trên xuống, có người chơi (mũi tên theo hướng nhìn), quán, điểm cần tới và đường đi; **Esc** cũng đóng bản đồ (`UI/CityMapUI.cs`). Có thể đổi phím M trong cài đặt **Enter**. Đổi vị trí điểm giao trong mảng `places` ở đầu `HomeDelivery.cs`.
+
 ## Ghi công (CC BY 4.0)
 
 Các model dưới đây dùng giấy phép Creative Commons Attribution, nên phải ghi tên tác giả khi phát hành:
@@ -130,3 +136,17 @@ Các model dưới đây dùng giấy phép Creative Commons Attribution, nên p
 - "CyberPunk Character" của AlekseiPresnaykov
 
 Nguồn: sketchfab.com. Giấy phép: creativecommons.org/licenses/by/4.0/
+
+## Menu chính, thắng và thua
+
+Khi vào Quận 1, chọn **Chơi mới** hoặc **Tiếp tục**. Bấm **Esc** hoặc **MENU [Esc]** để tạm dừng, lưu, chỉnh điều khiển hoặc về menu chính. Chơi mới có bản lưu sẽ hỏi trước khi xóa. Khi về menu chính, có thể lưu hoặc bỏ thay đổi từ lần lưu gần nhất.
+
+Quán xét kết quả lúc 06:00 kết thúc mỗi ngày, kể cả khi ngủ. Quán trả nợ cũ trước, sau đó trả phí ngày hiện tại.
+
+- **Thắng** khi còn ít nhất **$10.000**, hài lòng từ **60%**, nợ bằng **$0**, chậm nhất cuối ngày **20**.
+- **Phá sản** khi còn nợ **3** cuối ngày liên tiếp. **Mất uy tín** khi hài lòng dưới **20%** trong **2** cuối ngày liên tiếp. Chuỗi được đặt lại khi quán phục hồi.
+- **Hết hạn** nếu cuối ngày 20 vẫn chưa đạt mục tiêu. Sau khi thắng, chọn **Chơi tiếp (không giới hạn)** để bỏ thời hạn. Nợ và uy tín vẫn được xét.
+
+Trong Play Mode, chọn đối tượng có **ShopDay → GameOutcome** trong Inspector để thử các ngưỡng. Muốn đổi mặc định cho các ván sau, chỉnh các trường được đánh dấu `SerializeField` trong `GameOutcome.cs`.
+
+Game tự lưu cuối ngày và cho lưu giữa ngày ở menu tạm dừng. File `RestaurantStage4/slot1.json` lưu cả kết quả, số ngày vi phạm liên tiếp và chế độ không giới hạn. Bản lưu cũ thiếu phần kết quả bắt đầu với hai bộ đếm bằng 0. Ván đã kết thúc sẽ khóa **Tiếp tục**. Sau khi thua, có thể tải lại nếu bản `.bak` thuộc Quận 1 và được lưu trước khi thua.

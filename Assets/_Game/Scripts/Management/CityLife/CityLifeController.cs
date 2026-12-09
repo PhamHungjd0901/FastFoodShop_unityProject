@@ -50,6 +50,14 @@ namespace FastFoodPrototype
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if(!GetComponent<PunkDayTwoPreview>())gameObject.AddComponent<PunkDayTwoPreview>();
 #endif
+            // Đơn giao tận nơi và bản đồ khu phố (phím M) chỉ có ở Quận 1.
+            if(!GetComponent<HomeDelivery>())gameObject.AddComponent<HomeDelivery>();
+            if(!GetComponent<CityMapUI>())gameObject.AddComponent<CityMapUI>();
+            if (gameObject.scene.name == "Restaurant_District1")
+            {
+                if (!GetComponent<GameOutcome>()) gameObject.AddComponent<GameOutcome>();
+                if (!GetComponent<GameMenuUI>()) gameObject.AddComponent<GameMenuUI>();
+            }
         }
         void Start()
         {

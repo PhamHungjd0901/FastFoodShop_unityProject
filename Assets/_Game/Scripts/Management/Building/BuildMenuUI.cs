@@ -112,7 +112,7 @@ namespace FastFoodPrototype
             for (int i = 0; i < catalog.plots.Length; i++) { int n = i; plotRows.Add(MakeButton("Plot " + catalog.plots[i].id, p, new Vector2(1130, -148 - i * 90), new Vector2(330, 80), () => { build.BuyPlot(build.catalog.plots[n], out string result); status.text = result; })); }
             Text("Plot hint", p, new Vector2(1130, -148 - catalog.plots.Length * 90), new Vector2(330, 200), "Khu chưa mở hiện màu đỏ khi đang cầm vật liệu hoặc dời thiết bị. Khu đã mở cho phép xây và đặt thiết bị.", 16);
             status = Text("Status", p, new Vector2(30, -690), new Vector2(1420, 40), "", 19); status.color = new Color(1, .86f, .45f);
-            Text("Footer", p, new Vector2(30, -740), new Vector2(1420, 50), "Đang cầm: chuột trái lắp · chuột phải gỡ và nhận lại vật liệu · R xoay · 1–5 / lăn chuột đổi cấu kiện · Q cất. Esc hoặc Tab để đóng bảng.", 17);
+            Text("Footer", p, new Vector2(30, -740), new Vector2(1420, 50), "Đang cầm: chuột trái lắp · chuột phải gỡ và nhận lại vật liệu · R xoay · 1–5 / lăn chuột đổi cấu kiện. Esc hoặc Tab để đóng bảng.", 17);
             panel.SetActive(false);
         }
     }

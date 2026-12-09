@@ -2,6 +2,7 @@ import asyncio
 import json
 import os
 import re
+import sys
 import time
 import unicodedata
 import urllib.request
@@ -17,6 +18,9 @@ from pydantic import BaseModel, Field
 # 1) CẤU HÌNH: mặc định Ollama + gemma2:9b; file .env (không bắt buộc) để đổi model
 # ---------------------------------------------------------------------------
 load_dotenv()
+# Log có tiếng Việt: cửa sổ/file log không phải UTF-8 thì thay ký tự lạ bằng "?", không để lỗi làm hỏng câu trả lời
+for stream in (sys.stdout, sys.stderr):
+    stream.reconfigure(errors="replace")
 # Mặc định: Ollama chạy trên máy, model gemma2:9b -> không cần API key, không cần internet.
 # Muốn đổi model / chỗ chạy thì ghi vào .env (vd AI_MODEL=qwen2.5:7b), không cần sửa code.
 AI_BASE_URL = os.getenv("AI_BASE_URL", "http://localhost:11434/v1")
@@ -27,7 +31,10 @@ AI_API_KEY = os.getenv("AI_API_KEY", "ollama")  # Ollama không kiểm tra key, 
 AI_MAX_TOKENS = int(os.getenv("AI_MAX_TOKENS", "1024"))
 AI_REASONING = os.getenv("AI_REASONING", "")  # Ollama không hiểu reasoning_effort -> để trống
 AI_FORCE_JSON = os.getenv("AI_FORCE_JSON", "1") == "1"  # bắt model trả JSON. LM Studio: đặt 0
-AI_KEEP_WARM = os.getenv("AI_KEEP_WARM", "1") == "1"  # giữ model nằm sẵn trong GPU (xem keep_warm)
+IS_OLLAMA = ":11434" in AI_BASE_URL  # cổng mặc định của Ollama; khác cổng này = dịch vụ khác (vd Groq)
+AI_PROVIDER = "Ollama" if IS_OLLAMA else "AI"  # tên dùng trong thông báo lỗi
+# giữ model nằm sẵn trong GPU (xem keep_warm). Chỉ Ollama cần, Groq luôn sẵn sàng.
+AI_KEEP_WARM = os.getenv("AI_KEEP_WARM", "1") == "1" and IS_OLLAMA
 
 # max_retries=0: tự thử lại thì chậm (SDK mặc định thử lại 2 lần) -> để vòng lặp trong ask_model tự xử lý
 client = AsyncOpenAI(base_url=AI_BASE_URL, api_key=AI_API_KEY, max_retries=0)
@@ -407,10 +414,17 @@ async def ask_model(system_prompt: str, data: BaseModel, intro: str = "", temper
             print(f"[AI] {model}: JSON hỏng hoặc bị cắt, hỏi lại", flush=True)
             last_error = ValueError("JSON hỏng")
         except APIStatusError as error:
-            print(f"[AI] {model}: HTTP {error.status_code}", flush=True)
+            print(f"[AI] {model}: HTTP {error.status_code} {error.message}", flush=True)
             last_error = error
+            if error.status_code in (413, 429):
+                # Groq: hết lượt gọi miễn phí của model này (mỗi model có hạn mức riêng) -> sang model sau
+                skip_model = model
+                continue
+            if error.status_code == 400 and "json_validate_failed" in str(error.message):
+                last_error = ValueError("JSON hỏng")  # Groq tự chặn JSON hỏng -> hỏi lại như JSON hỏng
+                continue
             if error.status_code not in RETRY_STATUS:
-                break  # 404 = chưa tải model này -> thử lại cũng vô ích
+                break  # 404 = chưa có model này, 401 = sai key -> thử lại cũng vô ích
             await asyncio.sleep(0.5)
         except APITimeoutError as error:
             print(f"[AI] {model}: quá {wait:.0f} giây không trả lời", flush=True)
@@ -418,17 +432,24 @@ async def ask_model(system_prompt: str, data: BaseModel, intro: str = "", temper
         except APIConnectionError as error:
             print(f"[AI] không kết nối được {AI_BASE_URL} ({error})", flush=True)
             last_error = error
-            break  # Ollama chưa bật -> thử lại cũng vô ích
+            break  # Ollama chưa bật / mất mạng -> thử lại cũng vô ích
 
     if isinstance(last_error, ValueError):
         raise HTTPException(502, "Model trả về JSON hỏng hoặc trống.")
-    if isinstance(last_error, APIStatusError) and last_error.status_code == 404:
-        raise HTTPException(502, f"Ollama chưa có model {AI_MODEL}. Chạy: ollama pull {AI_MODEL}")
     if isinstance(last_error, APIStatusError):
-        raise HTTPException(502, f"AI trả về HTTP {last_error.status_code}.")
+        code = last_error.status_code
+        if code == 404 and IS_OLLAMA:
+            raise HTTPException(502, f"Ollama chưa có model {AI_MODEL}. Chạy: ollama pull {AI_MODEL}")
+        if code == 404:
+            raise HTTPException(502, f"Không có model tên {AI_MODEL}: xem lại AI_MODEL trong .env")
+        if code == 401:
+            raise HTTPException(502, "API key sai hoặc đã bị xóa: xem lại AI_API_KEY trong .env")
+        if code in (413, 429):
+            raise HTTPException(503, "Hết lượt gọi AI miễn phí trong phút/ngày này, thử lại sau ít phút.")
+        raise HTTPException(502, f"AI trả về HTTP {code}.")
     if isinstance(last_error, APITimeoutError):
         raise HTTPException(504, "AI phản hồi quá chậm (model có thể đang nạp vào GPU, thử lại sau ít giây).")
-    raise HTTPException(503, f"Không kết nối được Ollama ở {AI_BASE_URL}. Ollama đã bật chưa?")
+    raise HTTPException(503, f"Không kết nối được {AI_PROVIDER} ở {AI_BASE_URL}. {AI_PROVIDER} đã bật / có mạng chưa?")
 
 
 @app.post("/chat", response_model=StaffReply)

@@ -25,7 +25,7 @@ namespace FastFoodPrototype.Editor
             if(EditorApplication.isPlaying)throw new System.InvalidOperationException("Stop Play first");
             var scene=SceneManager.GetActiveScene();if(scene.isDirty)EditorSceneManager.SaveScene(scene);
             if(scene.path!="Assets/_Game/Scenes/Restaurant_District1.unity")EditorSceneManager.OpenScene("Assets/_Game/Scenes/Restaurant_District1.unity");
-            SessionState.SetBool(Key,true);EditorApplication.isPlaying=true;
+            SessionState.SetBool(Key,true);SessionState.SetBool("FastFood.SkipMenuOnce", true); EditorApplication.isPlaying=true;
         }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void PrepareLoad(){if(SessionState.GetBool(Key,false))SceneManager.sceneLoaded+=Prepare;}

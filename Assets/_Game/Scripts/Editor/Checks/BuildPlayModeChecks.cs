@@ -148,8 +148,8 @@ namespace FastFoodPrototype.Editor
             build.Hold(wood); build.SelectShape(floor); Aim(day, new Vector3(11.25f, .15f, 22.6f), new Vector3(11.25f, day.placement.floorHeight, 24.5f)); yield return .1f;
             int planks = build.Units("wood");
             Check(build.CandidateValid && build.TryPlace() && build.Units("wood") == planks - catalog.shapes[floor].units, "đổi sang gỗ và lắp sàn bằng vật liệu khác: " + build.Reason);
-            if (Locked) { Keys(Key.Q); yield return .15f; Keys(); yield return .15f; } else build.StopHolding();
-            Check(!build.IsHolding && day.burger.carry.HandsFree, "Q cất vật liệu, tay trống lại");
+            build.StopHolding();
+            Check(!build.IsHolding && day.burger.carry.HandsFree, "Cất vật liệu, tay trống lại");
 
             var wallShape = catalog.shapes[wall];
             Check(!build.Validate(wallShape, new Vector3(-2.5f, day.placement.floorHeight + .5f, 10f), 90, out why) && why.Contains("lối đi"), "không cho xây chặn lối đi giữ trống: " + why);

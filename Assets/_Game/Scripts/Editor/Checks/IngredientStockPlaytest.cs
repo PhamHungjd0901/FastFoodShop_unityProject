@@ -51,7 +51,7 @@ namespace FastFoodPrototype.Editor
             if(!EditorSceneManager.SaveOpenScenes())throw new InvalidOperationException("Save the scene before checks");
             AssetDatabase.SaveAssets();Directory.CreateDirectory(Folder);
             SessionState.SetBool(Backup,true);SessionState.SetBool(Backup+".Has",PlayerPrefs.HasKey(GameBindings.PreferenceKey));SessionState.SetString(Backup+".Value",PlayerPrefs.GetString(GameBindings.PreferenceKey,""));
-            SessionState.SetBool(Pending,true);EditorApplication.ExecuteMenuItem("Window/General/Game");EditorApplication.isPlaying=true;
+            SessionState.SetBool(Pending,true);EditorApplication.ExecuteMenuItem("Window/General/Game");SessionState.SetBool("FastFood.SkipMenuOnce", true); EditorApplication.isPlaying=true;
         }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Before(){if(SessionState.GetBool(Pending,false))SceneManager.sceneLoaded+=Prepare;}

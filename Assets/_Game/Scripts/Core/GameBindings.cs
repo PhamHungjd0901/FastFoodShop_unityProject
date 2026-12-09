@@ -11,11 +11,11 @@ namespace FastFoodPrototype
     public enum GameAction
     {
         Forward, Backward, Left, Right, Run, Crawl, Narrow, Roll, Push,
-        Interact, Primary, Secondary, PickupReturn, ContextAction,
+        Interact, Primary, Secondary, ContextAction = 13,
         BuildView, BuildMenu, RotateCW, RotateCCW, RotateHalf,
         StaffBoard, Sleep, Voice, GainUp, GainDown, ToggleShop, Demolish, Undo, Cancel,
         Shape1, Shape2, Shape3, Shape4, Shape5, Shape6, Shape7, Shape8, Shape9,
-        UseBicycle, Inventory, StowItem, Drink, StockOverview, DropItem
+        UseBicycle, Inventory, StowItem, Drink, StockOverview, DropItem, Map
     }
 
     [Serializable]
@@ -88,12 +88,13 @@ namespace FastFoodPrototype
             {GameAction.UseBicycle,"Lên / xuống xe đạp (đứng gần xe)"},
             {GameAction.Inventory,"Mở / đóng túi đồ"},{GameAction.StowItem,"Cất đồ đang cầm vào túi"},{GameAction.Drink,"Uống ly nước đang cầm"},
             {GameAction.StockOverview,"Xem nguyên liệu và số lượng trong quán"},{GameAction.DropItem,"Thả vật phẩm đang cầm"},
+            {GameAction.Map,"Mở / đóng bản đồ khu phố"},
             {GameAction.Forward,"Đi tới / leo lên thang / đạp xe"},{GameAction.Backward,"Đi lùi / xuống thang / phanh xe"},
             {GameAction.Left,"Đi trái / rẽ xe trái"},{GameAction.Right,"Đi phải / rẽ xe phải"},{GameAction.Run,"Chạy / đạp nhanh (giữ + hướng)"},
             {GameAction.Crawl,"Bò thấp (giữ + hướng)"},{GameAction.Narrow,"Lách khe hẹp (giữ + hướng)"},
             {GameAction.Roll,"Lộn về trước"},{GameAction.Push,"Đẩy vật khi đứng sát (giữ)"},
             {GameAction.Interact,"Tương tác với thiết bị"},{GameAction.Primary,"Dùng đồ / đèn / cuốc / đặt vật"},
-            {GameAction.Secondary,"Đặt đồ xuống / gỡ vật liệu"},{GameAction.PickupReturn,"Nhặt dụng cụ / cất vật liệu"},
+            {GameAction.Secondary,"Đặt đồ xuống / gỡ vật liệu"},
             {GameAction.ContextAction,"Nói chuyện / dời thiết bị / xác nhận / tháo dỡ"},
             {GameAction.BuildView,"Đổi camera tổng quan"},{GameAction.BuildMenu,"Mở túi vật liệu xây dựng"},
             {GameAction.RotateCW,"Xoay vật +90°"},{GameAction.RotateCCW,"Xoay vật -90°"},{GameAction.RotateHalf,"Xoay vật 180°"},
@@ -108,14 +109,14 @@ namespace FastFoodPrototype
         {
             {GameAction.UseBicycle,new GameBinding(Key.F)},
             {GameAction.Inventory,new GameBinding(Key.B)}, {GameAction.StowItem,new GameBinding(Key.I)}, {GameAction.Drink,new GameBinding(Key.U)},
-            {GameAction.StockOverview,new GameBinding(Key.C)}, {GameAction.DropItem,new GameBinding(Key.G)},
+            {GameAction.StockOverview,new GameBinding(Key.C)}, {GameAction.DropItem,new GameBinding(Key.G)}, {GameAction.Map,new GameBinding(Key.M)},
             {GameAction.Forward,new GameBinding(Key.W)}, {GameAction.Backward,new GameBinding(Key.S)},
             {GameAction.Left,new GameBinding(Key.A)}, {GameAction.Right,new GameBinding(Key.D)},
             {GameAction.Run,new GameBinding(Key.LeftShift)}, {GameAction.Crawl,new GameBinding(Key.LeftCtrl)},
             {GameAction.Narrow,new GameBinding(Key.LeftAlt)}, {GameAction.Roll,new GameBinding(Key.W,true,true)},
             {GameAction.Push,new GameBinding(Key.W,shift:true,mouse:1)}, {GameAction.Interact,new GameBinding(Key.E)},
             {GameAction.Primary,new GameBinding(Key.None,mouse:1)}, {GameAction.Secondary,new GameBinding(Key.None,mouse:2)},
-            {GameAction.PickupReturn,new GameBinding(Key.Q)}, {GameAction.ContextAction,new GameBinding(Key.F)},
+            {GameAction.ContextAction,new GameBinding(Key.F)},
             {GameAction.BuildView,new GameBinding(Key.Tab)}, {GameAction.BuildMenu,new GameBinding(Key.Tab,shift:true)},
             {GameAction.RotateCW,new GameBinding(Key.R)}, {GameAction.RotateCCW,new GameBinding(Key.T)}, {GameAction.RotateHalf,new GameBinding(Key.G)},
             {GameAction.StaffBoard,new GameBinding(Key.V,shift:true)}, {GameAction.Sleep,new GameBinding(Key.F,shift:true)},
@@ -168,7 +169,7 @@ namespace FastFoodPrototype
             {"Chuột trái",GameAction.Primary},{"Chuột phải",GameAction.Secondary},
             {"W",GameAction.Forward},{"S",GameAction.Backward},{"A",GameAction.Left},{"D",GameAction.Right},
             {"Ctrl",GameAction.Crawl},{"Shift",GameAction.Run},{"Alt",GameAction.Narrow},
-            {"E",GameAction.Interact},{"Q",GameAction.PickupReturn},{"F",GameAction.ContextAction},{"TAB",GameAction.BuildView},
+            {"E",GameAction.Interact},{"F",GameAction.ContextAction},{"TAB",GameAction.BuildView},
             {"R",GameAction.RotateCW},{"T",GameAction.RotateCCW},{"G",GameAction.RotateHalf},{"V",GameAction.Voice},
             {"O",GameAction.ToggleShop},{"X",GameAction.Demolish},{"Z",GameAction.Undo},{"Esc",GameAction.Cancel},
             {"PgUp",GameAction.GainUp},{"PgDn",GameAction.GainDown}
