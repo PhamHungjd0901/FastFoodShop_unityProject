@@ -99,6 +99,12 @@ Bảng tạm dừng game, đóng bằng **C**, **Esc** hoặc nút **X**. Có th
 
 Kiểm thử tại **Fast Food Prototype → Staff → Run Ingredient Stock Checks**, dùng save riêng; kết quả và ảnh bảng ở `D:/CongNgheMoi/output/IngredientStatus/`.
 
+## Giao hàng tận nơi và bản đồ (phím M)
+
+Khi quán mở, khoảng 20 giây sau sẽ có đơn giao tận nơi đầu tiên; các đơn sau cách nhau 45–100 giây. Mỗi lúc chỉ có một đơn. Đơn giao tới một trong tám điểm trên vỉa hè: Chợ Bến Thành, Casino - sân tennis, Bitexco, Dinh Độc Lập, Nhà thờ Đức Bà, cổng nam công viên, Chung cư, dãy cửa hàng. Lấy túi ở **bàn GIAO HÀNG** bên phải cửa quán (**E**), chạy tới cột sáng cam ở điểm giao rồi bấm **E** để giao. Tiền nhận gồm giá món, phí ship $10 và $10 tiền boa nếu giao trong 3 phút; khoản này được tính vào doanh thu và số đơn bán (`Management/HomeDelivery.cs`). Đơn đang giao không được lưu vào save.
+
+**Chỉ đường:** minimap ở góc dưới bên trái, mũi tên trên màn hình kèm số mét còn lại, và vạch vàng trên mặt đường. Khu phố không có NavMesh (NavMesh chỉ dựng trong quán cho khách), nên đường đi đi theo lưới đường của `TownLayout`, có thể cắt qua công viên (`Management/TownRoute.cs`). **M** mở / đóng bản đồ toàn khu nhìn từ trên xuống, có người chơi (mũi tên theo hướng nhìn), quán, điểm cần tới và đường đi; **Esc** cũng đóng bản đồ (`UI/CityMapUI.cs`). Có thể đổi phím M trong cài đặt **Enter**. Đổi vị trí điểm giao trong mảng `places` ở đầu `HomeDelivery.cs`.
+
 ## Ghi công (CC BY 4.0)
 
 Các model dưới đây dùng giấy phép Creative Commons Attribution, nên phải ghi tên tác giả khi phát hành:

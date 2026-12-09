@@ -15,7 +15,7 @@ namespace FastFoodPrototype
         BuildView, BuildMenu, RotateCW, RotateCCW, RotateHalf,
         StaffBoard, Sleep, Voice, GainUp, GainDown, ToggleShop, Demolish, Undo, Cancel,
         Shape1, Shape2, Shape3, Shape4, Shape5, Shape6, Shape7, Shape8, Shape9,
-        UseBicycle, Inventory, StowItem, Drink, StockOverview, DropItem
+        UseBicycle, Inventory, StowItem, Drink, StockOverview, DropItem, Map
     }
 
     [Serializable]
@@ -88,6 +88,7 @@ namespace FastFoodPrototype
             {GameAction.UseBicycle,"Lên / xuống xe đạp (đứng gần xe)"},
             {GameAction.Inventory,"Mở / đóng túi đồ"},{GameAction.StowItem,"Cất đồ đang cầm vào túi"},{GameAction.Drink,"Uống ly nước đang cầm"},
             {GameAction.StockOverview,"Xem nguyên liệu và số lượng trong quán"},{GameAction.DropItem,"Thả vật phẩm đang cầm"},
+            {GameAction.Map,"Mở / đóng bản đồ khu phố"},
             {GameAction.Forward,"Đi tới / leo lên thang / đạp xe"},{GameAction.Backward,"Đi lùi / xuống thang / phanh xe"},
             {GameAction.Left,"Đi trái / rẽ xe trái"},{GameAction.Right,"Đi phải / rẽ xe phải"},{GameAction.Run,"Chạy / đạp nhanh (giữ + hướng)"},
             {GameAction.Crawl,"Bò thấp (giữ + hướng)"},{GameAction.Narrow,"Lách khe hẹp (giữ + hướng)"},
@@ -108,7 +109,7 @@ namespace FastFoodPrototype
         {
             {GameAction.UseBicycle,new GameBinding(Key.F)},
             {GameAction.Inventory,new GameBinding(Key.B)}, {GameAction.StowItem,new GameBinding(Key.I)}, {GameAction.Drink,new GameBinding(Key.U)},
-            {GameAction.StockOverview,new GameBinding(Key.C)}, {GameAction.DropItem,new GameBinding(Key.G)},
+            {GameAction.StockOverview,new GameBinding(Key.C)}, {GameAction.DropItem,new GameBinding(Key.G)}, {GameAction.Map,new GameBinding(Key.M)},
             {GameAction.Forward,new GameBinding(Key.W)}, {GameAction.Backward,new GameBinding(Key.S)},
             {GameAction.Left,new GameBinding(Key.A)}, {GameAction.Right,new GameBinding(Key.D)},
             {GameAction.Run,new GameBinding(Key.LeftShift)}, {GameAction.Crawl,new GameBinding(Key.LeftCtrl)},

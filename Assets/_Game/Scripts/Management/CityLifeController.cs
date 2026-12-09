@@ -47,6 +47,9 @@ namespace FastFoodPrototype
             Current=this;day=GetComponent<ShopDay>();
             reputation=GetComponent<CustomerReputation>();if(!reputation)reputation=gameObject.AddComponent<CustomerReputation>();reputation.day=day;
             if(!GetComponent<CityDialogueUI>())gameObject.AddComponent<CityDialogueUI>();
+            // Đơn giao tận nơi và bản đồ khu phố (phím M) chỉ có ở Quận 1.
+            if(!GetComponent<HomeDelivery>())gameObject.AddComponent<HomeDelivery>();
+            if(!GetComponent<CityMapUI>())gameObject.AddComponent<CityMapUI>();
         }
         void Start()
         {
