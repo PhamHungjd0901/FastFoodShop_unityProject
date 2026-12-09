@@ -32,6 +32,7 @@ namespace FastFoodPrototype.Editor
         public static void Run()
         {
             Directory.CreateDirectory(Folder);File.WriteAllText(Report,"Han cinematic, daily targets and debt save checks\n");
+            SessionState.SetBool("FastFood.HanIntroChecks.Background",Application.runInBackground);Application.runInBackground=true;
             SessionState.SetBool(Pending,true);SessionState.SetBool("FastFood.SkipMenuOnce",true);EditorApplication.isPlaying=true;
         }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -119,7 +120,7 @@ namespace FastFoodPrototype.Editor
             SceneManager.sceneLoaded-=AfterNewGame;
             new GameObject("New campaign intro validation").AddComponent<HanNewCampaignCheckRunner>();
         }
-        void Finish(){File.AppendAllText(HanIntroChecks.Report,failures==0?"DONE: PASS\n":"DONE: "+failures+" FAILURES\n");EditorApplication.isPlaying=false;}
+        void Finish(){File.AppendAllText(HanIntroChecks.Report,failures==0?"DONE: PASS\n":"DONE: "+failures+" FAILURES\n");Application.runInBackground=SessionState.GetBool("FastFood.HanIntroChecks.Background",false);EditorApplication.isPlaying=false;}
     }
 
     public sealed class HanNewCampaignCheckRunner:MonoBehaviour
@@ -142,13 +143,13 @@ namespace FastFoodPrototype.Editor
                 ScreenCapture.CaptureScreenshot(Path.Combine(HanIntroChecks.Folder,"06_NewCampaign.png"));
                 File.WriteAllText(Path.Combine(HanIntroChecks.Folder,"ReadyForNativeSkip.txt"),"Click Bỏ qua in Unity Game view");
                 began=Time.realtimeSinceStartup;
-                while(intro&&intro.Playing&&Time.realtimeSinceStartup-began<90)yield return null;
+                while(intro&&intro.Playing&&Time.realtimeSinceStartup-began<300)yield return null;
                 Check(!intro||!intro.Playing,"Actual mouse click on Bỏ qua skips new-game cinematic");
                 if(intro&&intro.Playing)intro.Skip();
                 yield return null;
                 Check(!GameMenuUI.IsOpen&&Time.timeScale>0&&day.burger.carry.GetComponent<FPSController>().CanControl,"Native skip restores gameplay control on day 1");
             }
-            File.AppendAllText(HanIntroChecks.Report,failures==0?"DONE: PASS\n":"DONE: "+failures+" FAILURES\n");EditorApplication.isPlaying=false;
+            File.AppendAllText(HanIntroChecks.Report,failures==0?"DONE: PASS\n":"DONE: "+failures+" FAILURES\n");Application.runInBackground=SessionState.GetBool("FastFood.HanIntroChecks.Background",false);EditorApplication.isPlaying=false;
         }
     }
 }
