@@ -16,7 +16,10 @@ namespace FastFoodPrototype
 
     public sealed class GameOutcome : MonoBehaviour
     {
-        [SerializeField, Min(1)] int targetMoney = 10000, deadlineDay = 20;
+        // Thắng trong 5 ngày. Mục tiêu tính theo tốc độ kiếm tiền thật (đo trong Play mode):
+        // vốn đầu $2.500; chỉ để nhân viên tự làm thu ~$30/giờ game (~$480/ngày, lãi ròng ~$250 sau giá vốn, $40 chi phí quán và lương);
+        // người chơi tự nướng, giao món và đi giao tận nơi thì lãi ~$600-700/ngày. $5.000 cần lãi ~$500/ngày: phải chăm quán, treo máy thì không đạt.
+        [SerializeField, Min(1)] int targetMoney = 5000, deadlineDay = 5;
         [SerializeField, Range(0, 1)] float minSatisfactionToWin = .6f, loseSatisfaction = .2f;
         [SerializeField, Min(1)] int debtDays = 3, lowSatisfactionDays = 2;
         ShopDay day;
