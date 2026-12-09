@@ -13,7 +13,7 @@ namespace FastFoodPrototype
         public int day = 1; public double minutes = 360; public float gameMinutesPerSecond = 2;
         public int revenue, purchases, equipmentPurchases, sales, missed, fixedExpenses, unpaid;
         public float ingredientCost; public int fixedDailyCost = 40;
-        public int buildPurchases, totalSales;
+        public int buildPurchases, totalSales, hirePurchases;
         public bool ready; public bool sleeping; public string lastReport = "Chưa kết ca. Mở quán để đón khách.";
         public event Action<int> SalePaid;
         public string lastSave = "Chưa có bản lưu";
@@ -62,8 +62,10 @@ namespace FastFoodPrototype
                 shop.Spend(repayment);
                 unpaid -= repayment;
             }
-            int paid = Math.Min(shop.Money, fixedDailyCost); shop.Spend(paid); unpaid += fixedDailyCost - paid; fixedExpenses += fixedDailyCost;
-            lastReport = $"KẾT CA NGÀY {day}\nĐã bán {sales} đơn · Khách bỏ đi {missed}\nDoanh thu ${revenue:N0} · Giá vốn ${ingredientCost:N1}\nChi phí quán ${fixedExpenses:N0} · Lãi/lỗ ${Profit:N1}\nTiền nhập hàng ${purchases:N0} · Mua thiết bị ${equipmentPurchases:N0}\nVật liệu xây và mặt bằng ${buildPurchases:N0}" + (unpaid > 0 ? $"\nKhoản chi còn thiếu ${unpaid:N0}" : "");
+            // Lương nhân viên gộp vào cùng khoản chi cố định: thiếu tiền thì cộng vào unpaid như cũ (GameOutcome đếm ngày nợ).
+            int wages = tasks ? tasks.TotalDailyWages : 0, owed = fixedDailyCost + wages;
+            int paid = Math.Min(shop.Money, owed); shop.Spend(paid); unpaid += owed - paid; fixedExpenses += owed;
+            lastReport = $"KẾT CA NGÀY {day}\nĐã bán {sales} đơn · Khách bỏ đi {missed}\nDoanh thu ${revenue:N0} · Giá vốn ${ingredientCost:N1}\nChi phí quán ${fixedExpenses:N0} · Lãi/lỗ ${Profit:N1}\nLương nhân viên ${wages:N0} · Chi phí cố định ${fixedDailyCost:N0}\nTiền nhập hàng ${purchases:N0} · Mua thiết bị ${equipmentPurchases:N0}\nVật liệu xây và mặt bằng ${buildPurchases:N0}" + (hirePurchases > 0 ? $" · Tuyển nhân viên ${hirePurchases:N0}" : "") + (unpaid > 0 ? $"\nKhoản chi còn thiếu ${unpaid:N0}" : "");
             if(city&&city.data.lastPaidDay==day)lastReport+="\nTrong chi phí có phí bảo kê $"+city.protectionFee;
             if (outcome)
             {
@@ -71,7 +73,7 @@ namespace FastFoodPrototype
                 if (!outcome.Endless) lastReport += "\n" + outcome.Summary;
                 if (!string.IsNullOrEmpty(outcome.Warning)) lastReport += "\n" + outcome.Warning;
             }
-            day++; revenue = purchases = equipmentPurchases = buildPurchases = sales = missed = fixedExpenses = 0; ingredientCost = 0;
+            day++; revenue = purchases = equipmentPurchases = buildPurchases = hirePurchases = sales = missed = fixedExpenses = 0; ingredientCost = 0;
             if(city)city.BeginDay(day);
             lastSaveSucceeded = saves.Save("Tự lưu lúc 06:00"); hud.Notify(lastSaveSucceeded ? "Đã sang ngày " + day + ". Quán đóng; kiểm tra báo cáo trên PC." : lastSave);
             if (outcome && outcome.Outcome != OutcomeState.None) GetComponent<GameMenuUI>().ShowEnd();
