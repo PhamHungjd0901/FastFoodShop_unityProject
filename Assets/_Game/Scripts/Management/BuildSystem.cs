@@ -74,7 +74,6 @@ namespace FastFoodPrototype
             bool locked = Cursor.lockState == CursorLockMode.Locked;
             if (locked && GameBindings.Pressed(GameAction.BuildMenu) && !day.placement.IsPlacing && !day.hud.modes.IsBuildMode) { HideGhost(); menu.Open(); return; }
             if (!IsHolding || !locked || day.hud.modes.IsBuildMode) { HideGhost(); return; }
-            if (GameBindings.Pressed(GameAction.PickupReturn)) { StopHolding("Đã cất " + HeldMaterial.title + " vào túi vật liệu."); return; }
             if (GameBindings.Pressed(GameAction.RotateCW) && Shape.rotates) yaw = yaw == 0 ? 90 : 0;
             for (int i = 0; i < Mathf.Min(9, catalog.shapes.Length); i++) if (GameBindings.Pressed(GameAction.Shape1 + i)) SelectShape(i);
             float scroll = mouse != null ? mouse.scroll.ReadValue().y : 0;
@@ -87,7 +86,7 @@ namespace FastFoodPrototype
         {
             if (menu.IsOpen || !IsHolding || StaffTaskUI.IsModal || day.computer.IsVisible || day.hud.modes.IsBuildMode) return;
             var hud = day.hud; int have = Units(HeldMaterial.id);
-            if (hud.heldText) hud.heldText.text = $"ĐANG CẦM: {HeldMaterial.title} · còn {have} {HeldMaterial.unit}  /  Q cất";
+            if (hud.heldText) hud.heldText.text = $"ĐANG CẦM: {HeldMaterial.title} · còn {have} {HeldMaterial.unit}";
             hud.objectiveText.text = "XÂY DỰNG NHÀ\n1–" + catalog.shapes.Length + " hoặc lăn chuột: đổi cấu kiện · R xoay\nChuột trái lắp · Chuột phải gỡ và nhận lại vật liệu\nShift + Tab: đổi vật liệu, mua thêm, mở mặt bằng";
             string state = Time.unscaledTime < messageUntil ? message : !hasCandidate ? Reason : CandidateValid ? (have >= Shape.units ? "XANH · Chuột trái để lắp" : $"ĐỎ · Thiếu {HeldMaterial.title}: cần {Shape.units}, còn {have}") : "ĐỎ · " + Reason;
             hud.promptText.text = $"{Shape.title} bằng {HeldMaterial.title} · dùng {Shape.units} {HeldMaterial.unit}" + (Shape.rotates ? $" · hướng {yaw:0}°" : "") + "\n" + state;

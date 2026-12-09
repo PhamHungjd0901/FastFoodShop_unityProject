@@ -7,7 +7,7 @@ namespace FastFoodPrototype
         bool fittedForHand;
         public void FitForHand(){if(fittedForHand)return;transform.localScale*=.6f;fittedForHand=true;}
         public bool IsOn => beam && beam.enabled;
-        public override string Prompt => "Q · Cầm đèn pin";
+        public override string Prompt => "[E] · Cầm đèn pin";
         public override void Interact()
         {
             var actor = FindFirstObjectByType<IUHThirdPerson>();

@@ -104,11 +104,6 @@ namespace FastFoodPrototype
                 if (player.enabled) Play("Idle");
                 return;
             }
-            if (CanMouseInteract && !HasHandTool && Keyboard.current != null && GameBindings.Pressed(GameAction.PickupReturn))
-            {
-                interaction.RefreshTarget();
-                if (interaction.Target is IUHFlashlight || interaction.Target is IUHPickaxe) interaction.Target.Interact();
-            }
             if (CanMouseInteract && equippedFlashlight && Time.frameCount > equippedFrame && GameBindings.Pressed(GameAction.Primary))
                 equippedFlashlight.Toggle();
             if (CanMouseInteract && equippedPickaxe && Time.frameCount > equippedFrame && GameBindings.Pressed(GameAction.Primary) && Time.time >= actionUntil)

@@ -70,7 +70,7 @@ namespace FastFoodPrototype.Editor
             try
             {
                 Check(day.saves.SavePath.StartsWith(Folder,StringComparison.OrdinalIgnoreCase),"Checks use an isolated save file");
-                var changed=GameBindings.Snapshot();changed[GameAction.Interact]=new GameBinding(Key.G);changed[GameAction.PickupReturn]=new GameBinding(Key.R);changed[GameAction.RotateHalf]=new GameBinding(Key.J);changed[GameAction.ContextAction]=new GameBinding(Key.H);GameBindings.Save(changed);GameBindings.Reload();
+                var changed=GameBindings.Snapshot();changed[GameAction.Interact]=new GameBinding(Key.G);changed[GameAction.DropItem]=new GameBinding(Key.R);changed[GameAction.RotateHalf]=new GameBinding(Key.J);changed[GameAction.ContextAction]=new GameBinding(Key.H);GameBindings.Save(changed);GameBindings.Reload();
                 Check(GameBindings.Label(GameAction.Interact)=="G","Saved interact remapping reloads correctly");
                 var fryer=Object.FindObjectsByType<SideDishStation>(FindObjectsSortMode.None).First(s=>s.kind==MealKind.Fries);
                 Move(fryer.Approach,fryer.WorkContact);yield return Aim(fryer.WorkContact);Check(pi.Target==fryer,"Visible hint and actual interaction select physical fryer");
@@ -82,8 +82,8 @@ namespace FastFoodPrototype.Editor
                 Check(!hint.FeedbackNeedsSeparateRow,"Identical failure and context hint use one visible row without duplication");
                 Check(!fryer.busy&&day.shop.Money==money&&day.ingredientCost==cost,"Failed action leaves money and ingredients unchanged");
                 yield return Screenshot("Missing_Ingredient.png");potato.item=item;
-                day.hud.Notify("Nhấn E để đặt · Q để trả");yield return Frame();
-                Check(hint.CurrentFeedback.Contains("G")&&hint.CurrentFeedback.Contains("R")&&!hint.CurrentFeedback.Contains("Nhấn E"),"Feedback uses saved G and R controls");
+                day.hud.Notify("Nhấn E để đặt · F để dùng");yield return Frame();
+                Check(hint.CurrentFeedback.Contains("G")&&hint.CurrentFeedback.Contains("H")&&!hint.CurrentFeedback.Contains("Nhấn E"),"Feedback uses saved G and H controls");
                 var foreground=hint.CurrentFeedback;day.tasks.staff[0].worker.Say("Đang đi lấy nguyên liệu");yield return Frame();
                 Check(hint.CurrentFeedback==foreground,"Background NPC chatter does not replace player feedback");
                 var raw=day.inventory.StoredSlots.First(s=>s.item.canCut&&s.item.ingredient!=IngredientKind.Potato);if(raw.fridge)raw.fridge.SetOpen(true);Check(day.burger.carry.Take(raw),"Fixture puts a real ingredient in player hand");yield return Frame();
@@ -92,7 +92,7 @@ namespace FastFoodPrototype.Editor
                 Check(raw.Prompt.Contains("[E]")&&!raw.Prompt.Contains("nhân viên"),"Player's own reserved origin offers return instead of a false NPC-busy warning");raw.Interact();Check(!day.burger.carry.Held&&raw.item,"Player can place ingredient back into own origin with interact");
                 fryer.owner=day.tasks.staff[0];yield return Frame();Check(hint.CurrentHint.Contains("Trạm đang bận"),"NPC-owned station shows busy message");yield return SendKey(GameAction.Interact);Check(hint.CurrentFeedback.Contains("Trạm đang bận"),"Busy-station click explains refusal");yield return Screenshot("Station_Busy.png");fryer.owner=null;
                 yield return SendKey(GameAction.Interact);Check(fryer.busy,"Remapped G actually starts the fryer");yield return Frame();Check(hint.CurrentHint.Contains("Đang chiên"),"Processing state displays a short countdown");
-                float began=Time.realtimeSinceStartup;while(!fryer.ready&&Time.realtimeSinceStartup-began<8)yield return null;yield return Frame();Check(fryer.ready&&hint.CurrentHint.Contains("G"),"Ready station shows remapped collection key");yield return SendKey(GameAction.Interact);Check(MealService.Current.Held==MealKind.Fries,"Remapped G collects prepared food");yield return SendKey(GameAction.PickupReturn);Check(MealService.Current.Held==MealKind.None&&fryer.ready,"Remapped R returns held food");fryer.Take();
+                float began=Time.realtimeSinceStartup;while(!fryer.ready&&Time.realtimeSinceStartup-began<8)yield return null;yield return Frame();Check(fryer.ready&&hint.CurrentHint.Contains("G"),"Ready station shows remapped collection key");yield return SendKey(GameAction.Interact);Check(MealService.Current.Held==MealKind.Fries,"Remapped G collects prepared food");yield return SendKey(GameAction.DropItem);Check(MealService.Current.Held==MealKind.None&&!fryer.ready,"Remapped R drops held food");
                 day.hud.Notify("Thông báo thử tự ẩn");yield return Frame();Check(hint.CurrentFeedback!=null,"Short feedback appears");yield return new WaitForSecondsRealtime(3.7f);yield return Frame();Check(hint.CurrentFeedback==null,"Feedback automatically disappears");
                 day.hud.Notify("Không hiện sau menu");ControlsMenu.Current.Open();yield return Frame();Check(hint.CurrentHint==null&&hint.CurrentFeedback==null,"Controls menu hides context and feedback");ControlsMenu.Current.Close();yield return Frame();yield return Frame();
                 StaffTaskUI.Current.OpenBoard();yield return Frame();Check(hint.CurrentHint==null&&hint.CurrentFeedback==null,"Staff board hides context and feedback");StaffTaskUI.Current.Close();yield return Frame();

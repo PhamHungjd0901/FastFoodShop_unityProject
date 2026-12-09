@@ -4,7 +4,7 @@ namespace FastFoodPrototype
     public sealed class IUHPickaxe : KitchenStation
     {
         IUHThirdPerson owner;
-        public override string Prompt => "Q · Cầm cuốc";
+        public override string Prompt => "[E] · Cầm cuốc";
         public override void Interact()
         {
             var actor = FindFirstObjectByType<IUHThirdPerson>();

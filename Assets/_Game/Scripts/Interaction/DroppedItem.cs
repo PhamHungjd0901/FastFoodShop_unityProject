@@ -49,7 +49,7 @@ namespace FastFoodPrototype
             if (!body) body = item.AddComponent<Rigidbody>();
             body.mass = Mathf.Max(body.mass, 3f);
             body.isKinematic = false; body.useGravity = true;
-            body.linearVelocity = Vector3.down * 2f; body.angularVelocity = Vector3.zero;
+            body.linearVelocity = Vector3.zero; body.angularVelocity = Vector3.zero;
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
         }
 

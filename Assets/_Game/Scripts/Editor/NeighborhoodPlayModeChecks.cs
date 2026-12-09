@@ -89,7 +89,12 @@ namespace FastFoodPrototype.Editor
             Check(meat.item==original&&!carry.Held,"meat can be returned to refrigerator");
             AimSlot(meat);Press(UnityEngine.InputSystem.Key.E);yield return .2f;Press();yield return .1f;
             Press(UnityEngine.InputSystem.Key.Q);yield return .2f;Press();yield return .1f;
-            Check(meat.item==original&&!carry.Held,"Q restores original slot without duplicating stock");
+            Check(carry.Held==original&&!meat.item,"Q leaves the ingredient in hand");
+            Press(UnityEngine.InputSystem.Key.G);yield return .2f;Press();yield return .1f;
+            var body=original.GetComponent<Rigidbody>();
+            Check(!carry.Held&&!meat.item&&!meat.reserved&&!original.transform.parent&&body&&!body.isKinematic&&body.useGravity,"G releases ingredient with gravity");
+            original.GetComponent<DroppedItem>().Interact();
+            Check(carry.Held==original&&carry.Place(meat),"Dropped ingredient can be picked up and shelved");
             foreach(var process in new[]{KitchenProcess.Heat,KitchenProcess.Fry,KitchenProcess.Cut,KitchenProcess.Wash})
             {
                 var source=slots.First(s=>s.item&&(process==KitchenProcess.Heat?s.item.displayName=="Thịt sống":process==KitchenProcess.Fry?s.item.displayName=="Khoai tây":process==KitchenProcess.Cut?s.item.displayName=="Cà chua":s.item.displayName=="Đĩa"));

@@ -59,7 +59,6 @@ namespace FastFoodPrototype
             var third = GetComponent<IUHThirdPerson>();
             bool dialogue=Target is PunkActor||Target is PoliceCaseInteraction;
             if (third && (third.IsClimbing || third.HasHandTool&&!dialogue || third.IsPushing || third.IsInNarrowPassage)) return;
-            if (third && (Target is IUHFlashlight || Target is IUHPickaxe)) return;
             if (Target && Keyboard.current != null && GameBindings.Pressed(GameAction.Interact))
             {
                 var target = Target;

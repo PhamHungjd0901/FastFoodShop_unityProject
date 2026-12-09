@@ -90,7 +90,7 @@ namespace FastFoodPrototype.Editor
             var received=Object.FindObjectsByType<MovableEquipment>(FindObjectsSortMode.None).Where(u=>u.transform.position.z>30).ToArray();Check(received.Length==2,"purchased equipment appears in receiving bays");
             NeighborhoodPreview.Capture("Stage3Delivery",new Vector3(6,6,30),new Vector3(-5,1.5f,34),70);
             Aim(new Vector3(foodSlot.transform.position.x,.14f,29),foodSlot.GetComponent<Collider>().bounds.center);Press(UnityEngine.InputSystem.Key.E);yield return .2f;Press();yield return .15f;Check(pc.carry.Held&&pc.carry.Held.displayName=="Thịt bò","delivered ingredient can be picked up with E");
-            Press(UnityEngine.InputSystem.Key.Q);yield return .2f;Press();yield return .1f;Check(!pc.carry.Held&&foodSlot.item,"delivered ingredient returns safely to receiving slot");
+            Press(UnityEngine.InputSystem.Key.G);yield return .2f;Press();yield return .1f;Check(!pc.carry.Held&&!foodSlot.item,"delivered ingredient drops without returning to receiving slot");
             var boughtFridge=received.First(u=>u.GetComponentInChildren<KitchenFridge>());Check(boughtFridge.GetComponentsInChildren<StockSlot>().All(s=>s.carry==pc.carry&&!s.item),"new refrigerator slots are empty and wired for food interaction");
             Check(grid.Begin(boughtFridge),"received refrigerator can enter placement while shop is closed");grid.SetCandidate(new Vector3(-4.5f,.1f,10),0);Check(grid.IsValid&&grid.Confirm(),"purchased refrigerator can be moved from receiving yard into shop");
             while(delivery.IsBusy)yield return .15f;Check(delivery.DeliveredItems==3&&delivery.CompletedDeliveries==1,"delivery completes without spawning duplicate items");
