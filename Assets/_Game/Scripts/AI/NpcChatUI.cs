@@ -28,6 +28,15 @@ namespace FastFoodPrototype
         GameObject panel;
         TMP_Text title, body;
         TMP_InputField input;
+        GameObject inviteButton;
+        const string Pedestrian = "Người đi đường";
+        const int MaxInviteTries = 3;
+        static readonly string[] QuickInvites =
+        {
+            "Mời anh chị ghé quán burger của tui ăn thử nha, bánh mới nướng nóng hổi!",
+            "Trưa rồi, ghé quán tui làm phần burger khoai chiên cho chắc bụng nha!",
+            "Quán burger ngay đây nè, hôm nay có nước uống mát lạnh, vào ngồi nghỉ chân chút nha!",
+        };
         bool oldControl, oldCursor;
         CursorLockMode oldLock;
         float nextStaffScan, nextStaffBump;
@@ -137,7 +146,8 @@ namespace FastFoodPrototype
 
             var hello = npc.kind == "Khách trong quán" ? CustomerHello : PedestrianHello;
             string line = hello[UnityEngine.Random.Range(0, hello.Length)];
-            title.text = npc.displayName + " · " + npc.kind;
+            title.text = TitleOf(npc);
+            if (inviteButton) inviteButton.SetActive(CanInvite(npc));
             var lines = StaffCloudAI.ChatLines(npc.history, npc.displayName); // nói chuyện lần trước vẫn còn
             lines.Add(StaffCloudAI.ChatLine(npc.displayName, line, false));
             body.text = StaffCloudAI.FitChat(body, lines);
@@ -172,7 +182,48 @@ namespace FastFoodPrototype
             public bool shop_open;
             public StaffCloudAI.ChatTurn[] history;
         }
-        [Serializable] class NpcAnswer { public string reply; }
+        [Serializable] class NpcAnswer { public string reply; public int interest = -1; public bool invite; }
+
+        static bool CanInvite(NpcTalkable npc)
+        {
+            var day = ShopDay.Current;
+            return npc && npc.kind == Pedestrian && !npc.acceptedInvite && npc.inviteTries < MaxInviteTries && day && day.shop && day.shop.IsOpen;
+        }
+        static string TitleOf(NpcTalkable npc)
+        {
+            string text = npc.displayName + " · " + npc.kind;
+            if (npc.kind != Pedestrian) return text;
+            if (npc.acceptedInvite) return text + " · <color=#7f7>đã đồng ý ghé quán</color>";
+            if (npc.interest >= 0) return text + $" · hứng thú vào quán {npc.interest}%";
+            return text + " · <size=70%><color=#ccc>nói lời chào mời để rủ vào quán</color></size>";
+        }
+        void QuickInvite() { if (talking) Send(QuickInvites[UnityEngine.Random.Range(0, QuickInvites.Length)]); }
+
+        // AI chấm lời mời (interest 0-100) -> tung xác suất đúng bằng điểm đó; đồng ý thì người đi đường đổi đường vào quán
+        string TryInvite(NpcTalkable npc, NpcAnswer answer)
+        {
+            if (!npc || npc.kind != Pedestrian || npc.acceptedInvite || answer == null || answer.interest < 0) return null;
+            npc.interest = Mathf.Clamp(answer.interest, 0, 100);
+            if (!answer.invite) return null;
+            npc.inviteTries++;
+            var day = ShopDay.Current;
+            if (!day || !day.shop || !day.shop.IsOpen) return "<color=#f99>Quán đang đóng cửa, khách không vào được.</color>";
+            float roll = UnityEngine.Random.value * 100;
+            if (roll >= npc.interest)
+                return $"<color=#f99>Chưa thuyết phục được (tỉ lệ {npc.interest}%)</color>" + (npc.inviteTries >= MaxInviteTries ? " · <color=#ccc>người này không muốn nghe mời nữa</color>" : " · thử nói khéo hơn");
+            var town = day.customers ? day.customers.town : null;
+            string why = "khu phố chưa có người đi bộ";
+            if (!town || !town.Invite(npc, out why)) return $"<color=#fd6>Khách muốn ghé nhưng: {why ?? "chưa vào được"}</color>";
+            npc.acceptedInvite = true;
+            day.hud.Notify($"{npc.displayName} đồng ý ghé quán (tỉ lệ thuyết phục {npc.interest}%).");
+            StartCoroutine(CloseSoon(npc));
+            return $"<color=#7f7>{npc.displayName} đồng ý vào quán! (tỉ lệ {npc.interest}%)</color>";
+        }
+        IEnumerator CloseSoon(NpcTalkable npc)
+        {
+            yield return new WaitForSecondsRealtime(2.2f); // cho người chơi đọc câu trả lời rồi khách mới đi
+            if (talking == npc) Close();
+        }
 
         void Send(string text)
         {
@@ -199,7 +250,7 @@ namespace FastFoodPrototype
                 shop_open = day && day.shop && day.shop.IsOpen,
                 history = npc.history.ToArray()
             };
-            string reply = null;
+            string reply = null; NpcAnswer answer = null;
             using (var request = new UnityWebRequest(Endpoint, "POST"))
             {
                 request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(JsonUtility.ToJson(payload)));
@@ -209,7 +260,7 @@ namespace FastFoodPrototype
                 yield return request.SendWebRequest();
                 if (request.result == UnityWebRequest.Result.Success)
                 {
-                    try { reply = JsonUtility.FromJson<NpcAnswer>(request.downloadHandler.text)?.reply; }
+                    try { answer = JsonUtility.FromJson<NpcAnswer>(request.downloadHandler.text); reply = answer?.reply; }
                     catch (Exception e) { Debug.LogWarning("[NPC AI] JSON lỗi: " + e.Message); }
                 }
                 else Debug.LogWarning($"[NPC AI] HTTP {request.responseCode} {request.error}\n{request.downloadHandler.text}");
@@ -224,7 +275,10 @@ namespace FastFoodPrototype
             }
             if (!npc) yield break;
             npc.Say(reply, 6);
+            string verdict = failed ? null : TryInvite(npc, answer);
             if (talking != npc) yield break; // người chơi đã đóng hội thoại
+            title.text = TitleOf(npc);
+            if (inviteButton) inviteButton.SetActive(CanInvite(npc));
             var lines = StaffCloudAI.ChatLines(npc.history, npc.displayName);
             if (failed) // câu có sẵn không lưu vào lịch sử -> thêm tay để vẫn thấy
             {
@@ -232,6 +286,7 @@ namespace FastFoodPrototype
                 lines.Add(StaffCloudAI.ChatLine(npc.displayName, reply, false)
                     + "\n<size=75%><color=#f99>(AI chưa trả lời được, dùng câu có sẵn)</color></size>");
             }
+            if (verdict != null) lines.Add("<size=85%>" + verdict + "</size>");
             body.text = StaffCloudAI.FitChat(body, lines);
         }
 
@@ -259,13 +314,13 @@ namespace FastFoodPrototype
             body = Text("Lời thoại", box, new Vector2(24, -62), new Vector2(850, 280), "", 21);
             body.paragraphSpacing = 8; body.overflowMode = TextOverflowModes.Truncate;
 
-            var field = Panel("Ô nhập", box, new Vector2(24, -350), new Vector2(700, 54), new Color(.08f, .13f, .17f));
+            var field = Panel("Ô nhập", box, new Vector2(24, -350), new Vector2(540, 54), new Color(.08f, .13f, .17f));
             field.gameObject.SetActive(false); // tắt tạm để TMP_InputField khởi tạo đúng khi bật lại
-            var area = Rect("Text Area", field, new Vector2(14, -7), new Vector2(672, 40));
+            var area = Rect("Text Area", field, new Vector2(14, -7), new Vector2(512, 40));
             area.gameObject.AddComponent<RectMask2D>();
-            var placeholder = Text("Placeholder", area, Vector2.zero, new Vector2(672, 40), "Nói gì đó rồi Enter…", 20);
+            var placeholder = Text("Placeholder", area, Vector2.zero, new Vector2(512, 40), "Nói gì đó / chào mời rồi Enter…", 20);
             placeholder.color = new Color(1, 1, 1, .4f);
-            var typed = Text("Text", area, Vector2.zero, new Vector2(672, 40), "", 20);
+            var typed = Text("Text", area, Vector2.zero, new Vector2(512, 40), "", 20);
             typed.textWrappingMode = TextWrappingModes.NoWrap;
             input = field.gameObject.AddComponent<TMP_InputField>();
             input.targetGraphic = field.GetComponent<Image>();
@@ -274,10 +329,14 @@ namespace FastFoodPrototype
             input.onSubmit.AddListener(Send);
             field.gameObject.SetActive(true);
 
+            var invite = Panel("Nút mời vào quán", box, new Vector2(578, -350), new Vector2(150, 54), new Color(.45f, .28f, .06f));
+            invite.gameObject.AddComponent<Button>().onClick.AddListener(QuickInvite);
+            Text("Chữ", invite, new Vector2(0, -10), new Vector2(150, 34), "Mời vào quán", 19).alignment = TextAlignmentOptions.Center;
+            inviteButton = invite.gameObject;
             var send = Panel("Nút gửi", box, new Vector2(740, -350), new Vector2(136, 54), new Color(.12f, .25f, .3f));
             send.gameObject.AddComponent<Button>().onClick.AddListener(() => Send(input.text));
             Text("Chữ", send, new Vector2(0, -10), new Vector2(136, 34), "Gửi", 20).alignment = TextAlignmentOptions.Center;
-            Text("Gợi ý", box, new Vector2(24, -410), new Vector2(850, 24), "Enter để gửi · Esc để kết thúc", 16).color = new Color(1, 1, 1, .55f);
+            Text("Gợi ý", box, new Vector2(24, -410), new Vector2(850, 24), "Enter để gửi · Esc để kết thúc · Lời mời càng khéo, AI chấm tỉ lệ khách vào quán càng cao", 16).color = new Color(1, 1, 1, .55f);
             panel.SetActive(false);
         }
 

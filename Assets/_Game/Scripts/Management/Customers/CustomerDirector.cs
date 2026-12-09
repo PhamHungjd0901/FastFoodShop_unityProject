@@ -18,6 +18,25 @@ namespace FastFoodPrototype
         public float diningSeconds=11;
         public CustomerActor[] actors = new CustomerActor[3];
         float spawnClock = 3; bool navigationReady;
+        // Khu chỉ dành cho nhân viên (bếp sau quầy, văn phòng, kho, sân sau, mọi cửa phụ): NavMesh đánh dấu area 3,
+        // khách đi với areaMask bỏ area này -> chỉ ra vào bằng cổng chính, không đi xuyên bếp khi bỏ về.
+        public const int StaffOnlyArea = 3;
+        public static int CustomerAreaMask => NavMesh.AllAreas & ~(1 << StaffOnlyArea);
+        public float staffOnlyFromZ = 16.25f;
+        static bool IsEntranceDoor(InteractiveDoor door) { for (var t = door.transform; t; t = t.parent) if (t.name.Contains("Entrance")) return true; return false; }
+        void AddStaffOnlyZones(System.Collections.Generic.List<NavMeshBuildSource> sources, Bounds region, InteractiveDoor[] doors)
+        {
+            NavMeshBuildSource Zone(Vector3 center, Vector3 size) => new NavMeshBuildSource { shape = NavMeshBuildSourceShape.ModifierBox, transform = Matrix4x4.TRS(center, Quaternion.identity, Vector3.one), size = size, area = StaffOnlyArea };
+            float depth = region.max.z - staffOnlyFromZ;
+            if (depth > 0) sources.Add(Zone(new Vector3(region.center.x, 1.4f, staffOnlyFromZ + depth / 2), new Vector3(region.size.x + 2, 4, depth)));
+            foreach (var door in doors)
+            {
+                if (!door || !door.isActiveAndEnabled || IsEntranceDoor(door) || !door.TryGetPassage(out var gap)) continue;
+                bool alongX = gap.size.x >= gap.size.z;
+                var size = alongX ? new Vector3(gap.size.x + .4f, 4, 1.6f) : new Vector3(1.6f, 4, gap.size.z + .4f);
+                sources.Add(Zone(new Vector3(gap.center.x, 1.4f, gap.center.z), size));
+            }
+        }
         void Awake()
         {
             if(!customerMotions)customerMotions=Resources.Load<CustomerMotionSet>("CustomerMotions");
@@ -47,14 +66,15 @@ namespace FastFoodPrototype
             // The kit entrance is a single mesh with holes; preserve its two staggered openings instead of boxing the holes shut.
             foreach(var wall in new[]{new Vector4(-3.575f,1.25f,.35f,.27f),new Vector4(-.375f,1.25f,3.25f,.27f),new Vector4(-2.125f,3.75f,3.25f,.42f),new Vector4(1.08f,3.75f,.34f,.42f)})
                 sources.Add(new NavMeshBuildSource{shape=NavMeshBuildSourceShape.Box,transform=Matrix4x4.TRS(new Vector3(wall.x,1.5f,wall.y),Quaternion.identity,Vector3.one),size=new Vector3(wall.z,3,wall.w),area=1});
+            AddStaffOnlyZones(sources,region,doors);
             var settings=NavMesh.GetSettingsByID(surface.agentTypeID);settings.agentRadius=.28f;settings.agentHeight=1.8f;settings.agentClimb=.25f;settings.overrideVoxelSize=true;settings.voxelSize=.1f;
             var data=NavMeshBuilder.BuildNavMeshData(settings,sources,region,Vector3.zero,Quaternion.identity);
             surface.RemoveData();if(surface.navMeshData)Destroy(surface.navMeshData);surface.navMeshData=data;surface.AddData();NavigationVersion++;
-            if (!NavMesh.SamplePosition(entrance,out var start,2,NavMesh.AllAreas)) return false;
+            if (!NavMesh.SamplePosition(entrance,out var start,2,CustomerAreaMask)) return false;
             for(int i=0;i<queues.Length;i++)
             {
-                if(!NavMesh.SamplePosition(queues[i],out var end,1.8f,NavMesh.AllAreas))return false;
-                var path=new NavMeshPath(); if(!NavMesh.CalculatePath(start.position,end.position,NavMesh.AllAreas,path)||path.status!=NavMeshPathStatus.PathComplete)return false;
+                if(!NavMesh.SamplePosition(queues[i],out var end,1.8f,CustomerAreaMask))return false;
+                var path=new NavMeshPath(); if(!NavMesh.CalculatePath(start.position,end.position,CustomerAreaMask,path)||path.status!=NavMeshPathStatus.PathComplete)return false;
                 queues[i]=end.position;
             }
             entrance=start.position; navigationReady=true; return true;
@@ -77,7 +97,7 @@ namespace FastFoodPrototype
             var visual=arrivingVisual?arrivingVisual:Instantiate(visualPrefab,go.transform);
             visual.transform.SetParent(go.transform,false);visual.transform.localPosition=visualPrefab.transform.localPosition;
             foreach(var c in visual.GetComponentsInChildren<Collider>())Destroy(c);
-            var agent=go.AddComponent<NavMeshAgent>();agent.radius=.27f;agent.height=1.75f;agent.speed=1.8f;agent.acceleration=7;agent.stoppingDistance=.12f;agent.angularSpeed=360;agent.obstacleAvoidanceType=ObstacleAvoidanceType.HighQualityObstacleAvoidance;
+            var agent=go.AddComponent<NavMeshAgent>();agent.radius=.27f;agent.height=1.75f;agent.speed=1.8f;agent.acceleration=7;agent.stoppingDistance=.12f;agent.angularSpeed=360;agent.obstacleAvoidanceType=ObstacleAvoidanceType.HighQualityObstacleAvoidance;agent.areaMask=CustomerAreaMask;
             var actor=go.AddComponent<CustomerActor>();actor.director=this;actor.slot=slot;actor.agent=agent;
             float minimum=Mathf.Clamp(patienceRange.x,15,600);actor.patience=Random.Range(minimum,Mathf.Clamp(patienceRange.y,minimum,600));
             actor.animationDriver=go.AddComponent<CustomerAnimationDriver>();

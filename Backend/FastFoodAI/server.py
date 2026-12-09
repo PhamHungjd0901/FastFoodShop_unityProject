@@ -128,7 +128,7 @@ class OrderLine(BaseModel):
 
 class StaffAction(BaseModel):
     type: Literal["none", "set_role", "assign_job", "pause", "resume", "order_stock"] = "none"
-    role: Literal["None", "Kitchen", "Order", "Cleaning", "Stock"] = "None"
+    role: Literal["None", "Kitchen", "Order", "Cleaning", "Stock", "Delivery"] = "None"
     job: Literal["None", "MakeBurger", "CookMeat", "DeliverBurger"] = "None"
     items: list[OrderLine] = []  # chỉ dùng cho order_stock. Rỗng = Unity tự mua các món sắp hết
 
@@ -136,6 +136,7 @@ class StaffAction(BaseModel):
 class StaffReply(BaseModel):
     reply: str
     action: StaffAction = StaffAction()
+    extra: dict = Field(default_factory=dict, exclude=True)  # field phụ của model (vd interest khi mời khách), không gửi về /chat
 
 
 SYSTEM_PROMPT = """Bạn đóng vai một nhân viên quán thức ăn nhanh ở Quận 1 (trong game).
@@ -145,7 +146,7 @@ Hỏi về số đơn, doanh thu, lời lỗ, tiền quán thì PHẢI nói đú
 history là các câu đã nói trước đó. message là câu quản lý vừa nói.
 
 Nếu quản lý GIAO VIỆC, hãy chọn đúng MỘT hành động:
-- set_role: nhận vị trí lâu dài. role = Kitchen (bếp) | Order (nhận order, in phiếu) | Cleaning (dọn dẹp) | Stock (kho, tiếp nguyên liệu) | None (bỏ phân công)
+- set_role: nhận vị trí lâu dài. role = Kitchen (bếp) | Order (nhận order, in phiếu) | Cleaning (dọn dẹp) | Stock (kho, tiếp nguyên liệu) | Delivery (giao hàng tận nơi, ship cho khách đặt) | None (bỏ phân công)
 - assign_job: làm một việc ngay. job = MakeBurger (làm 1 burger) | CookMeat (nướng 1 miếng thịt) | DeliverBurger (giao burger đã xong)
 - pause: tạm dừng làm việc. resume: làm tiếp.
 - order_stock: gọi nhà cung cấp MUA THÊM nguyên liệu (trừ tiền quán, xe tải giao ra sân sau).
@@ -160,6 +161,7 @@ VÍ DỤ (message -> JSON):
 "vào bếp phụ anh" -> {"reply": "Dạ em vào bếp ngay.", "action": {"type": "set_role", "role": "Kitchen", "job": "None"}}
 "lau dọn quán giùm anh" -> {"reply": "Dạ để em dọn cho sạch.", "action": {"type": "set_role", "role": "Cleaning", "job": "None"}}
 "ra kho tiếp nguyên liệu đi" -> {"reply": "Dạ em ra kho liền.", "action": {"type": "set_role", "role": "Stock", "job": "None"}}
+"em lo ship đơn giao tận nhà nhé" -> {"reply": "Dạ có đơn là em đi giao liền.", "action": {"type": "set_role", "role": "Delivery", "job": "None"}}
 "làm cho anh cái burger" -> {"reply": "Có ngay một burger ạ!", "action": {"type": "assign_job", "role": "None", "job": "MakeBurger"}}
 "nướng thêm miếng thịt đi" -> {"reply": "Dạ em nướng liền.", "action": {"type": "assign_job", "role": "None", "job": "CookMeat"}}
 "bưng burger ra cho khách" -> {"reply": "Dạ em đem ra liền.", "action": {"type": "assign_job", "role": "None", "job": "DeliverBurger"}}
@@ -197,6 +199,7 @@ def status_text(data: StaffChatRequest) -> str:
 ROLE_NAMES = {"kitchen": "Kitchen", "bếp": "Kitchen", "order": "Order", "order và in phiếu": "Order",
               "quầy": "Order", "cleaning": "Cleaning", "dọn dẹp": "Cleaning", "dọn": "Cleaning",
               "stock": "Stock", "kho": "Stock", "kho và tiếp nguyên liệu": "Stock",
+              "delivery": "Delivery", "giao hàng": "Delivery", "giao hàng tận nơi": "Delivery", "ship": "Delivery",
               "none": "None", "chưa phân công": "None", "": "None"}
 JOB_NAMES = {"makeburger": "MakeBurger", "cookmeat": "CookMeat", "deliverburger": "DeliverBurger",
              "none": "None", "": "None"}
@@ -259,8 +262,9 @@ def parse_reply(raw: str) -> StaffReply | None:
                 return None  # câu bị cắt giữa chừng ("Dạ, gần đây quán cà phê ") -> hỏi lại
             reply = reply.strip()
             action = clean_action(data.get("action"))
+            extra = {key: data[key] for key in ("interest", "invite") if key in data}
             if reply:
-                return StaffReply(reply=reply, action=action)
+                return StaffReply(reply=reply, action=action, extra=extra)
         except json.JSONDecodeError:
             pass
     if text.startswith("{") or text.startswith("```"):
@@ -285,6 +289,8 @@ KEYWORDS = [
      ["lam tiep", "tiep tuc", "quay lai lam", "lam viec lai"]),
     (("pause", "None", "None"), ["nghỉ tay", "nghỉ chút", "nghỉ ngơi", "nghỉ đi", "nghỉ xíu", "tạm dừng", "dừng tay", "dừng lại"],
      ["nghi tay", "nghi chut", "nghi ngoi", "nghi xiu", "tam dung", "dung tay"]),
+    (("set_role", "Delivery", "None"), ["giao hàng tận nơi", "giao tận nhà", "giao tận nơi", "đi ship", "lo ship", "ship hàng", "ship đơn", "đi giao hàng", "lo giao hàng"],
+     ["giao hang tan noi", "giao tan nha", "giao tan noi", "di ship", "lo ship", "ship hang", "ship don", "di giao hang", "lo giao hang"]),
     (("assign_job", "None", "DeliverBurger"), ["giao burger", "giao món", "giao bánh", "bưng", "ra món", "đem món", "đem burger"],
      ["giao burger", "giao mon", "bung mon", "bung burger", "dem burger"]),
     # mua / nhập + tên hàng (không bắt "đi mua" trơn, kẻo "đi mua cà phê" thành nhập hàng)
@@ -336,6 +342,8 @@ class NpcChatRequest(BaseModel):
 
 class NpcReply(BaseModel):
     reply: str
+    interest: int = -1  # 0-100: muốn vào quán bao nhiêu % (chỉ người đi đường khi quán mở), -1 = không chấm
+    invite: bool = False  # câu người chơi vừa nói có phải lời mời vào quán không
 
 
 NPC_PROMPT = """Bạn đóng vai một nhân vật phụ trong game quản lý quán burger ở Quận 1, Sài Gòn.
@@ -356,7 +364,17 @@ VÍ DỤ của một ông bác (xưng bác, gọi cháu; chỉ để hiểu ý, 
 "đồ ngu" -> {"reply": "Ăn nói vậy coi sao được, bác không nói chuyện với cháu nữa đâu."}
 "nhà bác ở đâu" -> {"reply": "Nhà bác trong hẻm Tôn Thất Đạm, đi bộ ra đây có năm phút."}
 - Trong câu trả lời KHÔNG dùng dấu ngoặc kép ("), cần trích tên thì dùng ngoặc đơn (').
-CHỈ trả về MỘT object JSON, không markdown: {"reply": "câu trả lời"}"""
+
+CHẤM LỜI MỜI VÀO QUÁN (chỉ khi kind = "Người đi đường" VÀ shop_open = true; các trường hợp khác: invite = false, interest = -1):
+- invite = true nếu message là lời chào mời / rủ bạn vào quán burger ăn uống (kể cả gián tiếp: giới thiệu món ngon, giá, khuyến mãi, mời ghé thử). Chỉ hỏi chuyện bình thường -> invite = false.
+- interest = số nguyên 0-100: sau CẢ cuộc nói chuyện (history + message) bạn muốn vào quán tới mức nào.
+  Chấm theo: lịch sự, thân thiện, có lý do hấp dẫn (món, giá, khuyến mãi, gần, nhanh, mát), hợp tính cách và giờ giấc
+  (giờ ăn trưa 11-13, tối 17-20 dễ đồng ý hơn), không nói dối lố. Lời mời cộc lốc, ép buộc -> 10-30; chửi bới -> 0-10;
+  lời mời bình thường -> 35-55; mời khéo, cụ thể, hợp tính cách -> 60-90. Người 'vội vàng' khó tính hơn (trừ 10-20).
+- reply phải khớp interest: cao thì tỏ ra hứng thú / muốn ghé, thấp thì từ chối khéo theo tính cách.
+- invite chỉ xét câu NGƯỜI CHƠI vừa nói (message), không xét câu bạn trả lời. Ví dụ:
+  "hôm nay trời nóng ghê" -> invite = false (chỉ chào hỏi); "ghé quán em uống ly nước mát nha" -> invite = true.
+CHỈ trả về MỘT object JSON, không markdown: {"reply": "câu trả lời", "invite": false, "interest": -1}"""
 
 
 ADDRESS = {"bác": ("bác", "cháu"), "chú": ("chú", "cháu"), "cô": ("cô", "cháu"), "dì": ("dì", "cháu"),
@@ -487,13 +505,70 @@ async def npc_chat(data: NpcChatRequest):
                 result = again
         except HTTPException:
             pass  # hỏi lại lỗi -> giữ câu cũ còn hơn không có gì
-    return NpcReply(reply=result.reply)
+    return npc_reply(data, result)
+
+
+def can_be_invited(data: NpcChatRequest) -> bool:
+    return data.kind == "Người đi đường" and data.shop_open
+
+
+def npc_reply(data: NpcChatRequest, result: StaffReply) -> NpcReply:
+    """Gắn điểm mời vào câu trả lời; model ghi sai kiểu (chuỗi, số thực) thì sửa, ngoài 0-100 thì kẹp lại."""
+    if not can_be_invited(data):
+        return NpcReply(reply=result.reply)
+    try:
+        interest = int(float(result.extra.get("interest", -1)))
+    except (TypeError, ValueError):
+        interest = -1
+    invite = result.extra.get("invite", False)
+    invite = invite if isinstance(invite, bool) else str(invite).strip().lower() in ("true", "1", "yes", "có")
+    if invite and not sounds_like_invite(data.message):
+        invite = False  # model hay coi câu chào hỏi là lời mời -> câu không nhắc quán / món / mời thì không tính
+    if is_rude(data.message):
+        interest = min(interest, 20)  # nói trống không / chửi thì dù model chấm gì cũng khó mời được
+    if invite and interest < 0:
+        interest = guess_interest(data.message)  # model quên chấm -> chấm thô theo từ khóa
+    return NpcReply(reply=result.reply, invite=invite, interest=max(-1, min(100, interest)))
+
+
+INVITE_WORDS = ["mời", "ghé", "vào quán", "ăn thử", "ăn burger", "qua quán", "tới quán", "ghe", "moi", "vao quan", "an thu"]
+GOOD_WORDS = ["ngon", "nóng", "giảm", "khuyến mãi", "rẻ", "nhanh", "mới", "mát", "miễn phí", "tặng", "ngon lắm", "ngon", "re", "giam", "khuyen mai"]
+RUDE_WORDS = ["ngu", "đồ ngu", "cút", "mày", "tao", "bắt phải", "dm", "đm", "đéo", "vcl", "may", "cut"]
+
+
+def is_rude(message: str) -> bool:
+    text = unicodedata.normalize("NFC", message.lower())
+    return any(re.search(rf"\b{re.escape(word)}\b", text) for word in RUDE_WORDS if word not in ("may", "cut") or text == strip_accents(text))
+
+
+INVITE_HINTS = ["mời", "ghé", "vào", "qua", "tới", "ăn", "uống", "thử", "quán", "burger", "khoai", "nước", "đói", "món",
+                "menu", "giảm", "khuyến mãi", "tặng", "miễn phí"]
+
+
+def sounds_like_invite(message: str) -> bool:
+    text = unicodedata.normalize("NFC", message.lower())
+    plain = strip_accents(text)
+    if text != plain:  # có gõ dấu -> so đúng chữ có dấu ("quá" không thành "qua")
+        return any(re.search(rf"\b{re.escape(word)}\b", text) for word in INVITE_HINTS)
+    return any(re.search(rf"\b{re.escape(strip_accents(word))}\b", plain) for word in INVITE_HINTS)
+
+
+def guess_interest(message: str) -> int:
+    text = unicodedata.normalize("NFC", message.lower())
+    score = 40 + 12 * sum(word in text for word in GOOD_WORDS) - (40 if is_rude(message) else 0)
+    score += 8 if any(word in text for word in ["nha", "nhé", "ạ", "dạ", "anh", "chị", "bác", "cô", "chú"]) else 0
+    return max(0, min(95, score))
 
 
 @app.post("/npc/test", response_model=NpcReply)
 async def npc_test(data: NpcChatRequest):
-    """Không gọi AI -> test giao diện Unity."""
-    return NpcReply(reply=f"[TEST] Chào chủ quán, tui là {data.name} ({data.kind}), {data.situation}.")
+    """Không gọi AI -> test giao diện Unity (lời mời chấm theo từ khóa)."""
+    reply = f"[TEST] Chào chủ quán, tui là {data.name} ({data.kind}), {data.situation}."
+    text = unicodedata.normalize("NFC", data.message.lower())
+    if not can_be_invited(data) or not any(word in text for word in INVITE_WORDS):
+        return NpcReply(reply=reply)
+    interest = guess_interest(data.message)
+    return NpcReply(reply=reply + (" Nghe hấp dẫn đó!" if interest >= 50 else " Để khi khác nha."), invite=True, interest=interest)
 
 
 @app.get("/health")

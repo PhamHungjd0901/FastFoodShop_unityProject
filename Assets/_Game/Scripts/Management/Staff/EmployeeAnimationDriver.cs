@@ -115,6 +115,7 @@ namespace FastFoodPrototype
                     CurrentSpeed = velocity.magnitude;
                     if (CurrentSpeed < movementDeadZone) CurrentSpeed = 0f;
                 }
+                if (worker.motor.externalSpeed > 0f) CurrentSpeed = worker.motor.externalSpeed;
             }
 
             RefreshCarryState();

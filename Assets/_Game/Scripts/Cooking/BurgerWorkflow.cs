@@ -25,6 +25,8 @@ namespace FastFoodPrototype
         public bool EmployeeOwns { get; private set; }
         public bool PlayerOwns { get; private set; }
         bool employeeAction;
+        // Hệ số tốc độ nướng: >1 khi có nhân viên khác vào phụ người đang nấu (RestaurantTasks gán mỗi frame)
+        [System.NonSerialized] public float speed = 1;
         public bool ClaimEmployee()
         {
             if(EmployeeOwns||PlayerOwns)return false;
@@ -110,7 +112,7 @@ namespace FastFoodPrototype
         private void Update()
         {
             if (Step != BurgerStep.FirstSide && Step != BurgerStep.SecondSide) return;
-            elapsed += Time.deltaTime;
+            elapsed += Time.deltaTime * Mathf.Max(1, speed);
             if (Step == BurgerStep.SecondSide)
             {
                 float flip = Mathf.Clamp01(elapsed / .45f);
