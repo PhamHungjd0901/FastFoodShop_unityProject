@@ -46,9 +46,11 @@ namespace FastFoodPrototype
             duration=Mathf.Max(duration*1.6f,2.4f);
             SetCookingMotion(action,point);float elapsed=0;
             var facing=point-transform.position;facing.y=0;if(facing.sqrMagnitude>.01f)transform.rotation=Quaternion.LookRotation(facing);
-            while(elapsed<duration){yield return WaitReady();elapsed+=Time.deltaTime;yield return null;}
+            while(elapsed<duration){yield return WaitReady();elapsed+=Time.deltaTime*WorkSpeed;yield return null;}
             SetCookingMotion(null,WorkContact);
         }
+        // >1 khi có người phụ: thao tác nấu ngắn lại (xem RestaurantTasks.AssistSpeed)
+        float WorkSpeed{get{var member=GetComponent<StaffMember>();return member?member.WorkSpeed:1;}}
         public int CompletedJobs {get;private set;}
         public StockItem Held {get;private set;}
         public StockSlot Origin {get;private set;}
@@ -168,7 +170,7 @@ namespace FastFoodPrototype
                 flow.ingredientSource=ingredient;if(!Act(action))yield break;
                 ReleasePreparation();
                 if(action==BurgerAction.Workbench&&flow.Step==BurgerStep.CompleteOnTable)yield return PerformCooking(CookingTestAction.SelfServing,.8f,surface);
-                yield return new WaitForSeconds(.45f);
+                yield return new WaitForSeconds(.45f/WorkSpeed);
             }
         }
         IEnumerator WaitForPreparationBoard()

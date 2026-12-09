@@ -10,6 +10,8 @@ namespace FastFoodPrototype
     // Người chơi lấy túi ở bàn giao hàng trước quán, chạy tới điểm giao rồi bấm E để giao và nhận tiền.
     // Bản đồ (M), minimap và mũi tên chỉ hướng đọc Target của đơn này (xem CityMapUI).
     // Đơn đang giao không được lưu vào save; tải lại game thì đơn mất, quán nhận đơn mới sau ít phút.
+    // Giao cho nhân viên: phân một người vị trí "Giao hàng tận nơi" (bảng phân công) -> người đó tự lấy túi,
+    // đi bộ theo vỉa hè tới tận điểm giao, nhận tiền rồi quay về quán (xem StaffMember.DeliverHome).
     [DefaultExecutionOrder(-150)]
     public sealed class HomeDelivery : MonoBehaviour
     {
@@ -47,6 +49,12 @@ namespace FastFoodPrototype
         // Nơi người chơi cần tới lúc này: bàn lấy túi, hoặc điểm giao khi đã cầm túi.
         public Vector3 Target => State == HomeDeliveryState.Carrying ? Destination : PickupPoint;
         public float SecondsLeft => onTimeSeconds - (Time.time - orderedAt);
+        // Nhân viên đang nhận đơn này (null = người chơi tự giao)
+        public StaffMember Courier { get; private set; }
+        public float sidewalkOffset = 3.6f;
+        // Chỗ nhân viên giao hàng đứng chờ đơn và chỗ đứng lấy túi: ngay trước bàn giao hàng, phía quán
+        public Vector3 CourierStandby => Walkable(PickupPoint + new Vector3(-1.3f, 0, 1.2f));
+        public Vector3 CourierPickupStand => Walkable(PickupPoint + new Vector3(0, 0, 1.1f));
 
         ShopDay day;
         float waited, gap, orderedAt;
@@ -96,27 +104,78 @@ namespace FastFoodPrototype
         public void PickUp()
         {
             if (State != HomeDeliveryState.ReadyForPickup) return;
+            if (Courier) Notify($"Bạn tự giao đơn này, {Courier.displayName} quay lại chờ đơn khác.");
+            Courier = null;
             State = HomeDeliveryState.Carrying; pickup.Refresh(); drop.Show(Destination);
             Notify($"Đã lấy túi. Mang tới {PlaceName} theo mũi tên chỉ đường.");
         }
 
-        public void Deliver()
+        public void Deliver() => Finish(null);
+
+        void Finish(string by)
         {
             if (State != HomeDeliveryState.Carrying) return;
             bool onTime = SecondsLeft >= 0;
             int paid = MealPrice + shippingFee + (onTime ? onTimeTip : 0);
             day.RecordSale(paid); Completed++;
-            State = HomeDeliveryState.None; drop.Hide(); pickup.Refresh();
+            State = HomeDeliveryState.None; Courier = null; drop.Hide(); pickup.Refresh();
             waited = 0; gap = Random.Range(minGapSeconds, maxGapSeconds);
-            Notify(onTime ? $"Giao đúng giờ tới {PlaceName}! Nhận ${paid} (gồm phí ship ${shippingFee} và tiền boa ${onTimeTip})."
-                          : $"Đã giao tới {PlaceName} nhưng trễ giờ. Nhận ${paid}, khách không boa.");
+            string who = by == null ? "" : by + " ";
+            Notify(onTime ? $"{who}Giao đúng giờ tới {PlaceName}! Nhận ${paid} (gồm phí ship ${shippingFee} và tiền boa ${onTimeTip})."
+                          : $"{who}Đã giao tới {PlaceName} nhưng trễ giờ. Nhận ${paid}, khách không boa.");
+        }
+
+        // ---------- Nhân viên giao hàng ----------
+        public bool IsCourier(StaffMember member) => member && Courier == member;
+        // Nhận đơn đang chờ lấy túi (mỗi đơn một người)
+        public bool ClaimCourier(StaffMember member)
+        {
+            if (!member || State != HomeDeliveryState.ReadyForPickup || Courier && Courier != member) return false;
+            Courier = member; return true;
+        }
+        public bool CourierPickUp(StaffMember member)
+        {
+            if (!IsCourier(member) || State != HomeDeliveryState.ReadyForPickup) return false;
+            State = HomeDeliveryState.Carrying; pickup.Refresh(); drop.Show(Destination);
+            Notify($"{member.displayName} đã lấy túi, đang giao {MealName} tới {PlaceName}.");
+            return true;
+        }
+        public void CourierDeliver(StaffMember member) { if (IsCourier(member)) Finish(member.displayName); }
+        // Nhân viên bỏ dở (đổi vị trí, hết ca...): túi chưa giao thì để lại bàn giao hàng
+        public void ReleaseCourier(StaffMember member)
+        {
+            if (!IsCourier(member)) return;
+            Courier = null;
+            if (State == HomeDeliveryState.Carrying) { State = HomeDeliveryState.ReadyForPickup; drop.Hide(); pickup.Refresh(); Notify($"{member.displayName} chưa giao xong, túi để lại bàn GIAO HÀNG."); }
+        }
+        // Đường đi bộ theo vỉa hè: tuyến bám tim đường (TownRoute) rồi dịch sang mép phải đường
+        public System.Collections.Generic.List<Vector3> CourierRoute(Vector3 from, Vector3 to)
+        {
+            var route = TownRoute.Find(from, to);
+            var result = new System.Collections.Generic.List<Vector3>(route.Count);
+            for (int i = 0; i < route.Count; i++)
+            {
+                if (i == 0 || i == route.Count - 1) { result.Add(route[i]); continue; }
+                var a = route[i] - route[i - 1]; var b = route[i + 1] - route[i]; a.y = b.y = 0;
+                if (a.sqrMagnitude < .01f || b.sqrMagnitude < .01f) { result.Add(route[i]); continue; }
+                var ra = Vector3.Cross(Vector3.up, a.normalized); var rb = Vector3.Cross(Vector3.up, b.normalized);
+                var n = ra + rb; if (n.sqrMagnitude < .01f) { result.Add(route[i] + ra * sidewalkOffset); continue; }
+                n.Normalize(); result.Add(route[i] + n * (sidewalkOffset / Mathf.Max(.5f, Vector3.Dot(n, ra))));
+            }
+            result[0] = from; result[result.Count - 1] = to;
+            return result;
+        }
+        static Vector3 Walkable(Vector3 p)
+        {
+            p.y = .15f;
+            return UnityEngine.AI.NavMesh.SamplePosition(p, out var hit, 1.5f, UnityEngine.AI.NavMesh.AllAreas) ? hit.position : p;
         }
 
         // Huỷ đơn đang có (không tính tiền), ví dụ khi thử nghiệm.
         public void Cancel()
         {
             if (State == HomeDeliveryState.None) return;
-            State = HomeDeliveryState.None; drop.Hide(); pickup.Refresh(); waited = 0;
+            State = HomeDeliveryState.None; Courier = null; drop.Hide(); pickup.Refresh(); waited = 0;
         }
 
         // Vị trí điểm giao của địa điểm thứ index (đã dịch tránh vật cản trên vỉa hè).
@@ -212,8 +271,8 @@ namespace FastFoodPrototype
 
         public override bool CanInteractFrom(Vector3 position) => Vector3.Distance(position, transform.position) < 3;
         public override string Prompt => !orders ? "" :
-            orders.State == HomeDeliveryState.ReadyForPickup ? $"[E] Lấy túi {orders.MealName} giao tới {orders.PlaceName}" :
-            orders.State == HomeDeliveryState.Carrying ? $"Đang mang túi tới {orders.PlaceName}" :
+            orders.State == HomeDeliveryState.ReadyForPickup ? $"[E] Lấy túi {orders.MealName} giao tới {orders.PlaceName}" + (orders.Courier ? $" · {orders.Courier.displayName} đang tới lấy" : " · hoặc phân nhân viên Giao hàng tận nơi") :
+            orders.State == HomeDeliveryState.Carrying ? (orders.Courier ? $"{orders.Courier.displayName} đang giao tới {orders.PlaceName}" : $"Đang mang túi tới {orders.PlaceName}") :
             "Chưa có đơn giao tận nơi. Đơn tới khi quán đang mở.";
         public override void Interact() { if (orders) orders.PickUp(); }
     }
@@ -251,7 +310,8 @@ namespace FastFoodPrototype
         }
 
         public override bool CanInteractFrom(Vector3 position) => Vector3.Distance(position, transform.position) < 3.2f;
-        public override string Prompt => orders && orders.State == HomeDeliveryState.Carrying ? $"[E] Giao {orders.MealName} cho khách tại {orders.PlaceName}" : "";
-        public override void Interact() { if (orders) orders.Deliver(); }
+        public override string Prompt => !orders || orders.State != HomeDeliveryState.Carrying ? "" :
+            orders.Courier ? $"{orders.Courier.displayName} đang mang túi tới đây" : $"[E] Giao {orders.MealName} cho khách tại {orders.PlaceName}";
+        public override void Interact() { if (orders && !orders.Courier) orders.Deliver(); }
     }
 }

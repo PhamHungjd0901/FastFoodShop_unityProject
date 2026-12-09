@@ -4,7 +4,7 @@ using System.Linq;
 using UnityEngine;
 namespace FastFoodPrototype
 {
-    public enum StaffRole { None, Kitchen, Order, Cleaning, Stock }
+    public enum StaffRole { None, Kitchen, Order, Cleaning, Stock, Delivery }
     [Serializable] public sealed class StaffRecord {public string id,name;public StaffRole role;public bool paused;public Vector3 position;}
     [Serializable] public sealed class LaneRecord {public string id;public int index;public BurgerStep step;public float elapsed,cost;}
     [Serializable] public sealed class CleanRecord {public string id;public float dirt;}
@@ -28,6 +28,11 @@ namespace FastFoodPrototype
         public int maxStaff=8,lowStockPortions=2;
         public int nextTicket=1;
         float dirtyClock;
+        // Làm chung một phiếu: mỗi người phụ đứng cạnh người nấu cộng thêm assistBonus tốc độ (tối đa maxAssistants người)
+        [Range(0,2)] public float assistBonus=.6f;
+        public int maxAssistants=2;
+        public int Assistants(OrderTicket ticket)=>ticket?staff.Count(s=>s&&s.assisting==ticket&&s.AssistActive):0;
+        public float AssistSpeed(OrderTicket ticket)=>1+assistBonus*Mathf.Min(maxAssistants,Assistants(ticket));
         public bool AnyBusy=>staff.Any(s=>s&&s.IsBusy);
         public int UnrecordedCount=>day.customers.actors.Count(c=>c&&c.IsWaiting&&!c.OrderAccepted);
         public int KitchenWork=>tickets.Count(t=>t&&(t.state==TicketState.Printed||t.state==TicketState.Cooking));
@@ -37,15 +42,16 @@ namespace FastFoodPrototype
         void Update()
         {
             if(!day.ready)return;
+            foreach(var lane in lanes)if(lane&&lane.workflow)lane.workflow.speed=lane.cook?lane.cook.WorkSpeed:1;
             foreach(var ticket in tickets.ToArray())
                 if(ticket&&ticket.state!=TicketState.Paid&&ticket.state!=TicketState.Cancelled&&(!ticket.customer||ticket.customer.leaving))CancelTicket(ticket);
             if(day.shop.IsOpen){dirtyClock+=Time.deltaTime;if(dirtyClock>75){dirtyClock=0;var spot=cleaning.FirstOrDefault(c=>c.kind==CleaningKind.Glass&&!c.IsDirty);if(spot)spot.Mark(.6f);}}
         }
-        public static string RoleName(StaffRole role)=>role==StaffRole.Kitchen?"Bếp":role==StaffRole.Order?"Order và in phiếu":role==StaffRole.Cleaning?"Dọn dẹp":role==StaffRole.Stock?"Kho và tiếp nguyên liệu":"Chưa phân công";
+        public static string RoleName(StaffRole role)=>role==StaffRole.Kitchen?"Bếp":role==StaffRole.Order?"Order và in phiếu":role==StaffRole.Cleaning?"Dọn dẹp":role==StaffRole.Stock?"Kho và tiếp nguyên liệu":role==StaffRole.Delivery?"Giao hàng tận nơi":"Chưa phân công";
         public StaffDemand Demand(StaffRole role)
         {
-            int work=role==StaffRole.Kitchen?KitchenWork:role==StaffRole.Order?UnrecordedCount:role==StaffRole.Cleaning?DirtyCount:role==StaffRole.Stock?StockWorkCount():0;
-            int capacity=role==StaffRole.Kitchen?lanes.Count(l=>l&&l.gameObject.activeInHierarchy):role==StaffRole.Order?1:2;
+            int work=role==StaffRole.Kitchen?KitchenWork:role==StaffRole.Order?UnrecordedCount:role==StaffRole.Cleaning?DirtyCount:role==StaffRole.Stock?StockWorkCount():role==StaffRole.Delivery?(HomeDelivery.Current&&HomeDelivery.Current.State==HomeDeliveryState.ReadyForPickup?1:0):0;
+            int capacity=role==StaffRole.Kitchen?lanes.Count(l=>l&&l.gameObject.activeInHierarchy):role==StaffRole.Order||role==StaffRole.Delivery?1:2;
             return new StaffDemand{work=work,assigned=staff.Count(s=>s&&s.role==role&&!s.IsPaused),recommended=Mathf.Min(work,capacity)};
         }
         public CustomerActor NextUnrecorded()=>day.customers.actors.FirstOrDefault(c=>c&&c.IsWaiting&&!c.OrderAccepted&&!c.orderReceiver);
@@ -62,6 +68,36 @@ namespace FastFoodPrototype
             // Counteract the paper mesh scale so the letters remain readable in world space.
             label.font=font;label.fontSize=7;label.color=Color.black;label.alignment=TMPro.TextAlignmentOptions.Center;label.rectTransform.sizeDelta=new Vector2(25,35);ticket.label=label;
             tickets.Add(ticket);PlacePrinted(ticket);day.hud.NotifyBackground("Đã in phiếu #"+ticket.number+" · Mâm "+(ticket.slot+1));return true;
+        }
+        // Tiến độ 0..1 của một phiếu: burger (theo bước nướng / lắp) + khoai + nước, mỗi món đã lên mâm tính đủ
+        public float TicketProgress(OrderTicket ticket)
+        {
+            if(!ticket||!ticket.customer)return 0;
+            if(ticket.state==TicketState.AtCounter||ticket.state==TicketState.Paid)return 1;
+            var order=ticket.customer.order;var meals=MealService.Current;float sum=0;int parts=0;
+            if(order.burger)
+            {
+                parts++;
+                if(meals?meals.Has(ticket.slot,MealKind.Burger):day.burger.orderBurgers[ticket.slot].activeSelf)sum+=1;
+                else
+                {
+                    var lane=lanes.FirstOrDefault(l=>l&&l.index==ticket.laneIndex);var flow=lane?lane.workflow:null;
+                    if(flow)
+                    {
+                        float step=(int)flow.Step;
+                        if(flow.Step==BurgerStep.FirstSide||flow.Step==BurgerStep.SecondSide)step+=flow.SideProgress;
+                        sum+=Mathf.Clamp01(step/(float)BurgerStep.CompleteHeld)*.95f;
+                    }
+                }
+            }
+            foreach(var kind in new[]{MealKind.Fries,MealKind.Drink})
+            {
+                if(!order.Wants(kind))continue;parts++;
+                if(meals&&meals.Has(ticket.slot,kind)){sum+=1;continue;}
+                var maker=staff.FirstOrDefault(s=>s&&s.makingFor==ticket&&s.makingKind==kind);
+                if(maker&&maker.sideStation)sum+=maker.sideStation.Progress*.9f;
+            }
+            return parts>0?sum/parts:0;
         }
         public void PlacePrinted(OrderTicket ticket){ticket.state=TicketState.Printed;ticket.owner=null;ticket.Place(transform,ticketTray.position+Vector3.right*(ticket.slot-1)*.28f);}
         public bool ClaimKitchen(StaffMember member,out OrderTicket ticket,out CookingLane lane)
@@ -148,11 +184,12 @@ namespace FastFoodPrototype
                 var spots=cleaning.Where(c=>c&&c.gameObject.activeInHierarchy).ToArray();
                 if(spots.Length>0)return spots[index%spots.Length].approach;
             }
+            if(member.role==StaffRole.Delivery&&HomeDelivery.Current)return HomeDelivery.Current.CourierStandby+Vector3.right*index*.8f;
             return new Vector3(-7+index*.8f,.15f,11);
         }
         public void EndDay()
         {foreach(var s in staff)if(s)s.CancelWork(false);foreach(var t in tickets.ToArray())if(t){t.state=TicketState.Cancelled;RemoveTicket(t);}foreach(var l in lanes)if(l)l.cook=null;if(MealService.Current)for(int i=0;i<3;i++)MealService.Current.ClearTray(i);}
-        public RestaurantTaskSave Capture()=>new RestaurantTaskSave{nextTicket=nextTicket,staff=staff.Where(s=>s).Select(s=>new StaffRecord{id=s.id,name=s.displayName,role=s.role,paused=s.manuallyPaused,position=s.transform.position}).ToArray(),lanes=lanes.Where(l=>l&&l.gameObject.activeInHierarchy&&l.index>0).Select(l=>new LaneRecord{id=PersistIdentity.Id(l),index=l.index,step=l.workflow.Step,elapsed=l.workflow.Elapsed,cost=l.workflow.batchCost}).ToArray(),cleaning=cleaning.Select(c=>new CleanRecord{id=c.id,dirt=c.dirt}).ToArray()};
+        public RestaurantTaskSave Capture()=>new RestaurantTaskSave{nextTicket=nextTicket,staff=staff.Where(s=>s).Select(s=>new StaffRecord{id=s.id,name=s.displayName,role=s.role,paused=s.manuallyPaused,position=s.SavePosition}).ToArray(),lanes=lanes.Where(l=>l&&l.gameObject.activeInHierarchy&&l.index>0).Select(l=>new LaneRecord{id=PersistIdentity.Id(l),index=l.index,step=l.workflow.Step,elapsed=l.workflow.Elapsed,cost=l.workflow.batchCost}).ToArray(),cleaning=cleaning.Select(c=>new CleanRecord{id=c.id,dirt=c.dirt}).ToArray()};
         public void Restore(RestaurantTaskSave save)
         {
             EndDay();

@@ -217,7 +217,7 @@ namespace FastFoodPrototype
             }
         }
 
-        string TargetLabel(HomeDelivery orders) => orders.State == HomeDeliveryState.Carrying ? orders.PlaceName : "Bàn giao hàng";
+        string TargetLabel(HomeDelivery orders) => orders.State == HomeDeliveryState.Carrying ? (orders.Courier ? orders.Courier.displayName + " giao: " : "") + orders.PlaceName : "Bàn giao hàng";
 
         string Distance => routeLength >= 1000 ? $"{routeLength / 1000:0.0} km" : $"{Mathf.CeilToInt(routeLength)} m";
 

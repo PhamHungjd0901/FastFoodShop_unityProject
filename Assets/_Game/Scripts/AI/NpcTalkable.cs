@@ -15,6 +15,9 @@ namespace FastFoodPrototype
         public Func<string> situation;   // "đang làm gì" -> gửi cho AI (khách: món đã gọi, thời gian chờ...)
         public bool turnToPlayer = true; // khách đi bằng NavMeshAgent thì không tự xoay (để agent điều khiển)
         public bool InConversation;      // đang nói chuyện với người chơi -> đứng yên
+        public int interest = -1;        // AI chấm: muốn vào quán bao nhiêu % sau cuộc nói chuyện (-1 = chưa mời)
+        public bool acceptedInvite;      // đã đồng ý vào quán
+        public int inviteTries;          // số lần đã mời
         public readonly List<StaffCloudAI.ChatTurn> history = new List<StaffCloudAI.ChatTurn>();
 
         TextMeshPro bubble;
@@ -72,6 +75,7 @@ namespace FastFoodPrototype
             if (!other) return;
             displayName = other.displayName;
             personality = other.personality;
+            interest = other.interest; acceptedInvite = other.acceptedInvite;
             history.AddRange(other.history);
         }
 

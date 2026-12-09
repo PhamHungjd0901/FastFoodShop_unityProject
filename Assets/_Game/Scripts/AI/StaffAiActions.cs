@@ -30,6 +30,7 @@ namespace FastFoodPrototype
                         case "Order": role = StaffRole.Order; break;
                         case "Cleaning": role = StaffRole.Cleaning; break;
                         case "Stock": role = StaffRole.Stock; break;
+                        case "Delivery": role = StaffRole.Delivery; break;
                         case "None": role = StaffRole.None; break;
                         default: return "Vị trí không hợp lệ: " + a.role;
                     }

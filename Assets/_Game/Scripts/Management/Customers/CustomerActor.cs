@@ -201,7 +201,7 @@ namespace FastFoodPrototype
             }
             transform.position = seatApproach;
             agent.enabled = true;
-            if (NavMesh.SamplePosition(seatApproach, out var hit, 1, NavMesh.AllAreas)) agent.Warp(hit.position);
+            if (NavMesh.SamplePosition(seatApproach, out var hit, 1, agent.areaMask)) agent.Warp(hit.position);
             IsSeated = false;
             ReleaseSeat();
         }
@@ -245,6 +245,9 @@ namespace FastFoodPrototype
         IEnumerator Exit()
         {
             Phase = CustomerPhase.Leaving;
+            // Chỉ ra bằng cổng chính: areaMask của khách bỏ khu nhân viên, nên đường về luôn qua phòng ăn ra cửa trước
+            if (agent) agent.areaMask = CustomerDirector.CustomerAreaMask;
+            foreach (var door in FindObjectsByType<InteractiveDoor>(FindObjectsSortMode.None)) if (door.transform.position.z < 5) door.SetOpen(true);
             yield return Navigate(director.entrance);
             if (director && slot >= 0 && slot < director.actors.Length && director.actors[slot] == this) director.actors[slot] = null;
             Destroy(gameObject);

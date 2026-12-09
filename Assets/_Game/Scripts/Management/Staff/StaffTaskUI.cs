@@ -38,7 +38,29 @@ namespace FastFoodPrototype
             StopCoroutine(pendingAiReply);
             pendingAiReply = null;
         }
-        void Awake() { Current = this; Wire(); EnsureChatInput(); }
+        void Awake() { Current = this; EnsureDeliveryRole(); Wire(); EnsureChatInput(); }
+        // Bảng dựng sẵn trong scene chỉ có 4 vị trí: nhân bản nút cuối thành "Giao hàng tận nơi" và xếp lại 5 nút cho vừa
+        void EnsureDeliveryRole()
+        {
+            if (roleButtons == null || roleButtons.Length != 4 || demands == null || demands.Length != 4) return;
+            var source = roleButtons[3];
+            var clone = Instantiate(source.gameObject, source.transform.parent); clone.name = "Role 4";
+            var button = clone.GetComponent<UnityEngine.UI.Button>(); button.onClick.RemoveAllListeners();
+            var texts = clone.GetComponentsInChildren<TMP_Text>(true);
+            var badge = texts.FirstOrDefault(t => t.transform.parent != clone.transform);
+            var label = texts.FirstOrDefault(t => t != badge);
+            roleButtons = roleButtons.Concat(new[] { button }).ToArray();
+            demands = demands.Concat(new[] { label }).ToArray();
+            roleBadges = roleBadges.Concat(new[] { badge }).ToArray();
+            var first = roleButtons[0].GetComponent<RectTransform>(); var second = roleButtons[1].GetComponent<RectTransform>();
+            float top = first.anchoredPosition.y, step = (second.anchoredPosition.y - top) * .8f, height = first.sizeDelta.y * .82f;
+            for (int i = 0; i < roleButtons.Length; i++)
+            {
+                var r = roleButtons[i].GetComponent<RectTransform>();
+                r.anchoredPosition = new Vector2(r.anchoredPosition.x, top + step * i); r.sizeDelta = new Vector2(r.sizeDelta.x, height);
+                if (demands[i]) { demands[i].fontSize = Mathf.Min(demands[i].fontSize, 17); demands[i].rectTransform.sizeDelta = new Vector2(demands[i].rectTransform.sizeDelta.x, height - 16); }
+            }
+        }
         void OnDestroy() { if (Current == this) Current = null; }
         void Wire()
         {
@@ -110,9 +132,9 @@ namespace FastFoodPrototype
             {
                 boardSummary.text = $"{tasks.staff.Count}/{tasks.maxStaff} nhân viên · {tasks.KitchenWork} phiếu chờ / đang nấu · {tasks.UnrecordedCount} khách chưa nhận order";
                 selectionText.text = selected ? "Đang chọn " + selected.displayName + " · Bấm vị trí bên trái để phân công" : "Chọn nhân viên ở danh sách bên phải";
-                for (int i = 0; i < 4; i++)
+                for (int i = 0; i < Mathf.Min(roleButtons.Length, demands.Length); i++)
                 {
-                    var demand = tasks.Demand((StaffRole)(i + 1)); demands[i].text = RestaurantTasks.RoleName((StaffRole)(i + 1)) + $"\nViệc {demand.work} · Đã phân {demand.assigned} · Gợi ý {demand.recommended} người\n" + (i == 0 ? "Một người vẫn làm lần lượt nhiều phiếu." : i == 1 ? "Nhận khách, in phiếu và đặt lên khay." : i == 2 ? "Lau bàn, quét / lau sàn, lau kính." : "Nhận hàng vào kho, tiếp ra tủ / kệ bếp.");
+                    var demand = tasks.Demand((StaffRole)(i + 1)); demands[i].text = RestaurantTasks.RoleName((StaffRole)(i + 1)) + $"\nViệc {demand.work} · Đã phân {demand.assigned} · Gợi ý {demand.recommended} người\n" + (i == 0 ? "Rảnh thì vào phụ người đang nấu cho nhanh." : i == 1 ? "Nhận khách, in phiếu và đặt lên khay." : i == 2 ? "Lau bàn, quét / lau sàn, lau kính." : i == 3 ? "Nhận hàng vào kho, tiếp ra tủ / kệ bếp." : "Lấy túi ở bàn giao hàng, đi tới tận chỗ khách.");
                     roleBadges[i].transform.parent.gameObject.SetActive(demand.Missing > 0); roleBadges[i].text = "!  +" + demand.Missing;
                 }
                 for (int i = 0; i < employeeButtons.Length; i++)
@@ -125,14 +147,14 @@ namespace FastFoodPrototype
             if (dialog.activeSelf && talking)
             {
                 dialogTitle.text = talking.displayName + " · " + RestaurantTasks.RoleName(talking.role);
-                string[] labels = dialogPage == 1 ? new[] { "Phụ trách bếp", "Phụ trách order và in phiếu", "Phụ trách dọn dẹp", "Phụ trách kho và tiếp hàng", "Bỏ phân công hiện tại", "Quay lại", "Kết thúc" } : dialogPage == 2 ? new[] { "Công việc hiện tại thế nào?", "Nguyên liệu có thiếu không?", "Quy trình phục vụ ra sao?", "Bạn có ổn không?", "Quay lại", "Kết thúc", "" } : new[] { "Giao việc theo vị trí", "Làm một burger", "Nướng một miếng thịt", "Giao burger đã làm xong", "Nói chuyện khác", talking.manuallyPaused ? "Tiếp tục làm việc" : "Tạm dừng làm việc", "Kết thúc" };
+                string[] labels = dialogPage == 1 ? new[] { "Phụ trách bếp", "Phụ trách order và in phiếu", "Phụ trách dọn dẹp", "Phụ trách kho và tiếp hàng", "Giao hàng tận nơi", "Bỏ phân công hiện tại", "Quay lại" } : dialogPage == 2 ? new[] { "Công việc hiện tại thế nào?", "Nguyên liệu có thiếu không?", "Quy trình phục vụ ra sao?", "Bạn có ổn không?", "Quay lại", "Kết thúc", "" } : new[] { "Giao việc theo vị trí", "Làm một burger", "Nướng một miếng thịt", "Giao burger đã làm xong", "Nói chuyện khác", talking.manuallyPaused ? "Tiếp tục làm việc" : "Tạm dừng làm việc", "Kết thúc" };
                 for (int i = 0; i < optionButtons.Length; i++) { optionButtons[i].gameObject.SetActive(!string.IsNullOrEmpty(labels[i])); optionTexts[i].text = labels[i]; }
             }
         }
         public void ChooseOption(int n)
         {
             if (!talking) return;
-            if (dialogPage == 1) { if (n < 4) { var actor = talking; Close(); actor.SetRole((StaffRole)(n + 1)); return; } if (n == 4) { talking.SetRole(StaffRole.None); dialogBody.text = "Đã bỏ phân công. Nhân viên chờ việc mới."; } if (n == 5) dialogPage = 0; if (n == 6) Close(); Refresh(); return; }
+            if (dialogPage == 1) { if (n < 5) { var actor = talking; Close(); actor.SetRole((StaffRole)(n + 1)); return; } if (n == 5) { talking.SetRole(StaffRole.None); dialogBody.text = "Đã bỏ phân công. Nhân viên chờ việc mới."; } if (n == 6) dialogPage = 0; Refresh(); return; }
             if (dialogPage == 2)
             {
                 StopPendingAiReply();
