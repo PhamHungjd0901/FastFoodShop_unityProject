@@ -14,7 +14,7 @@ namespace FastFoodPrototype.Editor
         public static string Folder=>Path.Combine(Directory.GetParent(Application.dataPath).Parent.Parent.FullName,"output","CityLife");
         static CityLifePlaytest(){EditorApplication.playModeStateChanged+=s=>{if(s==PlayModeStateChange.EnteredPlayMode&&SessionState.GetBool(Pending,false)){SessionState.SetBool(Pending,false);new GameObject("City life validation").AddComponent<CityLifeCheckRunner>();}};}
         [MenuItem("Fast Food Prototype/City Life/Run City Life Checks")]
-        public static void Run(){if(EditorApplication.isPlaying||SceneManager.GetActiveScene().name!="Restaurant_District1")throw new InvalidOperationException("Open District 1 outside Play");Directory.CreateDirectory(Folder);SessionState.SetBool(Pending,true);EditorApplication.isPlaying=true;}
+        public static void Run(){if(EditorApplication.isPlaying||SceneManager.GetActiveScene().name!="Restaurant_District1")throw new InvalidOperationException("Open District 1 outside Play");Directory.CreateDirectory(Folder);SessionState.SetBool(Pending,true);SessionState.SetBool("FastFood.SkipMenuOnce", true); EditorApplication.isPlaying=true;}
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]static void Before(){if(SessionState.GetBool(Pending,false))SceneManager.sceneLoaded+=Prepare;}
         static void Prepare(Scene s,LoadSceneMode m){SceneManager.sceneLoaded-=Prepare;var day=Object.FindFirstObjectByType<ShopDay>();day.saves.loadOnStart=false;day.saves.pathOverride=Path.Combine(Folder,"Fixture.json");day.day=1;day.minutes=600;day.gameMinutesPerSecond=0;}
     }

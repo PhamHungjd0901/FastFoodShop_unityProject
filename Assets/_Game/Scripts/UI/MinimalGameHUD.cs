@@ -10,7 +10,8 @@ namespace FastFoodPrototype
         public ShopDay day;
         public PrototypeHUD hud;
         public Stage4UI businessUI;
-        void Start() => Apply();
+        GameOutcome outcome;
+        void Start() { if (day) outcome = day.GetComponent<GameOutcome>(); Apply(); }
         void LateUpdate() => Apply();
         public void Apply()
         {
@@ -31,6 +32,12 @@ namespace FastFoodPrototype
                 var text = businessUI.dayText.rectTransform;
                 text.anchorMin = Vector2.zero; text.anchorMax = Vector2.one;
                 text.offsetMin = new Vector2(14, 8); text.offsetMax = new Vector2(-14, -8);
+                if (outcome && !outcome.Endless)
+                {
+                    string color = outcome.DebtStrikes + outcome.ReputationStrikes > 0 ? "#ffac54" : "#cbe2db";
+                    businessUI.dayText.text += $"\n<size=15><color={color}>{outcome.Goal}</color></size>";
+                    panel.sizeDelta = new Vector2(280, 100);
+                }
                 businessUI.dayText.fontSize = 22;
                 businessUI.dayText.alignment = TextAlignmentOptions.MidlineLeft;
             }

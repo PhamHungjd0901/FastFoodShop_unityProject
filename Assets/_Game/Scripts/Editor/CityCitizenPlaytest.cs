@@ -24,7 +24,7 @@ namespace FastFoodPrototype.Editor
         public static void Run()
         {
             if (EditorApplication.isPlaying || SceneManager.GetActiveScene().name != "Restaurant_District1") throw new System.InvalidOperationException("Open District 1 outside Play first.");
-            SessionState.SetBool(Pending, true); EditorApplication.isPlaying = true;
+            SessionState.SetBool(Pending, true); SessionState.SetBool("FastFood.SkipMenuOnce", true); EditorApplication.isPlaying = true;
         }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void BeforeLoad() { if (SessionState.GetBool(Pending, false)) SceneManager.sceneLoaded += Prepare; }

@@ -27,10 +27,12 @@ namespace FastFoodPrototype
         public int layoutRevision;
         public InventoryRecord inventory;
         public CityLifeSave cityLife;
+        public OutcomeSave outcome;
     }
     public sealed class SceneSave : MonoBehaviour
     {
         public ShopDay day; public bool loadOnStart=true; public string pathOverride;
+        public bool LoadedOnStart { get; private set; }
         public int sceneLayoutRevision=1;
         public string[] revisedSceneLayoutIds=new string[0];
         readonly Dictionary<string,LayoutState> sceneLayout=new Dictionary<string,LayoutState>();
@@ -40,7 +42,7 @@ namespace FastFoodPrototype
         public void Initialize()
         {
             RememberSceneLayout();
-            if(loadOnStart&&File.Exists(SavePath))Load();
+            if(loadOnStart&&File.Exists(SavePath))LoadedOnStart = Load();
             else day.lastSave="Bản lưu sẽ được tạo khi ngủ hoặc tới 06:00 hôm sau";
         }
         void RememberSceneLayout()
@@ -111,6 +113,7 @@ namespace FastFoodPrototype
             data.bicycles=All<BicycleRide>().Select(b=>b.Capture()).ToArray();
             if(PlayerInventory.Current)data.inventory=PlayerInventory.Current.Capture();
             var city=day.GetComponent<CityLifeController>();if(city)data.cityLife=city.Capture();
+            data.outcome = GetComponent<GameOutcome>()?.Capture();
             if(BicycleRide.Active){data.player=BicycleRide.Active.SavedPlayerPosition;data.playerRotation=BicycleRide.Active.transform.rotation;}
             return data;
         }
@@ -198,6 +201,7 @@ namespace FastFoodPrototype
             if(MealService.Current)MealService.Current.Restore(data.meals);
             if(PlayerInventory.Current)PlayerInventory.Current.Restore(data.inventory);
             var city=day.GetComponent<CityLifeController>();if(city)city.Restore(data.cityLife);
+            GetComponent<GameOutcome>()?.Restore(data.outcome);
         }
     }
 }

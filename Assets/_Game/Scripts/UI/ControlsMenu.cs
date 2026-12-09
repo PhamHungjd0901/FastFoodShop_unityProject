@@ -14,10 +14,11 @@ namespace FastFoodPrototype
         public static ControlsMenu Current { get; private set; }
         public static bool IsOpen => Current && Current.panel && Current.panel.activeSelf;
         static int closedFrame = -10;
-        public static bool BlocksGameplay => IsOpen || PlayerInventory.IsOpen || CityDialogueUI.IsOpen || IngredientStockUI.BlocksGameplay || Time.frameCount <= closedFrame + 1;
+        public static bool BlocksGameplay => GameMenuUI.IsOpen || IsOpen || PlayerInventory.IsOpen || CityDialogueUI.IsOpen || IngredientStockUI.BlocksGameplay || Time.frameCount <= closedFrame + 1;
         public FPSController player;
         public TMP_FontAsset font;
         GameObject panel;
+        GameObject settingsLauncher;
         TMP_Text status;
         readonly Dictionary<GameAction, TMP_Text> buttons = new Dictionary<GameAction, TMP_Text>();
         Dictionary<GameAction, GameBinding> draft;
@@ -29,6 +30,8 @@ namespace FastFoodPrototype
         float previousTimeScale;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetSession() { Current = null; closedFrame = -10; }
+
+        public static void BlockClosingInput() => closedFrame = Time.frameCount;
 
         void Awake()
         {
@@ -43,9 +46,10 @@ namespace FastFoodPrototype
         }
         void Update()
         {
+            if (settingsLauncher.activeSelf == GameMenuUI.IsOpen) settingsLauncher.SetActive(!GameMenuUI.IsOpen);
             var k = Keyboard.current;
             // Đang gõ chat (nhân viên / người đi đường) thì Enter là "gửi", không phải mở menu phím
-            if (k != null && !StaffTaskUI.IsModal && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame))
+            if (k != null && (!GameMenuUI.IsOpen || IsOpen) && !StaffTaskUI.IsModal && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame))
             { if (IsOpen) Close(); else Open(); return; }
             if (!IsOpen) return;
             if (!listening.HasValue)
@@ -148,6 +152,7 @@ namespace FastFoodPrototype
             var canvas=canvasObject.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=32000;
             var scaler=canvasObject.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1280,800);scaler.matchWidthOrHeight=.7f;
             var launcher=Rect("Settings launcher",canvasObject.transform,new Vector2(0,1),new Vector2(0,1),new Vector2(16,-54),new Vector2(176,-16));
+            settingsLauncher = launcher.gameObject;
             Button("Settings",launcher,"CÀI ĐẶT [Enter]",Open);
             var dim=Rect("Controls panel",canvasObject.transform,Vector2.zero,Vector2.one,Vector2.zero,Vector2.zero);panel=dim.gameObject;
             dim.gameObject.AddComponent<Image>().color=new Color(0,0,0,.78f);

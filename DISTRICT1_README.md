@@ -132,3 +132,17 @@ Các model dưới đây dùng giấy phép Creative Commons Attribution, nên p
 - "CyberPunk Character" của AlekseiPresnaykov
 
 Nguồn: sketchfab.com. Giấy phép: creativecommons.org/licenses/by/4.0/
+
+## Menu chính, thắng và thua
+
+Khi vào Quận 1, chọn **Chơi mới** hoặc **Tiếp tục**. Bấm **Esc** hoặc **MENU [Esc]** để tạm dừng, lưu, chỉnh điều khiển hoặc về menu chính. Chơi mới có bản lưu sẽ hỏi trước khi xóa. Khi về menu chính, có thể lưu hoặc bỏ thay đổi từ lần lưu gần nhất.
+
+Quán xét kết quả lúc 06:00 kết thúc mỗi ngày, kể cả khi ngủ. Quán trả nợ cũ trước, sau đó trả phí ngày hiện tại.
+
+- **Thắng** khi còn ít nhất **$10.000**, hài lòng từ **60%**, nợ bằng **$0**, chậm nhất cuối ngày **20**.
+- **Phá sản** khi còn nợ **3** cuối ngày liên tiếp. **Mất uy tín** khi hài lòng dưới **20%** trong **2** cuối ngày liên tiếp. Chuỗi được đặt lại khi quán phục hồi.
+- **Hết hạn** nếu cuối ngày 20 vẫn chưa đạt mục tiêu. Sau khi thắng, chọn **Chơi tiếp (không giới hạn)** để bỏ thời hạn. Nợ và uy tín vẫn được xét.
+
+Trong Play Mode, chọn đối tượng có **ShopDay → GameOutcome** trong Inspector để thử các ngưỡng. Muốn đổi mặc định cho các ván sau, chỉnh các trường được đánh dấu `SerializeField` trong `GameOutcome.cs`.
+
+Game tự lưu cuối ngày và cho lưu giữa ngày ở menu tạm dừng. File `RestaurantStage4/slot1.json` lưu cả kết quả, số ngày vi phạm liên tiếp và chế độ không giới hạn. Bản lưu cũ thiếu phần kết quả bắt đầu với hai bộ đếm bằng 0. Ván đã kết thúc sẽ khóa **Tiếp tục**. Sau khi thua, có thể tải lại nếu bản `.bak` thuộc Quận 1 và được lưu trước khi thua.
