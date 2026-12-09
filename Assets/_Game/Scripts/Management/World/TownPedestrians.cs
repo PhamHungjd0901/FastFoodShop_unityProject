@@ -119,7 +119,32 @@ namespace FastFoodPrototype
         {
             if (shopFront < 0 || !director.day.shop.IsOpen) return false;
             int free = director.actors.Count(a => !a) - PendingCustomers; if (free <= 0) return false;
-            var distance = new float[nodes.Count]; var previous = new int[nodes.Count];
+            var distance = DistancesFromShop(out var previous);
+            var candidates=walkers.Where(w=>!w.toShop&&w.to>=0&&w.to!=shopDoor&&distance[w.to]<60&&w.animator&&!w.animator.name.ToLowerInvariant().Contains("punk")).ToArray();
+            if(candidates.Length==0)return false;
+            RouteToShop(candidates[Random.Range(0,candidates.Length)], previous);
+            return true;
+        }
+
+        // Người chơi mời được người đi đường này (NpcChatUI): đổi lộ trình của đúng người đó đi vào quán.
+        public bool Invite(NpcTalkable talk, out string why)
+        {
+            why = null;
+            var walker = walkers.FirstOrDefault(w => w.talk == talk);
+            if (walker == null) { why = "Người này không đi bộ quanh quán."; return false; }
+            if (walker.toShop) return true;
+            var day = director.day;
+            if (shopFront < 0 || !day.shop.IsOpen || day.Hour >= 22 || day.Hour < 6) { why = "Quán đang đóng cửa."; return false; }
+            if (director.actors.Count(a => !a) - PendingCustomers <= 0) { why = "Quán đang kín mâm, chờ khách cũ xong đã."; return false; }
+            if (walker.to < 0) { why = "Người này đang rời khu phố."; return false; }
+            DistancesFromShop(out var previous);
+            RouteToShop(walker, previous);
+            return true;
+        }
+
+        float[] DistancesFromShop(out int[] previous)
+        {
+            var distance = new float[nodes.Count]; previous = new int[nodes.Count];
             for (int i = 0; i < nodes.Count; i++) { distance[i] = float.MaxValue; previous[i] = -1; }
             var open = new List<int> { shopFront }; distance[shopFront] = 0;
             while (open.Count > 0)
@@ -132,15 +157,17 @@ namespace FastFoodPrototype
                     if (d < distance[n]) { distance[n] = d; previous[n] = best; if (!open.Contains(n)) open.Add(n); }
                 }
             }
-            var candidates=walkers.Where(w=>!w.toShop&&w.to>=0&&w.to!=shopDoor&&distance[w.to]<60&&w.animator&&!w.animator.name.ToLowerInvariant().Contains("punk")).ToArray();
-            if(candidates.Length==0)return false;
-            var walker=candidates[Random.Range(0,candidates.Length)];walker.toShop=true;walker.body.name="Khách đi bộ tới quán";walker.route.Clear();
+            return distance;
+        }
+
+        void RouteToShop(Walker walker, int[] previous)
+        {
+            walker.toShop=true;walker.body.name="Khách đi bộ tới quán";walker.route.Clear();
             var path = new List<int>(); for (int n = previous[walker.to]; n >= 0; n = previous[n]) path.Add(n);
             foreach (int n in path) walker.route.Enqueue(n);
             if(walker.to==shopFront)walker.route.Clear();
             walker.route.Enqueue(shopDoor);
             walker.body.rotation = Quaternion.LookRotation(Flat(nodes[walker.to] - nodes[walker.from]));
-            return true;
         }
 
         void Update()

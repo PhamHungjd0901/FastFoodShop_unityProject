@@ -8,6 +8,8 @@ namespace FastFoodPrototype
         public NavMeshAgent agent;
         public TMPro.TMP_Text label;
         public bool paused;
+        // Đang tự di chuyển ngoài NavMesh (vd giao hàng ngoài phố): tốc độ để hoạt ảnh đi bộ dùng thay cho agent.velocity
+        [System.NonSerialized] public float externalSpeed;
         public bool Arrived {get;private set;}
         public string BlockedReason {get;private set;}
         [Min(.1f)] public float pathTimeout=60;

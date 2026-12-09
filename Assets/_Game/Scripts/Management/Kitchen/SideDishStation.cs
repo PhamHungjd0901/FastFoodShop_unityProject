@@ -36,7 +36,8 @@ namespace FastFoodPrototype
                 return "[E] "+(kind==MealKind.Fries?"Bắt đầu chiên khoai":"Lấy ly và bắt đầu rót nước");
             }
         }
-        void Update(){if(busy&&!ready&&(!owner||!owner.IsPaused)){elapsed+=Time.deltaTime;if(elapsed>=seconds)ready=true;}bool showStationFood=!owner||!owner.worker.WorkAnimation.HasValue;if(cookingVisual)cookingVisual.SetActive(busy&&!ready&&showStationFood);if(readyVisual)readyVisual.SetActive(ready&&showStationFood);}
+        public float Progress=>ready?1:busy?Mathf.Clamp01(elapsed/Mathf.Max(.01f,seconds)):0;
+        void Update(){if(busy&&!ready&&(!owner||!owner.IsPaused)){elapsed+=Time.deltaTime*(owner?owner.WorkSpeed:1);if(elapsed>=seconds)ready=true;}bool showStationFood=!owner||!owner.worker.WorkAnimation.HasValue;if(cookingVisual)cookingVisual.SetActive(busy&&!ready&&showStationFood);if(readyVisual)readyVisual.SetActive(ready&&showStationFood);}
         public bool StartBatch(StaffMember member=null)
         {
             if(busy)return false;var meals=MealService.Current;var missing=meals.MissingIngredients(kind);if(missing!=null){ShopDay.Current.hud.Notify("Thiếu "+missing+" · Bổ sung vào tủ / kệ bếp.");return false;}
