@@ -183,7 +183,6 @@ namespace FastFoodPrototype.Editor
             night.lights = nightLights.ToArray(); night.lamps = lamps.ToArray(); night.dayLamps = lamps.Select(r => r.sharedMaterial).ToArray();
             night.nightLamp = Mat("Đèn đường sáng", new Color(1, .88f, .55f), 0, unlit: true);
 
-            TennisPracticeBuilder.ReconnectCourt();
             AssetDatabase.SaveAssets();
             EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene()); EditorSceneManager.SaveScene(SceneManager.GetActiveScene());
             var missing = Slots.Keys.Where(k => !Source(k)).ToArray();

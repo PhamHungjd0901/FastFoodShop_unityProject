@@ -15164,9 +15164,8 @@ GameObject:
   - component: {fileID: 99422599}
   - component: {fileID: 99422598}
   - component: {fileID: 99422597}
-  - component: {fileID: 99422596}
   m_Layer: 0
-  m_Name: Tennis gate / Enter practice
+  m_Name: Trụ sân tennis
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -15187,20 +15186,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 2122725502}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &99422596
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 99422594}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c09bd627da422d64ea5a415d802ac7f0, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  stationName: 
-  practice: {fileID: 1182863801}
 --- !u!23 &99422597
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -163284,65 +163269,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 7758136455156381721, guid: b6d9e26087c61114485b9b1554439ad8, type: 3}
   m_PrefabInstance: {fileID: 1182699985}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &1182863800
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1182863802}
-  - component: {fileID: 1182863801}
-  m_Layer: 0
-  m_Name: TENNIS / Animation practice
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &1182863801
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1182863800}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e4161fdc02422534fa137854f2c680c1, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  player: {fileID: 961886526}
-  avatar: {fileID: 1255939790}
-  courtCenter: {x: 38.75, y: 0.17500001, z: 27.25}
-  gateReturn: {x: 22.8, y: 0.14500001, z: 27.25}
-  walkSpeed: 3.2
-  runSpeed: 5.8
-  nearBaseline: -11
-  nearNet: -1.1
-  lateralLimit: 5.5
-  font: {fileID: 11400000, guid: 17a8f7636f57cd344808ca5ea1faade9, type: 2}
-  racketPrefab: {fileID: 0}
-  racketPosition: {x: 0, y: 0, z: 0}
-  racketEuler: {x: 0, y: 0, z: 0}
-  racketScale: {x: 1, y: 1, z: 1}
---- !u!4 &1182863802
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1182863800}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 1255939787}
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1182993586
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -173488,112 +173414,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2774220344278030320, guid: 72c5aed3ec43249428d79652aa89f5c7, type: 3}
   m_PrefabInstance: {fileID: 1255324217}
   m_PrefabAsset: {fileID: 0}
---- !u!1001 &1255939785
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 1182863802}
-    m_Modifications:
-    - target: {fileID: 6735978336317508976, guid: 90148395b166815479e9e909512afc35, type: 3}
-      propertyPath: m_Avatar
-      value: 
-      objectReference: {fileID: 0}
-    - target: {fileID: 6735978336317508977, guid: 90148395b166815479e9e909512afc35, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: -0.0042364895
-      objectReference: {fileID: 0}
-    - target: {fileID: 6735978336317508977, guid: 90148395b166815479e9e909512afc35, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0.035885155
-      objectReference: {fileID: 0}
-    - target: {fileID: 6735978336317508977, guid: 90148395b166815479e9e909512afc35, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0.06804636
-      objectReference: {fileID: 0}
-    - target: {fileID: 6735978336317508977, guid: 90148395b166815479e9e909512afc35, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 6735978336317508977, guid: 90148395b166815479e9e909512afc35, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6735978336317508977, guid: 90148395b166815479e9e909512afc35, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6735978336317508977, guid: 90148395b166815479e9e909512afc35, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6735978336317508977, guid: 90148395b166815479e9e909512afc35, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6735978336317508977, guid: 90148395b166815479e9e909512afc35, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6735978336317508977, guid: 90148395b166815479e9e909512afc35, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6735978336317508982, guid: 90148395b166815479e9e909512afc35, type: 3}
-      propertyPath: m_Name
-      value: Tennis player / Right-handed
-      objectReference: {fileID: 0}
-    - target: {fileID: 6735978336317508982, guid: 90148395b166815479e9e909512afc35, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects:
-    - targetCorrespondingSourceObject: {fileID: 6735978335976092535, guid: 90148395b166815479e9e909512afc35, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1850299592}
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 6735978336317508982, guid: 90148395b166815479e9e909512afc35, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1255939790}
-  m_SourcePrefab: {fileID: 100100000, guid: 90148395b166815479e9e909512afc35, type: 3}
---- !u!4 &1255939786 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 6735978335976092535, guid: 90148395b166815479e9e909512afc35, type: 3}
-  m_PrefabInstance: {fileID: 1255939785}
-  m_PrefabAsset: {fileID: 0}
---- !u!4 &1255939787 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 6735978336317508977, guid: 90148395b166815479e9e909512afc35, type: 3}
-  m_PrefabInstance: {fileID: 1255939785}
-  m_PrefabAsset: {fileID: 0}
---- !u!95 &1255939788 stripped
-Animator:
-  m_CorrespondingSourceObject: {fileID: 6735978336317508976, guid: 90148395b166815479e9e909512afc35, type: 3}
-  m_PrefabInstance: {fileID: 1255939785}
-  m_PrefabAsset: {fileID: 0}
---- !u!1 &1255939789 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 6735978336317508982, guid: 90148395b166815479e9e909512afc35, type: 3}
-  m_PrefabInstance: {fileID: 1255939785}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &1255939790
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1255939789}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ea22de224bfe77148b5aea7903378494, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  animator: {fileID: 1255939788}
-  motions: {fileID: 11400000, guid: 6bf8d50b1473d8e41a0832d59dd3eef1, type: 2}
-  racketSocket: {fileID: 1850299592}
 --- !u!1 &1256011881
 GameObject:
   m_ObjectHideFlags: 0
@@ -264173,37 +263993,6 @@ MeshRenderer:
   m_CorrespondingSourceObject: {fileID: 5094876153220956131, guid: 8f64ab1348d0c594cb2d43554bd829dc, type: 3}
   m_PrefabInstance: {fileID: 1850122478}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &1850299591
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1850299592}
-  m_Layer: 2
-  m_Name: RacketSocket_RightHand
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1850299592
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1850299591}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1255939786}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1850632127
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -305555,7 +305344,6 @@ SceneRoots:
   - {fileID: 815316719}
   - {fileID: 1706739415}
   - {fileID: 338651915}
-  - {fileID: 1182863802}
   - {fileID: 916589376}
   - {fileID: 1386195646}
   - {fileID: 1388011691}

@@ -47,6 +47,9 @@ namespace FastFoodPrototype
             Current=this;day=GetComponent<ShopDay>();
             reputation=GetComponent<CustomerReputation>();if(!reputation)reputation=gameObject.AddComponent<CustomerReputation>();reputation.day=day;
             if(!GetComponent<CityDialogueUI>())gameObject.AddComponent<CityDialogueUI>();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if(!GetComponent<PunkDayTwoPreview>())gameObject.AddComponent<PunkDayTwoPreview>();
+#endif
         }
         void Start()
         {

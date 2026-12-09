@@ -118,8 +118,6 @@ namespace FastFoodPrototype
             var carry = player.GetComponent<KitchenCarry>();
             if (carry && !carry.HandsFree) { Tell("Đặt đồ đang cầm xuống trước khi lên xe."); return false; }
             if (third && (third.IsClimbing || third.IsInNarrowPassage || third.IsPushing) || playerCapsule.height < 1.2f) return false;
-            var tennis = FindFirstObjectByType<TennisPractice>();
-            if (tennis && tennis.IsActive) return false;
             CreateCamera();
             oldControl = player.CanControl; oldCapsule = playerCapsule.enabled;
             oldVisual = third && third.visual && third.visual.gameObject.activeSelf;

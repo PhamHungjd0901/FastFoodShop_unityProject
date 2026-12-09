@@ -79,7 +79,7 @@ Hướng dẫn và phản hồi dùng phím đã lưu, gồm tương tác, trả
 
 ## Sửa tương tác, túi đồ và thao tác trong District 1
 
-Giữ **Enter** mở/đóng settings. Có nút **CÀI ĐẶT [Enter]** ở góc trên trái; Esc thả con trỏ để bấm nút. Gợi ý tương tác tự dò vật ở gần ngay từ khi vào game, kể cả khi con trỏ chưa khóa; không cần mở settings trước. Thiết bị/cửa dùng **E** mặc định, không mở cửa bằng nút chuột. Chuột trái/phải vẫn dành cho công cụ, xây dựng và tennis theo ngữ cảnh.
+Giữ **Enter** mở/đóng settings. Có nút **CÀI ĐẶT [Enter]** ở góc trên trái; Esc thả con trỏ để bấm nút. Gợi ý tương tác tự dò vật ở gần ngay từ khi vào game, kể cả khi con trỏ chưa khóa; không cần mở settings trước. Thiết bị/cửa dùng **E** mặc định, không mở cửa bằng nút chuột. Chuột trái/phải vẫn dành cho công cụ và xây dựng theo ngữ cảnh.
 
 **I** mở túi 8 ô, **B** cất đồ đang cầm, chọn món trong túi để lấy ra. Túi chứa nguyên liệu, đèn/cuốc, burger hoàn chỉnh, khoai và nước; món dở cần đặt lại trạm. Số lượng nguyên liệu và giá vốn món được giữ khi cất/lấy và lưu/tải game. Đồ trong túi không được tính là nguyên liệu đã tiếp vào tủ/kệ bếp. Các phím I/B/U đổi được trong settings.
 
