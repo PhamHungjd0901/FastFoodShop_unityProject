@@ -1629,3 +1629,109 @@ AI_KEEP_WARM=0
 AI_FORCE_JSON=0
 ```
 Đổi xong thì đóng cửa sổ backend rồi chạy lại. Mở `http://127.0.0.1:8011/health` để kiểm tra đang dùng model nào.
+
+
+---
+---
+
+# PHỤ LỤC: Nhân viên bếp tự phụ nhau trong một đơn
+
+**Trước đây:** một người Bếp nhận cả phiếu và tự làm hết burger → khoai → nước. Người Bếp thứ hai không còn phiếu thì đứng chờ, dù đơn kia còn khoai/nước chưa ai làm.
+
+**Bây giờ:** người Bếp rảnh (không còn phiếu nào để nhận) sẽ **tự phụ làm nước hoặc khoai** cho phiếu người khác đang nấu, rồi tự bưng ra đúng mâm. Không cần ra lệnh. Trên đầu người phụ hiện câu kiểu *"Em phụ Phong làm nước mâm 1"*.
+
+Chỉ sửa 1 file: `GỐC\Assets\_Game\Scripts\Management\StaffMember.cs` (5 chỗ).
+
+| Chỗ | Ctrl+F | Làm gì |
+|---|---|---|
+| 1 | `public bool sideSucceeded;` | Thêm 2 biến `makingFor`, `makingKind`: đang làm món gì cho phiếu nào |
+| 2 | `ClaimKitchen(this,out currentTicket` | Không nhận được phiếu → gọi `TryHelp()` để đi phụ |
+| 3 | `foreach(var kind in new[]{MealKind.Fries,MealKind.Drink})` trong `Kitchen()` | Người giữ phiếu **bỏ qua món đã có người phụ làm**, làm xong phần mình thì chờ người phụ giao xong rồi mới trả phiếu |
+| 4 | (ngay dưới `Kitchen()`) | Thêm 3 hàm `OthersMaking`, `TryHelp`, `Help` |
+| 5 | `FinishKitchen` và `CancelWork` | Xóa `makingFor` khi xong hoặc bị đổi việc, để không ai chờ mãi |
+
+**Không làm trùng món:** mỗi người ghi `makingFor` = phiếu đang làm và `makingKind` = khoai hoặc nước. Trước khi làm, ai cũng kiểm tra `OthersMaking`: có người đang làm món này cho phiếu này rồi thì bỏ qua. Máy khoai/nước vẫn dùng `owner` như cũ nên 2 người không giành một máy.
+
+**Người phụ làm hỏng** (hết nguyên liệu, kẹt đường…): người giữ phiếu chạy thêm vòng 2 và tự làm nốt món còn thiếu.
+
+**Người phụ chỉ đi khi chắc làm được:** đủ nguyên liệu và máy đang trống. Người phụ ưu tiên **nước**, vì người giữ phiếu làm khoai trước.
+
+### Chỗ 1: thêm biến
+```csharp
+        public bool sideSucceeded;
+        // Đang làm khoai / nước cho phiếu nào (người giữ phiếu hoặc người phụ) -> để 2 người không làm trùng một món
+        public OrderTicket makingFor;
+        public MealKind makingKind;
+```
+
+### Chỗ 2: trong `Update()`
+```csharp
+            {if(tasks.ClaimKitchen(this,out currentTicket,out currentLane)){BeginJob(Kitchen());return;}if(TryHelp())return;}
+```
+
+### Chỗ 3: cuối hàm `Kitchen()` (thay vòng `foreach` cũ)
+Cũ:
+```csharp
+            if(MealService.Current)
+            foreach(var kind in new[]{MealKind.Fries,MealKind.Drink})
+            {if(!currentTicket||!currentTicket.customer){FinishKitchen(true);yield break;}if(currentTicket.customer.order.Wants(kind)&&!MealService.Current.Has(currentTicket.slot,kind)){yield return MealService.Current.Prepare(this,currentTicket,kind);if(!sideSucceeded){MealService.Current.CancelSide(this);FinishKitchen(false);yield break;}}}
+```
+Mới:
+```csharp
+            if(MealService.Current)
+            for(int pass=0;pass<2;pass++) // vòng 2: người phụ làm hỏng thì tự làm nốt
+            {
+                foreach(var kind in new[]{MealKind.Fries,MealKind.Drink})
+                {
+                    if(!currentTicket||!currentTicket.customer){FinishKitchen(true);yield break;}
+                    if(!currentTicket.customer.order.Wants(kind)||MealService.Current.Has(currentTicket.slot,kind)||OthersMaking(currentTicket,kind))continue; // đã có, hoặc đang có người phụ làm
+                    makingFor=currentTicket;makingKind=kind;
+                    yield return MealService.Current.Prepare(this,currentTicket,kind);
+                    makingFor=null;makingKind=MealKind.None;
+                    if(!sideSucceeded){MealService.Current.CancelSide(this);FinishKitchen(false);yield break;}
+                }
+                while(currentTicket&&OthersMaking(currentTicket,MealKind.None)){activity="Chờ người phụ làm xong món";yield return Ready();yield return null;}
+            }
+```
+
+### Chỗ 4: 3 hàm mới (dán ngay trên `void FinishKitchen(bool success)`)
+```csharp
+        // ================= PHỤ BẾP: người bếp rảnh làm khoai / nước cho phiếu người khác đang nấu =================
+        bool OthersMaking(OrderTicket ticket,MealKind kind)=>tasks.staff.Any(s=>s&&s!=this&&s.makingFor==ticket&&(kind==MealKind.None||s.makingKind==kind));
+        bool TryHelp()
+        {
+            var meals=MealService.Current;if(!meals)return false;
+            var stations=FindObjectsByType<SideDishStation>(FindObjectsSortMode.None);
+            foreach(var ticket in tasks.tickets.Where(t=>t&&t.state==TicketState.Cooking&&t.owner&&t.owner!=this&&t.customer&&!t.customer.leaving).OrderBy(t=>t.number))
+                foreach(var kind in new[]{MealKind.Drink,MealKind.Fries}) // người giữ phiếu làm khoai trước -> người phụ ưu tiên nước
+                {
+                    if(!ticket.customer.order.Wants(kind)||meals.Has(ticket.slot,kind)||OthersMaking(ticket,kind))continue;
+                    if(!meals.HasIngredients(kind)||!stations.Any(s=>s.kind==kind&&!s.owner))continue; // thiếu hàng / máy bận -> khỏi phụ
+                    makingFor=ticket;makingKind=kind;BeginJob(Help());return true;
+                }
+            return false;
+        }
+        IEnumerator Help()
+        {
+            var ticket=makingFor;var kind=makingKind;int slot=ticket.slot;string what=kind==MealKind.Fries?"khoai":"nước";
+            worker.Say("Em phụ "+(ticket.owner?ticket.owner.displayName:"bếp")+" làm "+what+" mâm "+(slot+1));
+            yield return MealService.Current.Prepare(this,ticket,kind);
+            bool ok=sideSucceeded;if(!ok)MealService.Current.CancelSide(this);
+            makingFor=null;makingKind=MealKind.None;routine=null;retry=Time.time+(ok?1:3);
+            activity=ok?"Đã phụ giao "+what+" mâm "+(slot+1)+", chờ việc tiếp":"Chưa phụ được "+what+", sẽ thử lại";
+        }
+```
+
+### Chỗ 5: xóa dấu khi xong việc
+Trong `FinishKitchen` và `CancelWork`, ngay sau dòng `currentTicket=null;currentLane=null;...`, thêm:
+```csharp
+            makingFor=null;makingKind=MealKind.None;
+```
+
+### Chạy thử
+1. Xếp **2 người Bếp** và **1 người Order**, mở quán (**O**).
+2. Chờ khách gọi combo (*Burger + khoai + nước*). Một người nhận phiếu đi làm burger.
+3. Người Bếp còn lại phải tự ra máy nước, nói *"Em phụ … làm nước mâm …"*, rồi bưng nước ra đúng mâm. Người giữ phiếu chỉ làm burger và khoai.
+4. Đơn giao đủ 3 món, khách trả tiền. Không có ly nước thứ hai bị làm thừa.
+
+Kết quả lúc test: Phong giữ phiếu #30 (mâm 1) làm burger + khoai, Lan tự phụ làm nước. Khách trả $72, Console không có lỗi.
