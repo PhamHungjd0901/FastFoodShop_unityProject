@@ -88,7 +88,10 @@ namespace FastFoodPrototype
             if (IsVisible || !member) return; EnterModal(); talking = member; member.conversationPause = true; member.worker.motor.paused = true;
             if (member.worker.motor.agent.enabled && member.worker.motor.agent.isOnNavMesh) { member.worker.motor.agent.isStopped = true; member.worker.motor.agent.velocity = Vector3.zero; }
             var face = tasks.day.burger.carry.transform.position - member.transform.position; face.y = 0; if (face.sqrMagnitude > .01f) member.transform.rotation = Quaternion.LookRotation(face);
-            board.SetActive(false); dialog.SetActive(true); dialogPage = 0; dialogBody.text = "Bạn muốn giao việc hay trao đổi chuyện gì?"; Refresh();
+            board.SetActive(false); dialog.SetActive(true); dialogPage = 0;
+            dialogBody.paragraphSpacing = 8; // khung này nằm sẵn trong scene -> chỉnh lúc chạy
+            var lines = StaffCloudAI.ChatLines(member); lines.Add("Bạn muốn giao việc hay trao đổi chuyện gì?"); // còn thấy lần nói chuyện trước
+            dialogBody.text = StaffCloudAI.FitChat(dialogBody, lines); Refresh();
         }
         public void Close()
         {
@@ -205,7 +208,10 @@ namespace FastFoodPrototype
         {
             if (!talking || pendingAiReply != null) return; // đang chờ AI thì không gửi thêm
             var member = talking;
-            dialogBody.text = "<color=#8cf>Bạn:</color> " + message + "\n\n<i>" + member.displayName + " đang trả lời…</i>";
+            var lines = StaffCloudAI.ChatLines(member); // hiện cả các câu đã nói trước đó
+            lines.Add(StaffCloudAI.ChatLine("Bạn", message, true));
+            lines.Add("<i>" + member.displayName + " đang trả lời…</i>");
+            dialogBody.text = StaffCloudAI.FitChat(dialogBody, lines);
             pendingAiReply = StartCoroutine(StaffCloudAI.Ask(member, tasks, message, fallback,
                 (reply, action) => OnAiAnswer(member, message, reply, action)));
         }
@@ -214,11 +220,18 @@ namespace FastFoodPrototype
         {
             pendingAiReply = null;
             if (talking != member) return; // người chơi đã đóng hội thoại
-            dialogBody.text = "<color=#8cf>Bạn:</color> " + message + "\n\n<color=#fc8>" + member.displayName + ":</color> " + reply;
+            var lines = StaffCloudAI.ChatLines(member);
+            if (lines.Count == 0 || !lines[lines.Count - 1].EndsWith(reply)) // AI lỗi -> câu có sẵn chưa nằm trong lịch sử
+            {
+                lines.Add(StaffCloudAI.ChatLine("Bạn", message, true));
+                lines.Add(StaffCloudAI.ChatLine(member.displayName, reply, false));
+            }
+            dialogBody.text = StaffCloudAI.FitChat(dialogBody, lines);
             if (StaffAiActions.IsNone(action)) return;
             if (StaffAiActions.ClosesDialog(action)) { StartCoroutine(CloseThenApply(member, action)); return; }
             string error = StaffAiActions.Apply(member, action);
             if (error != null) dialogBody.text += "\n<size=75%><color=#f99>" + error + "</color></size>";
+            else if (action.type == "order_stock") dialogBody.text += "\n<size=75%><color=#9f9>(" + tasks.day.delivery.Status + ")</color></size>";
             Refresh();
         }
 

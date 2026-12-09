@@ -24,6 +24,9 @@ namespace FastFoodPrototype
         public float sideCost;
         public GameObject sideVisual;
         public bool sideSucceeded;
+        // Đang làm khoai / nước cho phiếu nào (người giữ phiếu hoặc người phụ) -> để 2 người không làm trùng một món
+        public OrderTicket makingFor;
+        public MealKind makingKind;
         CustomerActor receiving;
         CleaningSpot spot;
         StockSlot stockSource,stockTarget;
@@ -84,7 +87,7 @@ namespace FastFoodPrototype
             if(!tasks||!tasks.day.ready||tasks.day.sleeping||IsPaused||routine!=null||worker.IsBusy||Time.time<retry)return;
             retry=Time.time+1;
             if(role==StaffRole.Kitchen&&tasks.day.shop.IsOpen)
-            {if(tasks.ClaimKitchen(this,out currentTicket,out currentLane)){BeginJob(Kitchen());return;}}
+            {if(tasks.ClaimKitchen(this,out currentTicket,out currentLane)){BeginJob(Kitchen());return;}if(TryHelp())return;}
             else if(role==StaffRole.Order&&tasks.day.shop.IsOpen)
             {receiving=tasks.NextUnrecorded();if(receiving){receiving.orderReceiver=this;BeginJob(Receive());return;}}
             else if(role==StaffRole.Cleaning)
@@ -192,9 +195,44 @@ namespace FastFoodPrototype
             if(!currentTicket||!currentTicket.customer||currentTicket.customer.leaving){FinishKitchen(false);yield break;}
             if(burgerNeeded){worker.preferredOrderSlot=currentTicket.slot;if(!worker.Assign(EmployeeJob.DeliverBurger)){FinishKitchen(false);yield break;}while(worker.IsBusy)yield return null;if(!worker.LastJobSucceeded){FinishKitchen(false);yield break;}}
             if(MealService.Current)
-            foreach(var kind in new[]{MealKind.Fries,MealKind.Drink})
-            {if(!currentTicket||!currentTicket.customer){FinishKitchen(true);yield break;}if(currentTicket.customer.order.Wants(kind)&&!MealService.Current.Has(currentTicket.slot,kind)){yield return MealService.Current.Prepare(this,currentTicket,kind);if(!sideSucceeded){MealService.Current.CancelSide(this);FinishKitchen(false);yield break;}}}
+            for(int pass=0;pass<2;pass++) // vòng 2: người phụ làm hỏng thì tự làm nốt
+            {
+                foreach(var kind in new[]{MealKind.Fries,MealKind.Drink})
+                {
+                    if(!currentTicket||!currentTicket.customer){FinishKitchen(true);yield break;}
+                    if(!currentTicket.customer.order.Wants(kind)||MealService.Current.Has(currentTicket.slot,kind)||OthersMaking(currentTicket,kind))continue; // đã có, hoặc đang có người phụ làm
+                    makingFor=currentTicket;makingKind=kind;
+                    yield return MealService.Current.Prepare(this,currentTicket,kind);
+                    makingFor=null;makingKind=MealKind.None;
+                    if(!sideSucceeded){MealService.Current.CancelSide(this);FinishKitchen(false);yield break;}
+                }
+                while(currentTicket&&OthersMaking(currentTicket,MealKind.None)){activity="Chờ người phụ làm xong món";yield return Ready();yield return null;}
+            }
             FinishKitchen(true);
+        }
+        // ================= PHỤ BẾP: người bếp rảnh làm khoai / nước cho phiếu người khác đang nấu =================
+        bool OthersMaking(OrderTicket ticket,MealKind kind)=>tasks.staff.Any(s=>s&&s!=this&&s.makingFor==ticket&&(kind==MealKind.None||s.makingKind==kind));
+        bool TryHelp()
+        {
+            var meals=MealService.Current;if(!meals)return false;
+            var stations=FindObjectsByType<SideDishStation>(FindObjectsSortMode.None);
+            foreach(var ticket in tasks.tickets.Where(t=>t&&t.state==TicketState.Cooking&&t.owner&&t.owner!=this&&t.customer&&!t.customer.leaving).OrderBy(t=>t.number))
+                foreach(var kind in new[]{MealKind.Drink,MealKind.Fries}) // người giữ phiếu làm khoai trước -> người phụ ưu tiên nước
+                {
+                    if(!ticket.customer.order.Wants(kind)||meals.Has(ticket.slot,kind)||OthersMaking(ticket,kind))continue;
+                    if(!meals.HasIngredients(kind)||!stations.Any(s=>s.kind==kind&&!s.owner))continue; // thiếu hàng / máy bận -> khỏi phụ
+                    makingFor=ticket;makingKind=kind;BeginJob(Help());return true;
+                }
+            return false;
+        }
+        IEnumerator Help()
+        {
+            var ticket=makingFor;var kind=makingKind;int slot=ticket.slot;string what=kind==MealKind.Fries?"khoai":"nước";
+            worker.Say("Em phụ "+(ticket.owner?ticket.owner.displayName:"bếp")+" làm "+what+" mâm "+(slot+1));
+            yield return MealService.Current.Prepare(this,ticket,kind);
+            bool ok=sideSucceeded;if(!ok)MealService.Current.CancelSide(this);
+            makingFor=null;makingKind=MealKind.None;routine=null;retry=Time.time+(ok?1:3);
+            activity=ok?"Đã phụ giao "+what+" mâm "+(slot+1)+", chờ việc tiếp":"Chưa phụ được "+what+", sẽ thử lại";
         }
         void FinishKitchen(bool success)
         {
@@ -203,6 +241,7 @@ namespace FastFoodPrototype
             if(currentLane)currentLane.cook=null;
             if(currentTicket){if(success)tasks.FinishTicket(currentTicket);else tasks.ReleaseTicket(currentTicket,currentLane);}
             currentTicket=null;currentLane=null;worker.workflow=tasks.day.burger;worker.lane=null;worker.preferredOrderSlot=-1;routine=null;retry=Time.time+3;
+            makingFor=null;makingKind=MealKind.None;
             activity=success?"Đã giao món, chờ phiếu tiếp theo":"Chưa làm xong: "+reason+" · Sẽ thử lại";
         }
         void EnsureCleaningTool()
@@ -248,6 +287,7 @@ namespace FastFoodPrototype
             if(currentLane)currentLane.cook=null;
             if(requeue&&currentTicket&&currentTicket.state!=TicketState.Cancelled)tasks.ReleaseTicket(currentTicket,currentLane);
             currentTicket=null;currentLane=null;worker.workflow=tasks.day.burger;worker.lane=null;worker.preferredOrderSlot=-1;
+            makingFor=null;makingKind=MealKind.None;
             if(receiving)receiving.orderReceiver=null;receiving=null;
             if(spot)spot.assigned=null;spot=null;
             if(stockSource)stockSource.reserved=false;if(stockTarget)stockTarget.reserved=false;stockSource=null;stockTarget=null;

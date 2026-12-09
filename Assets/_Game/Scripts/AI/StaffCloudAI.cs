@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using TMPro;
 using UnityEngine;
 using UnityEngine.Networking;
 
@@ -27,12 +28,17 @@ namespace FastFoodPrototype
             public string employee, role, personality, activity, message, inventory, game_reply;
             public bool paused, shop_open;
             public int kitchen_tickets, waiting_customers, dirty_spots;
+            // Sổ sách: số đơn, doanh thu, lãi/lỗ hôm nay + báo cáo kết ca gần nhất
+            public string clock, last_report;
+            public int sales, missed, revenue, money;
+            public float profit;
             public StaffInfo[] staff;
             public ChatTurn[] history;
         }
 
         // ===== Dữ liệu nhận về =====
-        [Serializable] public class StaffAction { public string type = "none", role = "None", job = "None"; }
+        [Serializable] public class OrderLine { public string item; public int qty; } // món + số thùng (order_stock)
+        [Serializable] public class StaffAction { public string type = "none", role = "None", job = "None"; public OrderLine[] items; }
         [Serializable] class StaffAnswer { public string reply; public StaffAction action; }
 
         // ===== Trí nhớ hội thoại: mỗi nhân viên một danh sách riêng =====
@@ -49,6 +55,30 @@ namespace FastFoodPrototype
         {
             history.Add(new ChatTurn { speaker = speaker, text = text });
             while (history.Count > MaxHistory) history.RemoveAt(0);
+        }
+
+        // ===== Hiện lịch sử trong khung chat (dùng chung cho nhân viên và người đi đường) =====
+        public static string ChatLine(string who, string text, bool mine) =>
+            (mine ? "<color=#8cf>" : "<color=#fc8>") + who + ":</color> " + text;
+
+        public static List<string> ChatLines(List<ChatTurn> turns, string otherName) =>
+            turns.Select(t => t.speaker == "manager" || t.speaker == "player"
+                ? ChatLine("Bạn", t.text, true) : ChatLine(otherName, t.text, false)).ToList();
+
+        public static List<string> ChatLines(StaffMember member) => ChatLines(HistoryOf(member), member.displayName);
+
+        // Ghép các câu thành đoạn chat. Dài quá khung thì bỏ bớt câu cũ nhất, câu mới nhất luôn hiện.
+        public static string FitChat(TMP_Text box, List<string> lines)
+        {
+            var size = box.rectTransform.rect.size;
+            int start = 0;
+            string text = string.Join("\n", lines);
+            while (start < lines.Count - 1 && box.GetPreferredValues(text, size.x, 0).y > size.y)
+            {
+                start++;
+                text = string.Join("\n", lines.GetRange(start, lines.Count - start));
+            }
+            return text;
         }
 
         // ===== Tính cách: chọn theo tên để mỗi người luôn giữ một tính cách =====
@@ -92,6 +122,13 @@ namespace FastFoodPrototype
                 waiting_customers = tasks.UnrecordedCount,
                 dirty_spots = tasks.DirtyCount,
                 inventory = tasks.day.inventory.Summary,
+                clock = tasks.day.Clock,
+                sales = tasks.day.sales,
+                missed = tasks.day.missed,
+                revenue = tasks.day.revenue,
+                profit = tasks.day.Profit,
+                money = tasks.day.shop.Money,
+                last_report = tasks.day.lastReport,
                 staff = tasks.staff.Where(s => s != null).Select(s => new StaffInfo
                 {
                     name = s.displayName,

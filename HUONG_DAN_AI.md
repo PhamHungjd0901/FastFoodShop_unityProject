@@ -2,14 +2,17 @@
 
 Thư mục gốc dự án (gọi tắt là **GỐC**): `G:\CongNgheMoi\PROJECT_CK\FastFoodShop_unityProject_latest`
 
+AI chạy **trên máy** bằng Ollama + model `gemma2:9b`: không cần API key, không cần internet, không bị giới hạn lượt gọi.
+
 Có tất cả **4 file**. Mỗi file được trình bày theo 2 phần:
 - **Phần A: Những khúc thay đổi.** Đặt code CŨ cạnh code MỚI, kèm giải thích vì sao phải đổi.
 - **Phần B: File hoàn chỉnh.** Dán đè cả file cho chắc, hoặc dùng để đối chiếu sau khi tự sửa theo Phần A.
 
 | Bước | Thư mục | File | Mức thay đổi |
 |---|---|---|---|
-| 1 | `GỐC\Backend\FastFoodAI` | `server.py` | Viết lại gần hết (đổi thư viện gọi AI) |
-| 2 | (không có file) | | Chạy backend và test |
+| 0 | (cài phần mềm) | Ollama + `gemma2:9b` | Cài một lần |
+| 1 | `GỐC\Backend\FastFoodAI` | `server.py` | Dán đè cả file (AI chạy trên máy bằng Ollama) |
+| 2 | `GỐC\Backend\FastFoodAI` | `requirements.txt`, `chay_backend.bat` | Cài thư viện, chạy backend và test |
 | 3 | `GỐC\Assets\_Game\Scripts\AI` | `StaffCloudAI.cs` | Sửa nhiều chỗ (gửi thêm dữ liệu, nhận thêm lệnh) |
 | 4 | `GỐC\Assets\_Game\Scripts\AI` | `StaffAiActions.cs` | **File mới** |
 | 5 | `GỐC\Assets\_Game\Scripts\Management` | `StaffTaskUI.cs` | Sửa 6 chỗ nhỏ |
@@ -21,7 +24,7 @@ Người chơi gõ "Lan qua bếp giúp anh"           ← StaffTaskUI.cs (ô ch
    ▼
 StaffCloudAI.Ask(): gom trạng thái quán         ← StaffCloudAI.cs (Bước 3)
    ▼  POST http://127.0.0.1:8011/chat (JSON)
-server.py gửi prompt cho Gemini và nhận JSON    ← server.py (Bước 1)
+server.py hỏi gemma2:9b (Ollama) và nhận JSON   ← server.py (Bước 1)
    ▼  {"reply":"Dạ em qua liền!","action":{"type":"set_role","role":"Kitchen"}}
 StaffTaskUI hiện câu trả lời
    ▼
@@ -39,240 +42,135 @@ StaffAiActions.Apply(): chạy lệnh thật          ← StaffAiActions.cs (Bư
 ---
 ---
 
+# BƯỚC 0: Cài Ollama và model `gemma2:9b` (làm một lần)
+
+1. Tải Ollama **bản Windows** ở https://ollama.com/download, cài rồi mở lên (có biểu tượng Ollama ở khay hệ thống, góc phải thanh taskbar).
+2. Mở PowerShell, tải model (5,4 GB, chỉ tải một lần):
+```powershell
+ollama pull gemma2:9b
+```
+3. Kiểm tra: chạy `ollama list` phải thấy `gemma2:9b`. Mở http://localhost:11434 phải thấy chữ *Ollama is running*.
+
+**Cấu hình máy:** nên có GPU rời **8 GB VRAM trở lên** (`gemma2:9b` chiếm khoảng 6,3 GB). Máy không có GPU rời vẫn chạy được nhưng rất chậm; trả lời quá 20 giây thì game tự dùng câu có sẵn, không bị treo.
+
+> Ollama cài trong WSL (Ubuntu) cũng được: `chay_backend.bat` ở Bước 2 sẽ tự đánh thức WSL.
+
+---
+---
+
 # BƯỚC 1: `server.py`
 
-📁 `GỐC\Backend\FastFoodAI\server.py` (mở bằng VS Code)
+📁 `GỐC\Backend\FastFoodAI\server.py` (mở bằng VS Code). **Dán đè cả file** bằng bản ở mục 1B.
 
-## 1A. Những khúc thay đổi
+## 1A. File gồm những phần nào
 
-### Thay đổi 1: Đổi thư viện, từ `google-genai` sang `openai`
+| Phần trong file | Làm gì |
+|---|---|
+| `1) CẤU HÌNH` | Mặc định gọi Ollama ở `http://localhost:11434/v1`, model `gemma2:9b`. **Không cần file `.env`** |
+| `keep_warm()` | Ollama tự bỏ model khỏi GPU sau 5 phút không dùng, nạp lại mất tới ~27 giây (Unity chỉ chờ 25 giây). Nên backend nạp model ngay lúc bật, rồi cứ 4 phút nhắc Ollama giữ model |
+| `SYSTEM_PROMPT` | Câu dặn AI đóng vai nhân viên, kèm **QUY TẮC** (nói sẽ làm gì thì `action` phải đúng việc đó) và **11 ví dụ mẫu**. Thiếu ví dụ thì model 9B hay nói "Dạ em làm liền" mà không chọn hành động |
+| `status_text()` | Viết số liệu quán thành câu: *"TÌNH HÌNH QUÁN: Bây giờ là NGÀY 3 · 14:20. Hôm nay quán đã bán 7 đơn… doanh thu $84, lãi/lỗ $51.5… Bếp còn 2 phiếu chưa làm. 3 khách đang chờ…"*. Model đọc câu thì không bịa số. Có cả **sổ sách** (số đơn, doanh thu, lãi/lỗ, tiền quán, báo cáo kết ca gần nhất) nên hỏi nhân viên chuyện tiền là trả lời đúng số |
+| `parse_reply()` | Cắt lấy phần `{...}` trong câu trả lời. Câu bị cắt giữa chừng thì trả `None` để hỏi lại |
+| `clean_action()` | Sửa hành động model trả sai kiểu: ghi vị trí bằng tiếng Việt (`"Bếp"` → `Kitchen`, `"Kho"` → `Stock`), sai hoa thường, hoặc lệnh nghỉ / làm tiếp mà kèm `role` thừa. Sửa không được thì bỏ hành động, chỉ giữ câu nói |
+| `3a) guess_action()` | **Lưới an toàn**: model trả `none` mà câu của quản lý rõ ràng là lệnh thì đoán lệnh bằng từ khóa (bảng bên dưới) |
+| `3b) NpcChatRequest`, `NPC_PROMPT`, `npc_intro()` | Người đi đường / khách: chỉ nói chuyện, xưng hô theo tên. Trả lời trùng câu cũ thì `/npc` hỏi lại 1 lần (xem `HUONG_DAN_NPC.md`) |
+| `ask_model()` | Gọi AI. JSON hỏng thì hỏi lại (mỗi model tối đa 2 lần, tổng không quá 20 giây). Lỗi thì báo rõ: chưa tải model, Ollama chưa bật… |
+| `/chat`, `/npc` | Nhân viên / người đi đường |
+| `/chat/test`, `/npc/test` | Không gọi AI, dùng khi đặt `StaffCloudAI.UseTestEndpoint = true` để test giao diện |
+| `/health` | Xem đang dùng model nào |
 
-**CŨ** (dòng 1–8):
-```python
-from fastapi import FastAPI, HTTPException
-from google import genai
-from google.genai import errors, types
-from pydantic import BaseModel, Field
+**Bảng từ khóa** (dùng trong `guess_action` và `/chat/test`):
 
-app = FastAPI(title="FastFood AI")
-# Tự động lấy API key từ biến môi trường GEMINI_API_KEY
-client = genai.Client()
-```
-**MỚI:**
-```python
-import json
-import os
-from typing import Literal
+| Hành động | Ví dụ câu bắt được |
+|---|---|
+| Làm tiếp (`resume`) | làm tiếp, tiếp tục, quay lại làm |
+| Nghỉ (`pause`) | nghỉ tay, nghỉ chút, nghỉ ngơi, tạm dừng, dừng tay |
+| Giao món (`DeliverBurger`) | giao burger, giao món, bưng, ra món |
+| Nướng thịt (`CookMeat`) | nướng |
+| Làm burger (`MakeBurger`) | làm burger, làm cho anh 2 cái burger, làm bánh |
+| Bếp (`Kitchen`) | vào bếp, phụ bếp, đứng bếp, xuống bếp |
+| Order (`Order`) | order, thu ngân, đứng quầy, in phiếu |
+| Dọn dẹp (`Cleaning`) | dọn, lau, quét, vệ sinh, rửa |
+| Nhập hàng (`order_stock`) | mua thêm thịt, nhập hàng, gọi thêm 3 thùng bánh, đặt hàng (phải có tên hàng: "đi mua cà phê" không tính) |
+| Kho (`Stock`) | kho, tiếp hàng, nguyên liệu |
 
-from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
-from openai import APIConnectionError, APIStatusError, AsyncOpenAI, RateLimitError
-from pydantic import BaseModel, Field, ValidationError
+Câu có `?` hoặc có "đừng / không / chưa / khỏi / sao / hả" thì **không** đoán: "đừng dọn nữa", "sao chưa dọn" không bị hiểu thành lệnh dọn. Gõ không dấu cũng bắt được ("vao bep di"). Muốn thêm cách nói: thêm chữ vào đúng dòng trong `KEYWORDS` ở `server.py`.
 
-load_dotenv()
-AI_BASE_URL = os.getenv("AI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/")
-AI_MODEL = os.getenv("AI_MODEL", "gemini-3.5-flash")
-AI_API_KEY = os.getenv("AI_API_KEY") or os.getenv("GEMINI_API_KEY") or "local"
-AI_MAX_TOKENS = int(os.getenv("AI_MAX_TOKENS", "1024"))
-AI_REASONING = os.getenv("AI_REASONING", "low")
-AI_FORCE_JSON = os.getenv("AI_FORCE_JSON", "1") == "1"
-
-client = AsyncOpenAI(base_url=AI_BASE_URL, api_key=AI_API_KEY, timeout=20)
-app = FastAPI(title="FastFood AI")
-```
-**Vì sao đổi:**
-- Thư viện `google-genai` chỉ gọi được Gemini. Thư viện `openai` gọi được **cả Gemini, Ollama và LM Studio**, vì cả ba đều có cổng "tương thích OpenAI". Muốn đổi sang AI khác chỉ cần sửa `AI_BASE_URL` và `AI_MODEL` trong `.env`, không phải viết lại code.
-- `load_dotenv()` đọc file `.env`, còn `os.getenv("TÊN", "mặc định")` lấy từng giá trị trong đó. Thiếu dòng nào thì dùng giá trị mặc định.
-- Model mặc định đổi sang `gemini-3.5-flash`, vì **`gemini-2.5-flash` không còn mở cho tài khoản mới** (gọi sẽ báo 404).
-- `AI_MAX_TOKENS=1024` và `AI_REASONING="low"`: model mới có bước "suy nghĩ" trước khi trả lời, và phần suy nghĩ này cũng ăn vào giới hạn token. Code cũ để giới hạn 180 token nên câu trả lời dễ bị cụt giữa chừng (đã test thật và bị cắt).
-- Hai thư viện `openai` và `python-dotenv` **đã có sẵn** trong `.venv`, không cần cài thêm.
-
-### Thay đổi 2: Mở rộng dữ liệu Unity gửi lên
-
-**CŨ:**
-```python
-class StaffQuestion(BaseModel):
-    employee: str = Field(min_length=1, max_length=100)
-    role: str = Field(min_length=1, max_length=100)
-    question: str = Field(min_length=1, max_length=300)
-    kitchen_tickets: int = Field(ge=0)
-    waiting_customers: int = Field(ge=0)
-    game_reply: str = ""
-```
-**MỚI:**
-```python
-class StaffInfo(BaseModel):          # thông tin 1 nhân viên khác trong quán
-    name: str
-    role: str
-    activity: str = ""
-    paused: bool = False
-
-
-class ChatTurn(BaseModel):           # 1 câu trong lịch sử hội thoại
-    speaker: str  # "manager" hoặc "staff"
-    text: str
-
-
-class StaffChatRequest(BaseModel):
-    employee: str = Field(min_length=1, max_length=100)
-    role: str
-    personality: str = ""            # MỚI: tính cách
-    activity: str = ""               # MỚI: đang làm gì
-    paused: bool = False             # MỚI: có đang tạm dừng không
-    message: str = Field(min_length=1, max_length=300)   # ĐỔI TÊN: question -> message
-    shop_open: bool = True           # MỚI
-    kitchen_tickets: int = Field(ge=0)
-    waiting_customers: int = Field(ge=0)
-    dirty_spots: int = Field(ge=0, default=0)            # MỚI: số chỗ bẩn
-    inventory: str = ""              # MỚI: tồn kho
-    staff: list[StaffInfo] = []      # MỚI: danh sách nhân viên
-    history: list[ChatTurn] = []     # MỚI: lịch sử chat
-    game_reply: str = ""
-```
-**Vì sao đổi:**
-- Trước đây AI chỉ biết 2 con số, nên hỏi "kho còn thịt không?" là nó chịu. Gửi thêm tồn kho, chỗ bẩn, danh sách nhân viên thì AI trả lời đúng tình hình quán.
-- `history` giúp AI nhớ những câu vừa nói, nên hỏi nối tiếp vẫn hiểu.
-- Đổi tên `question` thành `message`, vì giờ người chơi có thể gõ lệnh chứ không chỉ đặt câu hỏi.
-- ⚠️ **Tên field ở đây phải trùng 100% với tên field bên C#** (Bước 3). Lệch tên là backend báo lỗi 422.
-
-### Thay đổi 3 (MỚI): Định nghĩa dữ liệu trả về, gồm câu nói và hành động
-
-Code cũ chỉ trả về `{"reply": "..."}`. Code mới thêm:
-```python
-class StaffAction(BaseModel):
-    type: Literal["none", "set_role", "assign_job", "pause", "resume"] = "none"
-    role: Literal["None", "Kitchen", "Order", "Cleaning", "Stock"] = "None"
-    job: Literal["None", "MakeBurger", "CookMeat", "DeliverBurger"] = "None"
-
-
-class StaffReply(BaseModel):
-    reply: str
-    action: StaffAction = StaffAction()
-```
-**Giải thích:**
-- `Literal[...]` có nghĩa là **chỉ được nhận đúng các giá trị liệt kê**. AI có bịa ra `"type": "fly"` thì cũng bị loại ngay tại đây.
-- Các giá trị `Kitchen`, `MakeBurger`… đặt **trùng tên** với enum `StaffRole` và `EmployeeJob` trong game, để bên C# dễ đối chiếu.
-
-### Thay đổi 4: Câu dặn AI (system prompt)
-
-**CŨ** (viết thẳng bên trong hàm `chat`):
-```python
-system_instruction=(
-    "Bạn là nhân viên trong một quán thức ăn nhanh ở Quận 1. "
-    ...
-    "Chỉ dùng dữ liệu được cung cấp. Nếu thiếu thông tin, hãy nói rõ."
-),
-```
-**MỚI** (tách ra thành biến `SYSTEM_PROMPT` riêng): giữ ý cũ, thêm 3 phần:
-1. Trả lời theo `personality` (tính cách).
-2. **Danh sách hành động** AI được phép chọn, có giải thích từng cái (`set_role`, `assign_job`, `pause`, `resume`, `none`).
-3. **Bắt buộc trả về JSON** đúng dạng `{"reply": "...", "action": {...}}`.
-
-**Vì sao:** AI không tự biết game có những lệnh gì. Phải liệt kê rõ trong prompt thì nó mới chọn đúng. Tách ra thành biến riêng cũng giúp dễ chỉnh câu dặn mà không phải đụng tới logic.
-
-### Thay đổi 5 (MỚI): Hàm `parse_reply()` để "dọn" câu trả lời của AI
-
-```python
-def parse_reply(raw: str) -> StaffReply | None:
-    text = raw.strip()
-    start, end = text.find("{"), text.rfind("}")
-    if start != -1 and end > start:
-        try:
-            data = json.loads(text[start : end + 1])
-            ...
-```
-**Giải thích:** AI không phải lúc nào cũng trả JSON sạch. Có lúc nó bọc trong <code>```json</code>, có lúc thêm chữ thừa, có lúc bị cắt giữa chừng. Hàm này:
-- Cắt lấy phần nằm giữa `{` đầu tiên và `}` cuối cùng.
-- `action` sai danh sách thì bỏ lệnh, chỉ giữ câu nói.
-- JSON hỏng hẳn thì trả về `None` để báo lỗi, khi đó Unity sẽ dùng câu có sẵn.
-- AI trả chữ thường (không có JSON) thì coi cả đoạn là câu nói.
-
-### Thay đổi 6: Thân hàm `/chat`, đổi cách gọi AI
-
-**CŨ:**
-```python
-@app.post("/chat")
-async def chat(data: StaffQuestion):
-    try:
-        response = await client.aio.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=data.model_dump_json(),
-            config=types.GenerateContentConfig(...),
-        )
-    except errors.APIError as error:
-        ...
-    reply = (response.text or "").strip()
-    ...
-    return {"reply": reply}
-```
-**MỚI:**
-```python
-@app.post("/chat", response_model=StaffReply)
-async def chat(data: StaffChatRequest):
-    kwargs = dict(
-        model=AI_MODEL,
-        messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": data.model_dump_json()},
-        ],
-        temperature=0.5,
-        max_tokens=AI_MAX_TOKENS,
-    )
-    if AI_FORCE_JSON:
-        kwargs["response_format"] = {"type": "json_object"}
-    ...
-    response = await client.chat.completions.create(**kwargs)
-    ...
-    result = parse_reply(raw)
-    ...
-    return result
-```
-**Giải thích:**
-- `messages` là cách gọi chuẩn kiểu OpenAI. `system` là câu dặn, `user` là toàn bộ dữ liệu game dạng JSON.
-- `response_format={"type":"json_object"}` ép AI trả về JSON. LM Studio không hỗ trợ tuỳ chọn này nên có công tắc `AI_FORCE_JSON` để tắt.
-- Bắt lỗi theo từng loại: `RateLimitError` (429, hết lượt), `APIStatusError` (AI trả lỗi), `APIConnectionError` (mất mạng). Loại nào cũng báo về Unity bằng mã HTTP rõ ràng.
-- Có thêm dòng `print(...)` in ra câu gốc AI trả về, để debug ngay trong cửa sổ uvicorn.
-
-### Thay đổi 7: `/chat/test` biết đoán lệnh
-
-**CŨ:** chỉ trả về một câu cố định. **MỚI:** dò từ khoá ("bếp", "nướng", "dừng"…) để tạo `action`.
-**Vì sao:** để test phía Unity (đổi vị trí, giao việc) mà **không tốn lượt gọi AI**.
-
-### Thay đổi 8: `/health` in thêm model đang dùng
-Mở `http://127.0.0.1:8011/health` là biết backend đang gọi model nào.
+Kết quả test thật (gemma2:9b, RTX 12 GB): 27/27 lệnh đúng, đúng số phiếu bếp, khoảng **1,1 giây** mỗi câu.
 
 ## 1B. File `server.py` hoàn chỉnh
 
-`Ctrl + A`, `Delete`, dán đè, `Ctrl + S`.
-
 ```python
+import asyncio
 import json
 import os
+import re
+import time
+import unicodedata
+import urllib.request
+from contextlib import asynccontextmanager
 from typing import Literal
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
-from openai import APIConnectionError, APIStatusError, AsyncOpenAI, RateLimitError
-from pydantic import BaseModel, Field, ValidationError
+from openai import APIConnectionError, APIStatusError, APITimeoutError, AsyncOpenAI
+from pydantic import BaseModel, Field
 
 # ---------------------------------------------------------------------------
-# 1) CẤU HÌNH: đọc từ file .env -> đổi Gemini / Ollama / LM Studio không cần sửa code
+# 1) CẤU HÌNH: mặc định Ollama + gemma2:9b; file .env (không bắt buộc) để đổi model
 # ---------------------------------------------------------------------------
 load_dotenv()
-AI_BASE_URL = os.getenv("AI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/")
-# Có thể ghi nhiều model, cách nhau dấu phẩy: model đầu bị quá tải (503) / hết lượt (429) -> thử model sau
-AI_MODELS = [m.strip() for m in os.getenv("AI_MODEL", "gemini-3.5-flash-lite,gemini-3.5-flash").split(",") if m.strip()]
+# Mặc định: Ollama chạy trên máy, model gemma2:9b -> không cần API key, không cần internet.
+# Muốn đổi model / chỗ chạy thì ghi vào .env (vd AI_MODEL=qwen2.5:7b), không cần sửa code.
+AI_BASE_URL = os.getenv("AI_BASE_URL", "http://localhost:11434/v1")
+# Có thể ghi nhiều model, cách nhau dấu phẩy: model đầu lỗi -> thử model sau
+AI_MODELS = [m.strip() for m in os.getenv("AI_MODEL", "gemma2:9b").split(",") if m.strip()]
 AI_MODEL = AI_MODELS[0]
-AI_API_KEY = os.getenv("AI_API_KEY") or os.getenv("GEMINI_API_KEY") or "local"
-AI_MAX_TOKENS = int(os.getenv("AI_MAX_TOKENS", "1024"))  # gồm cả token "suy nghĩ" của model
-AI_REASONING = os.getenv("AI_REASONING", "low")  # low = ít "suy nghĩ" -> nhanh. Ollama/LM Studio: để trống
-AI_FORCE_JSON = os.getenv("AI_FORCE_JSON", "1") == "1"  # LM Studio: đặt 0
+AI_API_KEY = os.getenv("AI_API_KEY", "ollama")  # Ollama không kiểm tra key, chỉ cần có chữ
+AI_MAX_TOKENS = int(os.getenv("AI_MAX_TOKENS", "1024"))
+AI_REASONING = os.getenv("AI_REASONING", "")  # Ollama không hiểu reasoning_effort -> để trống
+AI_FORCE_JSON = os.getenv("AI_FORCE_JSON", "1") == "1"  # bắt model trả JSON. LM Studio: đặt 0
+AI_KEEP_WARM = os.getenv("AI_KEEP_WARM", "1") == "1"  # giữ model nằm sẵn trong GPU (xem keep_warm)
 
-# max_retries=0: tự thử lại thì chậm (SDK mặc định thử lại 2 lần) -> để vòng lặp bên dưới đổi model luôn
-client = AsyncOpenAI(base_url=AI_BASE_URL, api_key=AI_API_KEY, timeout=15, max_retries=0)
-app = FastAPI(title="FastFood AI")
+# max_retries=0: tự thử lại thì chậm (SDK mặc định thử lại 2 lần) -> để vòng lặp trong ask_model tự xử lý
+client = AsyncOpenAI(base_url=AI_BASE_URL, api_key=AI_API_KEY, max_retries=0)
+RETRY_STATUS = {500, 502, 503, 504}  # lỗi thoáng qua phía Ollama -> đáng thử lại
+TOTAL_BUDGET = 20  # giây: phải trả lời trước khi Unity hết kiên nhẫn (timeout 25 giây)
+CALL_TIMEOUT = 15  # giây tối đa cho 1 lần gọi
+
+
+async def keep_warm():
+    """Ollama tự xả model sau 5 phút rảnh, nạp lại mất ~27 giây (quá lâu, Unity chỉ chờ 25 giây)
+    -> lúc bật backend nạp model sẵn, rồi cứ 4 phút nhắc Ollama giữ model trong GPU."""
+    url = AI_BASE_URL.rstrip("/").removesuffix("/v1") + "/api/generate"
+    ok_before = None
+    while True:
+        for model in AI_MODELS:
+            body = json.dumps({"model": model, "prompt": "", "keep_alive": "10m"}).encode()
+            request = urllib.request.Request(url, body, {"Content-Type": "application/json"})
+            try:
+                await asyncio.to_thread(lambda: urllib.request.urlopen(request, timeout=120).read())
+                ok = True
+            except Exception as error:  # Ollama chưa bật -> chỉ báo 1 lần, 4 phút sau thử lại
+                ok = False
+                if ok_before is not False:
+                    print(f"[AI] chưa nạp được {model} ({error}). Ollama đã bật chưa?", flush=True)
+            if ok and ok_before is not True:
+                print(f"[AI] {model} đã nạp sẵn vào GPU -> chat được rồi", flush=True)
+            ok_before = ok
+        await asyncio.sleep(240)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    task = asyncio.create_task(keep_warm()) if AI_KEEP_WARM else None
+    yield
+    if task:
+        task.cancel()
+
+
+app = FastAPI(title="FastFood AI", lifespan=lifespan)
 print(f"[AI] {', '.join(AI_MODELS)} @ {AI_BASE_URL}", flush=True)
-RETRY_STATUS = {429, 500, 502, 503, 504}  # lỗi phía nhà cung cấp -> đáng thử model khác
 
 
 # ---------------------------------------------------------------------------
@@ -302,6 +200,14 @@ class StaffChatRequest(BaseModel):
     waiting_customers: int = Field(ge=0)
     dirty_spots: int = Field(ge=0, default=0)
     inventory: str = ""
+    # Sổ sách hôm nay (Unity cũ không gửi -> để mặc định, câu tình hình bỏ qua phần này)
+    clock: str = ""
+    sales: int = 0
+    missed: int = 0
+    revenue: int = 0
+    profit: float = 0
+    money: int = 0
+    last_report: str = ""
     staff: list[StaffInfo] = []
     history: list[ChatTurn] = []
     game_reply: str = ""
@@ -310,10 +216,17 @@ class StaffChatRequest(BaseModel):
 # ---------------------------------------------------------------------------
 # 3) DỮ LIỆU trả về Unity: câu nói + 1 hành động (chỉ được chọn trong danh sách)
 # ---------------------------------------------------------------------------
+class OrderLine(BaseModel):
+    """1 dòng trong đơn nhập hàng: món + số thùng (giống giỏ hàng trên PC: tối đa 3 thùng mỗi món)."""
+    item: Literal["Beef", "Bun", "Lettuce", "Cheese", "Tomato", "Sauce", "Potato", "DrinkBase", "Cup"]
+    qty: int = Field(1, ge=1, le=3)
+
+
 class StaffAction(BaseModel):
-    type: Literal["none", "set_role", "assign_job", "pause", "resume"] = "none"
+    type: Literal["none", "set_role", "assign_job", "pause", "resume", "order_stock"] = "none"
     role: Literal["None", "Kitchen", "Order", "Cleaning", "Stock"] = "None"
     job: Literal["None", "MakeBurger", "CookMeat", "DeliverBurger"] = "None"
+    items: list[OrderLine] = []  # chỉ dùng cho order_stock. Rỗng = Unity tự mua các món sắp hết
 
 
 class StaffReply(BaseModel):
@@ -323,17 +236,111 @@ class StaffReply(BaseModel):
 
 SYSTEM_PROMPT = """Bạn đóng vai một nhân viên quán thức ăn nhanh ở Quận 1 (trong game).
 Người nói chuyện với bạn là quản lý. Xưng "em", gọi "anh/chị", trả lời tiếng Việt 1-2 câu ngắn,
-đúng tính cách trong field personality. Chỉ dùng số liệu trong dữ liệu game; thiếu thì nói không rõ.
+đúng tính cách trong field personality. Chỉ dùng số liệu trong TÌNH HÌNH QUÁN; thiếu thì nói không rõ, không bịa số.
+Hỏi về số đơn, doanh thu, lời lỗ, tiền quán thì PHẢI nói đúng con số (kèm $) trong TÌNH HÌNH QUÁN, không trả lời chung chung.
 history là các câu đã nói trước đó. message là câu quản lý vừa nói.
 
 Nếu quản lý GIAO VIỆC, hãy chọn đúng MỘT hành động:
 - set_role: nhận vị trí lâu dài. role = Kitchen (bếp) | Order (nhận order, in phiếu) | Cleaning (dọn dẹp) | Stock (kho, tiếp nguyên liệu) | None (bỏ phân công)
 - assign_job: làm một việc ngay. job = MakeBurger (làm 1 burger) | CookMeat (nướng 1 miếng thịt) | DeliverBurger (giao burger đã xong)
 - pause: tạm dừng làm việc. resume: làm tiếp.
-- none: chỉ nói chuyện, hoặc yêu cầu không nằm trong danh sách trên (khi đó nói lịch sự là em chưa làm được).
+- order_stock: gọi nhà cung cấp MUA THÊM nguyên liệu (trừ tiền quán, xe tải giao ra sân sau).
+  items = danh sách {"item", "qty"}: item = Beef (thịt bò) | Bun (bánh burger) | Lettuce (rau) | Cheese (phô mai) | Tomato (cà chua)
+  | Sauce (sốt) | Potato (khoai tây) | DrinkBase (nước nền) | Cup (ly giấy); qty = số thùng, 1 đến 3.
+  Quản lý không nói món nào thì items = [] (tự mua các món sắp hết). Khác với Stock: Stock chỉ chuyển hàng CÓ SẴN trong kho vào bếp.
+- none: chỉ nói chuyện, hỏi thăm, hoặc yêu cầu không nằm trong danh sách trên (khi đó nói lịch sự là em chưa làm được).
+QUY TẮC: nếu reply nói em sẽ làm một việc trong danh sách thì action PHẢI là đúng việc đó, không được để none.
 
+VÍ DỤ (message -> JSON):
+"em qua đứng quầy order đi" -> {"reply": "Dạ, em qua quầy order liền ạ.", "action": {"type": "set_role", "role": "Order", "job": "None"}}
+"vào bếp phụ anh" -> {"reply": "Dạ em vào bếp ngay.", "action": {"type": "set_role", "role": "Kitchen", "job": "None"}}
+"lau dọn quán giùm anh" -> {"reply": "Dạ để em dọn cho sạch.", "action": {"type": "set_role", "role": "Cleaning", "job": "None"}}
+"ra kho tiếp nguyên liệu đi" -> {"reply": "Dạ em ra kho liền.", "action": {"type": "set_role", "role": "Stock", "job": "None"}}
+"làm cho anh cái burger" -> {"reply": "Có ngay một burger ạ!", "action": {"type": "assign_job", "role": "None", "job": "MakeBurger"}}
+"nướng thêm miếng thịt đi" -> {"reply": "Dạ em nướng liền.", "action": {"type": "assign_job", "role": "None", "job": "CookMeat"}}
+"bưng burger ra cho khách" -> {"reply": "Dạ em đem ra liền.", "action": {"type": "assign_job", "role": "None", "job": "DeliverBurger"}}
+"em nghỉ tay chút đi" -> {"reply": "Dạ em cảm ơn anh.", "action": {"type": "pause", "role": "None", "job": "None"}}
+"thôi làm tiếp đi em" -> {"reply": "Dạ em làm tiếp đây.", "action": {"type": "resume", "role": "None", "job": "None"}}
+"gọi thêm 3 thùng thịt với 2 thùng bánh đi" -> {"reply": "Dạ em gọi hàng liền ạ.", "action": {"type": "order_stock", "role": "None", "job": "None", "items": [{"item": "Beef", "qty": 3}, {"item": "Bun", "qty": 2}]}}
+"hết hàng rồi, đi nhập nguyên liệu đi em" -> {"reply": "Dạ em đặt mấy món sắp hết liền.", "action": {"type": "order_stock", "role": "None", "job": "None", "items": []}}
+"hôm nay em mệt không?" -> {"reply": "Dạ cũng hơi mệt mà vẫn ổn anh ạ.", "action": {"type": "none", "role": "None", "job": "None"}}
+"đi mua cà phê cho anh" -> {"reply": "Dạ cái này em chưa làm được rồi anh ơi.", "action": {"type": "none", "role": "None", "job": "None"}}
+
+Trong câu trả lời KHÔNG dùng dấu ngoặc kép ("), cần trích tên thì dùng ngoặc đơn (').
 CHỈ trả về MỘT object JSON, không markdown, đúng dạng:
 {"reply": "câu trả lời", "action": {"type": "none", "role": "None", "job": "None"}}"""
+
+
+def status_text(data: StaffChatRequest) -> str:
+    """Viết sẵn số liệu thành câu: model nhỏ đọc câu dễ hơn đọc JSON -> bớt bịa số."""
+    others = "; ".join(f"{s.name}: {s.role}, {'đang nghỉ' if s.paused else s.activity or 'đang chờ việc'}"
+                       for s in data.staff if s.name != data.employee) or "không rõ"
+    money = "doanh thu, lời lỗ, tiền quán: không rõ. "
+    if data.clock:  # Unity có gửi sổ sách
+        report = ". ".join(line.strip(" .") for line in data.last_report.splitlines() if line.strip())
+        money = (f"Bây giờ là {data.clock}. Hôm nay quán đã bán {data.sales} đơn, {data.missed} khách bỏ đi, "
+                 f"doanh thu ${data.revenue}, lãi/lỗ ${data.profit:.1f} (doanh thu trừ giá vốn và chi phí). "
+                 f"Tiền quán đang có ${data.money}. Báo cáo kết ca gần nhất: {report or 'chưa có'}. ")
+    return (f"TÌNH HÌNH QUÁN: {money}quán đang {'mở cửa' if data.shop_open else 'đóng cửa'}. "
+            f"Bếp còn {data.kitchen_tickets} phiếu chưa làm. {data.waiting_customers} khách đang chờ. "
+            f"{data.dirty_spots} chỗ bẩn cần dọn. Kho: {data.inventory or 'không rõ'}. "
+            f"Bạn là {data.employee}, vị trí {data.role}, "
+            f"{'đang tạm nghỉ' if data.paused else 'đang: ' + (data.activity or 'chờ việc')}. "
+            f"Nhân viên khác: {others}.")
+
+
+# Model hay ghi vị trí bằng tiếng Việt ("Bếp", "Kho") hoặc sai hoa thường -> đổi về tên Unity hiểu
+ROLE_NAMES = {"kitchen": "Kitchen", "bếp": "Kitchen", "order": "Order", "order và in phiếu": "Order",
+              "quầy": "Order", "cleaning": "Cleaning", "dọn dẹp": "Cleaning", "dọn": "Cleaning",
+              "stock": "Stock", "kho": "Stock", "kho và tiếp nguyên liệu": "Stock",
+              "none": "None", "chưa phân công": "None", "": "None"}
+JOB_NAMES = {"makeburger": "MakeBurger", "cookmeat": "CookMeat", "deliverburger": "DeliverBurger",
+             "none": "None", "": "None"}
+ITEM_NAMES = {"beef": "Beef", "thịt": "Beef", "thịt bò": "Beef", "bò": "Beef",
+              "bun": "Bun", "bánh": "Bun", "bánh mì": "Bun", "bánh burger": "Bun", "bánh mì burger": "Bun",
+              "lettuce": "Lettuce", "rau": "Lettuce", "xà lách": "Lettuce", "rau xà lách": "Lettuce",
+              "cheese": "Cheese", "phô mai": "Cheese", "tomato": "Tomato", "cà chua": "Tomato",
+              "sauce": "Sauce", "sốt": "Sauce", "ketchup": "Sauce", "sốt ketchup": "Sauce",
+              "potato": "Potato", "khoai": "Potato", "khoai tây": "Potato",
+              "drinkbase": "DrinkBase", "nước nền": "DrinkBase", "cup": "Cup", "ly": "Cup", "ly giấy": "Cup"}
+
+
+def clean_items(raw_items) -> list[OrderLine] | None:
+    """Đổi tên món (kể cả tiếng Việt) về tên Unity hiểu, gộp món trùng, số thùng 1-3.
+    Trả None nếu model có ghi món nhưng không món nào có trong danh mục (vd 'cà phê') -> không mua."""
+    if not isinstance(raw_items, list) or not raw_items:
+        return []  # không nói món nào -> Unity tự mua món sắp hết
+    boxes: dict[str, int] = {}
+    for entry in raw_items:
+        if not isinstance(entry, dict):
+            continue
+        name = ITEM_NAMES.get(unicodedata.normalize("NFC", str(entry.get("item") or "")).strip().lower())
+        try:
+            qty = int(entry.get("qty") or 1)
+        except (TypeError, ValueError):
+            qty = 1
+        if name:
+            boxes[name] = max(1, min(3, boxes.get(name, 0) + qty))
+    return [OrderLine(item=k, qty=v) for k, v in boxes.items()] or None
+
+
+def clean_action(raw) -> StaffAction:
+    """Sửa hành động model trả về cho đúng danh sách. Sai mà không sửa được -> none (chỉ giữ câu nói)."""
+    if not isinstance(raw, dict):
+        return StaffAction()
+    kind = str(raw.get("type") or "none").strip().lower()
+    role = ROLE_NAMES.get(unicodedata.normalize("NFC", str(raw.get("role") or "None")).strip().lower())
+    job = JOB_NAMES.get(str(raw.get("job") or "None").strip().lower())
+    if kind == "set_role":
+        return StaffAction(type="set_role", role=role) if role else StaffAction()
+    if kind == "assign_job":
+        return StaffAction(type="assign_job", job=job) if job and job != "None" else StaffAction()
+    if kind in ("pause", "resume"):  # nghỉ / làm tiếp không cần role, job -> bỏ phần thừa
+        return StaffAction(type=kind)
+    if kind == "order_stock":
+        items = clean_items(raw.get("items"))
+        return StaffAction(type="order_stock", items=items) if items is not None else StaffAction()
+    return StaffAction()
 
 
 def parse_reply(raw: str) -> StaffReply | None:
@@ -343,11 +350,11 @@ def parse_reply(raw: str) -> StaffReply | None:
     if start != -1 and end > start:
         try:
             data = json.loads(text[start : end + 1])
-            reply = str(data.get("reply", "")).strip()
-            try:
-                action = StaffAction.model_validate(data.get("action") or {})
-            except ValidationError:
-                action = StaffAction()  # hành động sai danh sách -> bỏ, chỉ giữ câu nói
+            reply = str(data.get("reply", ""))
+            if reply != reply.rstrip():
+                return None  # câu bị cắt giữa chừng ("Dạ, gần đây quán cà phê ") -> hỏi lại
+            reply = reply.strip()
+            action = clean_action(data.get("action"))
             if reply:
                 return StaffReply(reply=reply, action=action)
         except json.JSONDecodeError:
@@ -359,16 +366,122 @@ def parse_reply(raw: str) -> StaffReply | None:
 
 
 # ---------------------------------------------------------------------------
+# 3a) ĐOÁN LỆNH BẰNG TỪ KHÓA: lưới an toàn khi model trả action "none" dù quản lý đã giao việc
+# ---------------------------------------------------------------------------
+def strip_accents(text: str) -> str:
+    """'Dọn quán' -> 'don quan' (cho người gõ không dấu)."""
+    text = unicodedata.normalize("NFD", text.replace("đ", "d").replace("Đ", "D"))
+    return "".join(c for c in text if unicodedata.category(c) != "Mn")
+
+
+# (hành động, từ khóa có dấu, từ khóa không dấu). Xét từ trên xuống, gặp cái nào trước lấy cái đó.
+# Không dấu phải ghi riêng: "don" vừa là "dọn" vừa là "đơn", "lau" vừa là "lau" vừa là "lâu".
+KEYWORDS = [
+    (("resume", "None", "None"), ["làm tiếp", "tiếp tục", "làm lại đi", "quay lại làm", "làm việc lại"],
+     ["lam tiep", "tiep tuc", "quay lai lam", "lam viec lai"]),
+    (("pause", "None", "None"), ["nghỉ tay", "nghỉ chút", "nghỉ ngơi", "nghỉ đi", "nghỉ xíu", "tạm dừng", "dừng tay", "dừng lại"],
+     ["nghi tay", "nghi chut", "nghi ngoi", "nghi xiu", "tam dung", "dung tay"]),
+    (("assign_job", "None", "DeliverBurger"), ["giao burger", "giao món", "giao bánh", "bưng", "ra món", "đem món", "đem burger"],
+     ["giao burger", "giao mon", "bung mon", "bung burger", "dem burger"]),
+    # mua / nhập + tên hàng (không bắt "đi mua" trơn, kẻo "đi mua cà phê" thành nhập hàng)
+    (("order_stock", "None", "None"),
+     [r"(mua|nhập|đặt|gọi) (thêm )?(\S+ ){0,3}(hàng|nguyên liệu|thịt|bò|bánh|rau|phô mai|cà chua|sốt|khoai|nước nền|ly)"],
+     [r"(mua|nhap|dat|goi) (them )?(\S+ ){0,3}(hang|nguyen lieu|thit|bo|banh|rau|pho mai|ca chua|sot|khoai|nuoc nen|ly)"]),
+    (("assign_job", "None", "CookMeat"), ["nướng"], ["nuong"]),
+    (("assign_job", "None", "MakeBurger"), [r"làm (\S+ ){0,4}(burger|bánh)"], [r"lam (\S+ ){0,4}burger"]),
+    (("set_role", "Kitchen", "None"), ["vào bếp", "phụ bếp", "đứng bếp", "lo bếp", "xuống bếp", "qua bếp", "trong bếp"],
+     ["vao bep", "phu bep", "dung bep", "lo bep", "xuong bep", "qua bep"]),
+    (("set_role", "Order", "None"), ["order", "thu ngân", "đứng quầy", "in phiếu"], ["order", "thu ngan", "dung quay"]),
+    (("set_role", "Cleaning", "None"), ["dọn", "lau", "quét", "vệ sinh", "rửa"], ["don dep", "lau don", "quet", "ve sinh"]),
+    (("set_role", "Stock", "None"), ["kho", "tiếp hàng", "nguyên liệu"], ["kho", "tiep hang", "nguyen lieu"]),
+]
+NOT_AN_ORDER = (["đừng", "không", "chưa", "khỏi", "sao", "hả"],  # câu phủ định / câu hỏi -> không đoán
+                ["khong", "chua", "khoi", "dung co"])
+
+
+def guess_action(message: str) -> StaffAction:
+    text = unicodedata.normalize("NFC", message.lower())
+    plain = strip_accents(text)
+    typed_accents = text != plain  # có gõ dấu -> so với bảng có dấu, không thì bảng không dấu
+    target = text if typed_accents else plain
+
+    def found(patterns: list[str]) -> bool:  # \b = trọn từ: "kho" không khớp "khoai"
+        return any(re.search(rf"\b(?:{p})\b", target) for p in patterns)
+
+    if "?" in text or found(NOT_AN_ORDER[0 if typed_accents else 1]):
+        return StaffAction()
+    for (kind, role, job), accented, unaccented in KEYWORDS:
+        if found(accented if typed_accents else unaccented):
+            return StaffAction(type=kind, role=role, job=job)
+    return StaffAction()
+
+
+# ---------------------------------------------------------------------------
+# 3b) NGƯỜI ĐI ĐƯỜNG / KHÁCH: chỉ nói chuyện, không có hành động
+# ---------------------------------------------------------------------------
+class NpcChatRequest(BaseModel):
+    name: str
+    kind: str  # "Người đi đường" | "Khách trong quán"
+    personality: str = ""
+    situation: str = ""  # đang làm gì: khách thì món đã gọi, thời gian chờ...
+    message: str = Field(..., max_length=300)
+    hour: int = 12
+    shop_open: bool = True
+    history: list[ChatTurn] = Field(default_factory=list, max_length=12)
+
+
+class NpcReply(BaseModel):
+    reply: str
+
+
+NPC_PROMPT = """Bạn đóng vai một nhân vật phụ trong game quản lý quán burger ở Quận 1, Sài Gòn.
+Người nói chuyện với bạn là chủ quán burger (người chơi).
+Dữ liệu JSON: name = tên bạn, kind = bạn là ai, personality = tính cách, situation = bạn đang làm gì,
+hour = mấy giờ trong game, shop_open = quán burger có mở không, history = các câu đã nói, message = câu người chơi vừa nói.
+- Trả lời tiếng Việt đời thường, đúng tính cách, 1-2 câu ngắn (dưới 35 từ).
+- "Người đi đường": dân địa phương, có thể chỉ đường, kể chuyện phố phường, hỏi về quán burger.
+- "Khách trong quán": nói về món đã gọi, thời gian chờ, cảm nhận về quán, dựa vào situation.
+- Không nhận mình là AI. Không hứa làm việc gì trong game.
+- LUÔN đáp thẳng vào message vừa nói, không lảng sang chuyện khác. KHÔNG lặp lại câu mình đã nói trong history.
+- Câu cụt, vô nghĩa (ê, alo, hả...) -> hỏi lại người chơi cần gì.
+- Bị chửi, nói tục, gây sự -> phản ứng đúng tính cách: khó chịu, nhắc ăn nói đàng hoàng, hoặc bảo thôi đi; không chửi tục lại.
+- Hỏi chuyện riêng (gia đình, tên tuổi, nghề nghiệp...) -> trả lời theo vai, tự nghĩ chi tiết đời thường.
+- Xưng hô đúng dòng XƯNG HÔ ở đầu tin nhắn, giữ nguyên suốt cuộc nói chuyện.
+VÍ DỤ của một ông bác (xưng bác, gọi cháu; chỉ để hiểu ý, tự nghĩ câu khác, đừng chép):
+"alo" -> {"reply": "Gì vậy cháu, kêu bác có chuyện chi?"}
+"đồ ngu" -> {"reply": "Ăn nói vậy coi sao được, bác không nói chuyện với cháu nữa đâu."}
+"nhà bác ở đâu" -> {"reply": "Nhà bác trong hẻm Tôn Thất Đạm, đi bộ ra đây có năm phút."}
+- Trong câu trả lời KHÔNG dùng dấu ngoặc kép ("), cần trích tên thì dùng ngoặc đơn (').
+CHỈ trả về MỘT object JSON, không markdown: {"reply": "câu trả lời"}"""
+
+
+ADDRESS = {"bác": ("bác", "cháu"), "chú": ("chú", "cháu"), "cô": ("cô", "cháu"), "dì": ("dì", "cháu"),
+           "ông": ("ông", "cháu"), "bà": ("bà", "cháu"), "anh": ("anh", "em"), "chị": ("chị", "em"),
+           "em": ("em", "anh"), "bé": ("con", "chú")}
+
+
+def npc_intro(data: "NpcChatRequest") -> str:
+    """Model hay lẫn ai là bác ai là cháu -> tính sẵn cách xưng hô theo chữ đầu của tên."""
+    first = unicodedata.normalize("NFC", data.name).split()[0].lower() if data.name.strip() else ""
+    me, you = ADDRESS.get(first, ("tôi", "bạn"))
+    return f"XƯNG HÔ: bạn là {data.name}, tự xưng '{me}', gọi người chơi là '{you}'. Không đổi cách xưng hô."
+
+
+def same_text(a: str, b: str) -> bool:
+    """So 2 câu bỏ qua hoa thường, dấu câu, khoảng trắng."""
+    clean = lambda s: re.sub(r"\W+", " ", s.lower()).strip()
+    return clean(a) == clean(b)
+
+
+# ---------------------------------------------------------------------------
 # 4) ENDPOINT
 # ---------------------------------------------------------------------------
-@app.post("/chat", response_model=StaffReply)
-async def chat(data: StaffChatRequest):
+async def ask_model(system_prompt: str, data: BaseModel, intro: str = "", temperature: float = 0.5) -> StaffReply:
+    """Gọi AI, trả về câu trả lời đã đọc xong. JSON hỏng / bị cắt thì hỏi lại."""
+    user_text = (intro + "\n" if intro else "") + data.model_dump_json()
     kwargs = dict(
-        messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": data.model_dump_json()},
-        ],
-        temperature=0.5,
+        messages=[{"role": "system", "content": system_prompt}, {"role": "user", "content": user_text}],
+        temperature=temperature,
         max_tokens=AI_MAX_TOKENS,
     )
     if AI_FORCE_JSON:
@@ -376,58 +489,93 @@ async def chat(data: StaffChatRequest):
     if AI_REASONING:
         kwargs["reasoning_effort"] = AI_REASONING
 
-    response, last_error = None, None
-    for model in AI_MODELS:  # thử lần lượt từng model cho tới khi có 1 cái trả lời
+    # Mỗi model thử tối đa 2 lần (JSON hỏng / lỗi 5xx thoáng qua thì lần 2 thường được).
+    # Quá thời gian thì bỏ model đó. Không kết nối được / sai tên model thì dừng luôn.
+    attempts = [model for model in AI_MODELS for _ in range(2)]
+    last_error, started, skip_model = None, time.monotonic(), None
+    for model in attempts:
+        if model == skip_model:
+            continue
+        remaining = TOTAL_BUDGET - (time.monotonic() - started)
+        if remaining < 3:
+            break  # không còn đủ thời gian cho 1 lần gọi nữa
+        wait = min(CALL_TIMEOUT, remaining)
         try:
-            response = await client.chat.completions.create(model=model, **kwargs)
-            break
-        except APIStatusError as error:  # RateLimitError (429) cũng là APIStatusError
+            response = await client.chat.completions.create(model=model, timeout=wait, **kwargs)
+            raw = response.choices[0].message.content or ""
+            print(f"[AI] {response.model} <- {data.message!r}\n[AI] -> {raw}", flush=True)
+            result = parse_reply(raw)
+            if result is not None and result.reply:
+                return result
+            print(f"[AI] {model}: JSON hỏng hoặc bị cắt, hỏi lại", flush=True)
+            last_error = ValueError("JSON hỏng")
+        except APIStatusError as error:
             print(f"[AI] {model}: HTTP {error.status_code}", flush=True)
             last_error = error
             if error.status_code not in RETRY_STATUS:
-                break  # lỗi khác (sai key, sai tên model...) -> đổi model cũng vô ích
-        except APIConnectionError as error:  # gồm cả hết thời gian chờ (timeout)
-            print(f"[AI] {model}: không kết nối được ({error})", flush=True)
+                break  # 404 = chưa tải model này -> thử lại cũng vô ích
+            await asyncio.sleep(0.5)
+        except APITimeoutError as error:
+            print(f"[AI] {model}: quá {wait:.0f} giây không trả lời", flush=True)
+            last_error, skip_model = error, model  # model này đang chậm -> bỏ lần thử thứ 2
+        except APIConnectionError as error:
+            print(f"[AI] không kết nối được {AI_BASE_URL} ({error})", flush=True)
             last_error = error
+            break  # Ollama chưa bật -> thử lại cũng vô ích
 
-    if response is None:
-        if isinstance(last_error, RateLimitError):
-            raise HTTPException(429, "AI đang bị giới hạn lượt gọi, thử lại sau ít giây.")
-        if isinstance(last_error, APIStatusError):
-            raise HTTPException(502, f"AI trả về HTTP {last_error.status_code}.")
-        raise HTTPException(503, "Backend chưa kết nối được tới AI.")
-
-    raw = response.choices[0].message.content or ""
-    print(f"[AI] {response.model} | {data.employee} <- {data.message!r}\n[AI] -> {raw}", flush=True)
-    result = parse_reply(raw)
-    if result is None or not result.reply:
+    if isinstance(last_error, ValueError):
         raise HTTPException(502, "Model trả về JSON hỏng hoặc trống.")
+    if isinstance(last_error, APIStatusError) and last_error.status_code == 404:
+        raise HTTPException(502, f"Ollama chưa có model {AI_MODEL}. Chạy: ollama pull {AI_MODEL}")
+    if isinstance(last_error, APIStatusError):
+        raise HTTPException(502, f"AI trả về HTTP {last_error.status_code}.")
+    if isinstance(last_error, APITimeoutError):
+        raise HTTPException(504, "AI phản hồi quá chậm (model có thể đang nạp vào GPU, thử lại sau ít giây).")
+    raise HTTPException(503, f"Không kết nối được Ollama ở {AI_BASE_URL}. Ollama đã bật chưa?")
+
+
+@app.post("/chat", response_model=StaffReply)
+async def chat(data: StaffChatRequest):
+    result = await ask_model(SYSTEM_PROMPT, data, intro=status_text(data))
+    if result.action.type == "none":
+        guessed = guess_action(data.message)  # model quên chọn việc -> đoán theo từ khóa
+        if guessed.type != "none":
+            print(f"[AI] từ khóa -> {guessed.type} {guessed.role} {guessed.job}", flush=True)
+            result.action = guessed
     return result
 
 
 @app.post("/chat/test", response_model=StaffReply)
 async def chat_test(data: StaffChatRequest):
     """Không gọi AI: đoán lệnh bằng từ khóa -> test phía Unity mà không tốn lượt gọi."""
-    msg = data.message.lower()
-    action = StaffAction()
-    if "dừng" in msg or "nghỉ" in msg:
-        action.type = "pause"
-    elif "tiếp tục" in msg:
-        action.type = "resume"
-    elif "burger" in msg:
-        action.type, action.job = "assign_job", "MakeBurger"
-    elif "nướng" in msg:
-        action.type, action.job = "assign_job", "CookMeat"
-    elif "bếp" in msg:
-        action.type, action.role = "set_role", "Kitchen"
-    elif "order" in msg:
-        action.type, action.role = "set_role", "Order"
-    elif "dọn" in msg:
-        action.type, action.role = "set_role", "Cleaning"
-    elif "kho" in msg:
-        action.type, action.role = "set_role", "Stock"
     reply = f"[TEST] Dạ em là {data.employee}. Bếp {data.kitchen_tickets} phiếu, {data.waiting_customers} khách chờ."
-    return StaffReply(reply=reply, action=action)
+    return StaffReply(reply=reply, action=guess_action(data.message))
+
+
+@app.post("/npc", response_model=NpcReply)
+async def npc_chat(data: NpcChatRequest):
+    started = time.monotonic()
+    intro = npc_intro(data)
+    result = await ask_model(NPC_PROMPT, data, intro=intro)  # dùng chung hàm đọc JSON, chỉ lấy phần reply
+    said = [turn.text for turn in data.history if turn.speaker == "npc"]
+    # còn dư thời gian (Unity chờ 25 giây) mới hỏi lại
+    if time.monotonic() - started < 8 and any(same_text(result.reply, old) for old in said):
+        # Bí (thường do bị chửi / câu vô nghĩa) -> model chép lại câu cũ. Hỏi lại 1 lần, dặn rõ đừng lặp.
+        print("[AI] NPC lặp lại câu cũ, hỏi lại", flush=True)
+        note = intro + "\nCâu bạn ĐÃ NÓI, KHÔNG được lặp lại: " + " | ".join(said[-3:]) + ". Hãy đáp thẳng vào message."
+        try:
+            again = await ask_model(NPC_PROMPT, data, intro=note, temperature=0.9)
+            if not any(same_text(again.reply, old) for old in said):
+                result = again
+        except HTTPException:
+            pass  # hỏi lại lỗi -> giữ câu cũ còn hơn không có gì
+    return NpcReply(reply=result.reply)
+
+
+@app.post("/npc/test", response_model=NpcReply)
+async def npc_test(data: NpcChatRequest):
+    """Không gọi AI -> test giao diện Unity."""
+    return NpcReply(reply=f"[TEST] Chào chủ quán, tui là {data.name} ({data.kind}), {data.situation}.")
 
 
 @app.get("/health")
@@ -439,11 +587,24 @@ async def health():
 
 # BƯỚC 2: Chạy và test backend
 
-📁 Mở PowerShell tại `GỐC\Backend\FastFoodAI`. Mẹo: mở thư mục trong File Explorer, gõ `powershell` vào thanh địa chỉ rồi Enter.
+📁 `GỐC\Backend\FastFoodAI`
+
+**Lần đầu trên máy mới**, cài thư viện. Mở PowerShell trong thư mục này (mẹo: mở thư mục trong File Explorer, gõ `powershell` vào thanh địa chỉ rồi Enter), chạy lần lượt:
 ```powershell
-.\.venv\Scripts\uvicorn.exe server:app --port 8011 --reload
+py -m venv .venv
 ```
-Thấy dòng `[AI] gemini-3.5-flash @ ...` là backend đã chạy. **Giữ nguyên cửa sổ này** trong lúc chơi.
+```powershell
+.venv\Scripts\pip install -r requirements.txt
+```
+Cần Python 3.10 trở lên (đang dùng 3.12).
+
+**Mỗi lần chơi:** bấm đúp **`chay_backend.bat`**. File này kiểm tra Ollama (Ollama trong WSL thì đánh thức WSL), rồi bật backend ở cổng 8011. Chờ tới dòng:
+```
+[AI] gemma2:9b đã nạp sẵn vào GPU -> chat được rồi
+```
+rồi mới Play Unity (lần đầu sau khi bật máy mất khoảng 30 giây). **Giữ nguyên cửa sổ này** trong lúc chơi; đóng cửa sổ là tắt backend.
+
+Thích gõ lệnh thì thay cho file `.bat`: `.venv\Scripts\uvicorn.exe server:app --port 8011 --reload`
 
 **Test:** mở `http://127.0.0.1:8011/docs`, chọn **POST /chat**, bấm **Try it out**, dán đoạn sau rồi bấm **Execute**:
 ```json
@@ -522,11 +683,16 @@ class StaffChatRequest
     public string employee, role, personality, activity, message, inventory, game_reply;
     public bool paused, shop_open;
     public int kitchen_tickets, waiting_customers, dirty_spots;
+    // Sổ sách: số đơn, doanh thu, lãi/lỗ hôm nay + báo cáo kết ca gần nhất
+    public string clock, last_report;
+    public int sales, missed, revenue, money;
+    public float profit;
     public StaffInfo[] staff;
     public ChatTurn[] history;
 }
 
-[Serializable] public class StaffAction { public string type = "none", role = "None", job = "None"; }
+[Serializable] public class OrderLine { public string item; public int qty; } // món + số thùng (order_stock)
+[Serializable] public class StaffAction { public string type = "none", role = "None", job = "None"; public OrderLine[] items; }
 [Serializable] class StaffAnswer { public string reply; public StaffAction action; }
 ```
 **Giải thích:**
@@ -569,14 +735,21 @@ public static IEnumerator Ask(
 **Giải thích:** hàm callback cũ chỉ nhận về 1 chuỗi (`Action<string>`). Giờ nó nhận **2 thứ: câu nói và lệnh** (`Action<string, StaffAction>`). Đổi tên `originalReply` thành `fallbackReply` cho rõ nghĩa: đây là câu dự phòng khi AI lỗi.
 
 ### Thay đổi 7: Gom thêm dữ liệu vào `payload`
-**CŨ:** chỉ có 6 field. **MỚI:** thêm tính cách, việc đang làm, trạng thái quán, tồn kho, số chỗ bẩn, danh sách nhân viên và lịch sử:
+**CŨ:** chỉ có 6 field. **MỚI:** thêm tính cách, việc đang làm, trạng thái quán, tồn kho, số chỗ bẩn, sổ sách (giờ, số đơn, doanh thu, lãi/lỗ, tiền quán, báo cáo kết ca), danh sách nhân viên và lịch sử:
 ```csharp
 dirty_spots = tasks.DirtyCount,
 inventory = tasks.day.inventory.Summary,
+clock = tasks.day.Clock,
+sales = tasks.day.sales,
+missed = tasks.day.missed,
+revenue = tasks.day.revenue,
+profit = tasks.day.Profit,
+money = tasks.day.shop.Money,
+last_report = tasks.day.lastReport,
 staff = tasks.staff.Where(s => s != null).Select(s => new StaffInfo { ... }).ToArray(),
 history = history.ToArray(),
 ```
-**Giải thích:** tất cả dữ liệu này **đã có sẵn trong game**: `DirtyCount` ở `RestaurantTasks`, `inventory.Summary` ở `FoodInventory`. Ở đây chỉ việc lấy ra. `Where(...).Select(...).ToArray()` là LINQ, có nghĩa: lọc ra nhân viên còn tồn tại, biến mỗi người thành một `StaffInfo`, rồi gom lại thành mảng.
+**Giải thích:** tất cả dữ liệu này **đã có sẵn trong game**: `DirtyCount` ở `RestaurantTasks`, `inventory.Summary` ở `FoodInventory`, sổ sách ở `ShopDay` (cũng là số hiện ở góc màn hình và báo cáo trên PC). Ở đây chỉ việc lấy ra. `Where(...).Select(...).ToArray()` là LINQ, có nghĩa: lọc ra nhân viên còn tồn tại, biến mỗi người thành một `StaffInfo`, rồi gom lại thành mảng.
 
 ### Thay đổi 8: Khi lỗi thì dùng câu có sẵn
 **CŨ:**
@@ -604,6 +777,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using TMPro;
 using UnityEngine;
 using UnityEngine.Networking;
 
@@ -628,12 +802,17 @@ namespace FastFoodPrototype
             public string employee, role, personality, activity, message, inventory, game_reply;
             public bool paused, shop_open;
             public int kitchen_tickets, waiting_customers, dirty_spots;
+            // Sổ sách: số đơn, doanh thu, lãi/lỗ hôm nay + báo cáo kết ca gần nhất
+            public string clock, last_report;
+            public int sales, missed, revenue, money;
+            public float profit;
             public StaffInfo[] staff;
             public ChatTurn[] history;
         }
 
         // ===== Dữ liệu nhận về =====
-        [Serializable] public class StaffAction { public string type = "none", role = "None", job = "None"; }
+        [Serializable] public class OrderLine { public string item; public int qty; } // món + số thùng (order_stock)
+        [Serializable] public class StaffAction { public string type = "none", role = "None", job = "None"; public OrderLine[] items; }
         [Serializable] class StaffAnswer { public string reply; public StaffAction action; }
 
         // ===== Trí nhớ hội thoại: mỗi nhân viên một danh sách riêng =====
@@ -650,6 +829,30 @@ namespace FastFoodPrototype
         {
             history.Add(new ChatTurn { speaker = speaker, text = text });
             while (history.Count > MaxHistory) history.RemoveAt(0);
+        }
+
+        // ===== Hiện lịch sử trong khung chat (dùng chung cho nhân viên và người đi đường) =====
+        public static string ChatLine(string who, string text, bool mine) =>
+            (mine ? "<color=#8cf>" : "<color=#fc8>") + who + ":</color> " + text;
+
+        public static List<string> ChatLines(List<ChatTurn> turns, string otherName) =>
+            turns.Select(t => t.speaker == "manager" || t.speaker == "player"
+                ? ChatLine("Bạn", t.text, true) : ChatLine(otherName, t.text, false)).ToList();
+
+        public static List<string> ChatLines(StaffMember member) => ChatLines(HistoryOf(member), member.displayName);
+
+        // Ghép các câu thành đoạn chat. Dài quá khung thì bỏ bớt câu cũ nhất, câu mới nhất luôn hiện.
+        public static string FitChat(TMP_Text box, List<string> lines)
+        {
+            var size = box.rectTransform.rect.size;
+            int start = 0;
+            string text = string.Join("\n", lines);
+            while (start < lines.Count - 1 && box.GetPreferredValues(text, size.x, 0).y > size.y)
+            {
+                start++;
+                text = string.Join("\n", lines.GetRange(start, lines.Count - start));
+            }
+            return text;
         }
 
         // ===== Tính cách: chọn theo tên để mỗi người luôn giữ một tính cách =====
@@ -693,6 +896,13 @@ namespace FastFoodPrototype
                 waiting_customers = tasks.UnrecordedCount,
                 dirty_spots = tasks.DirtyCount,
                 inventory = tasks.day.inventory.Summary,
+                clock = tasks.day.Clock,
+                sales = tasks.day.sales,
+                missed = tasks.day.missed,
+                revenue = tasks.day.revenue,
+                profit = tasks.day.Profit,
+                money = tasks.day.shop.Money,
+                last_report = tasks.day.lastReport,
                 staff = tasks.staff.Where(s => s != null).Select(s => new StaffInfo
                 {
                     name = s.displayName,
@@ -772,6 +982,7 @@ Tên file phải đúng chữ hoa, chữ thường. File `.meta` thì Unity tự
 ## 4B. File `StaffAiActions.cs` hoàn chỉnh
 
 ```csharp
+using System.Linq;
 using UnityEngine;
 
 namespace FastFoodPrototype
@@ -829,9 +1040,56 @@ namespace FastFoodPrototype
                     member.SetPaused(false);
                     return null;
 
+                case "order_stock":
+                    return OrderStock(a.items);
+
                 default:
                     return "Lệnh không hỗ trợ: " + a.type;
             }
+        }
+
+        // Nhân viên gọi nhà cung cấp: dùng đúng hàm đặt hàng của PC (TruckDelivery.TryOrder)
+        // -> cùng luật: 1-8 thùng mỗi chuyến, tối đa 3 thùng mỗi món, đủ tiền, sân sau còn chỗ.
+        static string OrderStock(StaffCloudAI.OrderLine[] items)
+        {
+            var day = ShopDay.Current;
+            if (!day || !day.delivery || !day.delivery.catalogue) return "Chưa gọi được nhà cung cấp.";
+            var products = day.delivery.catalogue.products;
+            var cart = new int[products.Length];
+
+            int ProductOf(IngredientKind kind)
+            {
+                for (int i = 0; i < products.Length; i++)
+                    if (!products[i].IsEquipment && products[i].ingredient && products[i].ingredient.ingredient == kind) return i;
+                return -1;
+            }
+
+            if (items != null && items.Length > 0) // quản lý nói rõ món + số thùng
+            {
+                foreach (var line in items)
+                {
+                    if (line == null || !System.Enum.TryParse(line.item, out IngredientKind kind) || kind == IngredientKind.None) continue;
+                    int index = ProductOf(kind);
+                    if (index >= 0) cart[index] = Mathf.Clamp(cart[index] + Mathf.Max(1, line.qty), 0, 3);
+                }
+            }
+            else // không nói món nào -> mua 1 thùng mỗi món sắp hết
+            {
+                int low = day.tasks ? day.tasks.lowStockPortions : 2;
+                for (int i = 0; i < products.Length; i++)
+                    if (!products[i].IsEquipment && products[i].ingredient && day.inventory.Count(products[i].ingredient.ingredient) <= low)
+                        cart[i] = 1;
+                if (cart.Sum() == 0) return "Kho còn đủ hàng, chưa cần nhập thêm.";
+            }
+
+            // Mỗi chuyến tối đa 8 thùng: dư thì bớt từ món cuối danh sách
+            for (int i = cart.Length - 1; i >= 0 && cart.Sum() > 8; i--)
+                cart[i] = Mathf.Max(0, cart[i] - (cart.Sum() - 8));
+            if (cart.Sum() == 0) return "Không có món nào trong danh mục để đặt.";
+
+            Debug.Log("[Staff AI] đặt hàng: " + string.Join(", ",
+                cart.Select((n, i) => n > 0 ? products[i].title + " x" + n : null).Where(s => s != null)));
+            return day.delivery.TryOrder(cart, out string message) ? null : message;
         }
     }
 }
@@ -965,7 +1223,10 @@ if(GameBindings.Pressed(GameAction.Cancel)||(!Typing&&GameBindings.Pressed(GameA
         {
             if (!talking || pendingAiReply != null) return; // đang chờ AI thì không gửi thêm
             var member = talking;
-            dialogBody.text = "<color=#8cf>Bạn:</color> " + message + "\n\n<i>" + member.displayName + " đang trả lời…</i>";
+            var lines = StaffCloudAI.ChatLines(member); // hiện cả các câu đã nói trước đó
+            lines.Add(StaffCloudAI.ChatLine("Bạn", message, true));
+            lines.Add("<i>" + member.displayName + " đang trả lời…</i>");
+            dialogBody.text = StaffCloudAI.FitChat(dialogBody, lines);
             pendingAiReply = StartCoroutine(StaffCloudAI.Ask(member, tasks, message, fallback,
                 (reply, action) => OnAiAnswer(member, message, reply, action)));
         }
@@ -974,11 +1235,18 @@ if(GameBindings.Pressed(GameAction.Cancel)||(!Typing&&GameBindings.Pressed(GameA
         {
             pendingAiReply = null;
             if (talking != member) return; // người chơi đã đóng hội thoại
-            dialogBody.text = "<color=#8cf>Bạn:</color> " + message + "\n\n<color=#fc8>" + member.displayName + ":</color> " + reply;
+            var lines = StaffCloudAI.ChatLines(member);
+            if (lines.Count == 0 || !lines[lines.Count - 1].EndsWith(reply)) // AI lỗi -> câu có sẵn chưa nằm trong lịch sử
+            {
+                lines.Add(StaffCloudAI.ChatLine("Bạn", message, true));
+                lines.Add(StaffCloudAI.ChatLine(member.displayName, reply, false));
+            }
+            dialogBody.text = StaffCloudAI.FitChat(dialogBody, lines);
             if (StaffAiActions.IsNone(action)) return;
             if (StaffAiActions.ClosesDialog(action)) { StartCoroutine(CloseThenApply(member, action)); return; }
             string error = StaffAiActions.Apply(member, action);
             if (error != null) dialogBody.text += "\n<size=75%><color=#f99>" + error + "</color></size>";
+            else if (action.type == "order_stock") dialogBody.text += "\n<size=75%><color=#9f9>(" + tasks.day.delivery.Status + ")</color></size>";
             Refresh();
         }
 
@@ -998,7 +1266,7 @@ Giải thích từng hàm:
 |---|---|
 | `EnsureChatInput()` | Tạo ô nhập chữ ở dưới khung trả lời, cạnh đó là nút "Gửi". Dùng lại các hàm `Panel`, `Rect`, `Text`, `Button` **có sẵn** trong file. Mẹo: tắt `box` trước rồi mới `AddComponent<TMP_InputField>`, gán xong mọi thứ mới bật lại, để TMP khởi tạo con trỏ nhập chữ cho đúng. |
 | `SendChat(text)` | Chạy khi bấm Enter hoặc nút Gửi. Bỏ qua nếu ô trống hoặc AI đang trả lời câu trước. Gọi `AskAi` với câu dự phòng là `talking.Talk(0)`. |
-| `AskAi(message, fallback)` | Hiện "Bạn: ..." kèm dòng "Lan đang trả lời…", rồi gọi coroutine `StaffCloudAI.Ask`. |
+| `AskAi(message, fallback)` | Hiện các câu đã nói trước đó, thêm "Bạn: ..." và dòng "Lan đang trả lời…" ở dưới cùng, rồi gọi coroutine `StaffCloudAI.Ask`. Khung đầy thì `StaffCloudAI.FitChat` bỏ bớt câu cũ nhất. |
 | `OnAiAnswer(...)` | Chạy khi AI trả lời xong. Hiện câu trả lời. Nếu có lệnh thì: đổi vị trí hoặc giao việc chạy `CloseThenApply`, còn tạm dừng hoặc làm tiếp thì `Apply` ngay. |
 | `CloseThenApply(...)` | Coroutine: chờ 1,5 giây cho người chơi đọc, đóng hội thoại, rồi chạy lệnh. Thứ tự giống menu cũ (`Close()` trước, giao việc sau). |
 
@@ -1216,7 +1484,10 @@ private void StopPendingAiReply()
         {
             if (!talking || pendingAiReply != null) return; // đang chờ AI thì không gửi thêm
             var member = talking;
-            dialogBody.text = "<color=#8cf>Bạn:</color> " + message + "\n\n<i>" + member.displayName + " đang trả lời…</i>";
+            var lines = StaffCloudAI.ChatLines(member); // hiện cả các câu đã nói trước đó
+            lines.Add(StaffCloudAI.ChatLine("Bạn", message, true));
+            lines.Add("<i>" + member.displayName + " đang trả lời…</i>");
+            dialogBody.text = StaffCloudAI.FitChat(dialogBody, lines);
             pendingAiReply = StartCoroutine(StaffCloudAI.Ask(member, tasks, message, fallback,
                 (reply, action) => OnAiAnswer(member, message, reply, action)));
         }
@@ -1225,11 +1496,18 @@ private void StopPendingAiReply()
         {
             pendingAiReply = null;
             if (talking != member) return; // người chơi đã đóng hội thoại
-            dialogBody.text = "<color=#8cf>Bạn:</color> " + message + "\n\n<color=#fc8>" + member.displayName + ":</color> " + reply;
+            var lines = StaffCloudAI.ChatLines(member);
+            if (lines.Count == 0 || !lines[lines.Count - 1].EndsWith(reply)) // AI lỗi -> câu có sẵn chưa nằm trong lịch sử
+            {
+                lines.Add(StaffCloudAI.ChatLine("Bạn", message, true));
+                lines.Add(StaffCloudAI.ChatLine(member.displayName, reply, false));
+            }
+            dialogBody.text = StaffCloudAI.FitChat(dialogBody, lines);
             if (StaffAiActions.IsNone(action)) return;
             if (StaffAiActions.ClosesDialog(action)) { StartCoroutine(CloseThenApply(member, action)); return; }
             string error = StaffAiActions.Apply(member, action);
             if (error != null) dialogBody.text += "\n<size=75%><color=#f99>" + error + "</color></size>";
+            else if (action.type == "order_stock") dialogBody.text += "\n<size=75%><color=#9f9>(" + tasks.day.delivery.Status + ")</color></size>";
             Refresh();
         }
 
@@ -1288,181 +1566,172 @@ private void StopPendingAiReply()
 
 # BƯỚC 6: Chạy thử
 
-1. Cửa sổ backend ở Bước 2 phải đang chạy.
+1. Cửa sổ `chay_backend.bat` ở Bước 2 phải đang chạy và đã hiện dòng *đã nạp sẵn vào GPU*.
 2. Quay lại Unity, chờ biên dịch xong. Cửa sổ **Console** không có dòng đỏ là được.
 3. Mở `Assets > _Game > Scenes > Restaurant_District1`, bấm **Play**.
-4. Lại gần nhân viên, bấm **F**, rồi gõ vào ô "Nói gì đó với nhân viên…":
+4. Chơi 2–3 phút xem game có giật hơn bình thường không (gemma2 đang chiếm khoảng 6,3 GB VRAM). Giật thì xem mục *Tuỳ chọn* bên dưới.
+5. Lại gần nhân viên, bấm **F**, rồi gõ vào ô "Nói gì đó với nhân viên…":
 
 | Gõ | Kết quả đúng |
 |---|---|
-| Quán đang sao rồi em? | Chỉ trả lời, có nhắc số phiếu và số khách |
+| Quán đang sao rồi em? | Chỉ trả lời, có nhắc số phiếu hoặc số khách |
+| Bếp còn mấy phiếu vậy? | Trả đúng số phiếu đang có |
+| Hôm nay bán được bao nhiêu đơn rồi em? | Trả đúng số đơn (so với góc màn hình) |
+| Hôm nay lời hay lỗ vậy em? | Trả đúng số lãi/lỗ, có dấu $ |
+| Hôm qua quán lãi bao nhiêu? | Lấy số trong báo cáo kết ca gần nhất (ngày đầu chưa kết ca thì nói chưa có) |
 | Em qua bếp giúp anh | Trả lời, 1,5 giây sau đóng hội thoại, nhãn trên đầu đổi thành **Bếp** |
+| Lau dọn quán giùm anh | Nhãn đổi thành **Dọn dẹp** |
 | Nướng cho anh 1 miếng thịt | Nhân viên đi nướng |
+| Làm cho anh 2 cái burger | Nhân viên đi làm burger |
 | Em nghỉ tay chút đi | Tạm dừng (hội thoại vẫn mở) |
 | Làm tiếp đi em | Làm tiếp |
-| Hát cho anh nghe | Từ chối lịch sự, không làm gì |
-| (Tắt cửa sổ uvicorn rồi hỏi) | Hiện câu có sẵn, kèm dòng đỏ "(AI chưa trả lời được…)" |
+| Gọi thêm 2 thùng thịt với 2 thùng bánh đi | Trừ tiền quán, xe tải chạy tới sân sau, hội thoại hiện dòng xanh *Đã thanh toán $…* |
+| Hết hàng rồi, đi nhập nguyên liệu đi em | Tự mua 1 thùng mỗi món sắp hết. Xe đang giao đơn trước thì hiện dòng đỏ báo chờ |
+| Đi mua cà phê cho anh | Từ chối lịch sự, không làm gì |
+| (Tắt cửa sổ backend rồi hỏi) | Hiện câu có sẵn, kèm dòng đỏ "(AI chưa trả lời được…)" |
+
+Cửa sổ backend in từng câu hỏi và câu AI trả lời. Thấy dòng `[AI] từ khóa -> ...` nghĩa là model quên chọn việc và lưới từ khóa đã bắt giúp.
 
 ## Gặp lỗi
 
-| Triệu chứng | Cách xử lý |
+| Triệu chứng (cửa sổ backend hoặc Unity Console) | Cách xử lý |
 |---|---|
 | Console đỏ khi biên dịch | Đọc tên file và số dòng trong lỗi. Thường do dán thiếu hoặc thừa dấu `}`. So lại với file hoàn chỉnh |
+| `chay_backend.bat` báo `Chua cai thu vien` | Làm phần "Lần đầu trên máy mới" ở Bước 2 |
+| `chay_backend.bat` báo `Khong ket noi duoc Ollama` | Mở Ollama (Bước 0). Ollama trong WSL thì mở Ubuntu một lần rồi chạy lại file `.bat` |
 | `Cannot connect to destination host` | Chưa chạy backend, hoặc sai port 8011 |
-| uvicorn báo `HTTP 404` | Sai tên model. Thêm `AI_MODEL=gemini-3.5-flash-lite` vào `.env` |
-| uvicorn báo `HTTP 503` / Unity báo `AI trả về HTTP 503` | Google đang quá tải model đó. Xem mục **Sửa lỗi 1** ở cuối file |
-| HTTP 429 | Hết lượt miễn phí. Đợi một lúc, hoặc tạm đặt `UseTestEndpoint = true` |
+| `Không kết nối được Ollama ... Ollama đã bật chưa?` (HTTP 503) | Như dòng trên: Ollama đang tắt |
+| `Ollama chưa có model gemma2:9b. Chạy: ollama pull gemma2:9b` | Chạy đúng lệnh đó (Bước 0) |
+| `AI phản hồi quá chậm` (HTTP 504) | Model đang nạp vào GPU. Chờ dòng *đã nạp sẵn* rồi hỏi lại. Máy không có GPU rời thì sẽ hay bị lỗi này |
+| `JSON hỏng hoặc bị cắt, hỏi lại` | Bình thường, thỉnh thoảng gặp; backend đã tự hỏi lại. Hai lần liền vẫn hỏng thì Unity dùng câu có sẵn |
 | HTTP 422 | Tên field C# và Python không khớp |
-| Lỗi 502 "JSON hỏng" | Thêm `AI_MAX_TOKENS=2048` vào `.env` |
+| Game giật khi bật backend | GPU đầy. Xem mục *Tuỳ chọn* |
 | Không thấy ô nhập | Ô này chỉ có ở scene `Restaurant_District1` |
 
-Gửi Claude dòng đỏ trong Console hoặc log trong cửa sổ uvicorn để được sửa giúp.
+Gửi Claude dòng đỏ trong Console hoặc log trong cửa sổ backend để được sửa giúp.
 
-## (Tuỳ chọn) Đổi sang Ollama / LM Studio: chỉ sửa `.env`
+## (Tuỳ chọn) Đổi cấu hình bằng file `.env`
 
-Thêm các dòng sau vào `GỐC\Backend\FastFoodAI\.env` (giữ nguyên dòng `GEMINI_API_KEY`).
-
-**Ollama** (chạy `ollama pull qwen2.5:7b` trước):
+Không có `.env` thì backend dùng mặc định. Muốn đổi thì tạo file `GỐC\Backend\FastFoodAI\.env` (file này **không** được đưa lên git), ghi dòng cần đổi:
 ```env
+# Đổi model (phải ollama pull trước). Ghi nhiều model cách dấu phẩy: model đầu lỗi thì dùng model sau
+AI_MODEL=gemma2:9b
+# Game giật vì GPU đầy -> không giữ model trong GPU (câu đầu tiên sau 5 phút không chat sẽ chậm hoặc lỗi)
+AI_KEEP_WARM=0
+# Ollama chạy ở máy khác / cổng khác
 AI_BASE_URL=http://localhost:11434/v1
-AI_MODEL=qwen2.5:7b
-AI_API_KEY=ollama
-AI_REASONING=
 ```
-**LM Studio:**
+**LM Studio** thay cho Ollama:
 ```env
 AI_BASE_URL=http://localhost:1234/v1
 AI_MODEL=tên-model-trong-LM-Studio
-AI_API_KEY=lmstudio
-AI_REASONING=
+AI_KEEP_WARM=0
 AI_FORCE_JSON=0
 ```
-Đổi xong thì tắt uvicorn (`Ctrl + C`) rồi chạy lại. Mở `/health` để kiểm tra đang dùng model nào.
+Đổi xong thì đóng cửa sổ backend rồi chạy lại. Mở `http://127.0.0.1:8011/health` để kiểm tra đang dùng model nào.
+
 
 ---
+---
 
-# SỬA LỖI 1: Gemini báo 503 (quá tải), Lan trả lời "AI chưa trả lời được"
+# PHỤ LỤC: Nhân viên bếp tự phụ nhau trong một đơn
 
-**Triệu chứng:** Lan trả lời bằng câu có sẵn, kèm dòng đỏ *(AI chưa trả lời được, dùng câu có sẵn)*. Unity Console có dòng:
-```
-[Staff AI] HTTP 502 ... {"detail":"AI trả về HTTP 503."}
-```
+**Trước đây:** một người Bếp nhận cả phiếu và tự làm hết burger → khoai → nước. Người Bếp thứ hai không còn phiếu thì đứng chờ, dù đơn kia còn khoai/nước chưa ai làm.
 
-**Nguyên nhân:** code không sai. Unity gửi tới backend được, backend gọi Google được, nhưng Google trả **503**, tức là model `gemini-3.5-flash` đang quá tải. Gọi thử thêm thì còn bị **429**, tức là tài khoản miễn phí hết lượt. Trong khi đó, `gemini-3.5-flash-lite` vẫn trả lời bình thường.
+**Bây giờ:** người Bếp rảnh (không còn phiếu nào để nhận) sẽ **tự phụ làm nước hoặc khoai** cho phiếu người khác đang nấu, rồi tự bưng ra đúng mâm. Không cần ra lệnh. Trên đầu người phụ hiện câu kiểu *"Em phụ Phong làm nước mâm 1"*.
 
-**Cách sửa:** chỉ sửa `server.py`, Unity không cần đổi gì.
-1. Cho phép ghi **nhiều model**. Model đầu lỗi 503 hoặc 429 thì tự thử model sau.
-2. Dùng `flash-lite` trước: nhanh hơn và ít bị quá tải hơn.
-3. Tắt chế độ tự thử lại của thư viện `openai`. Mặc định nó thử lại 2 lần với cùng model, nên mất khoảng 14 giây mới báo lỗi, gần chạm mốc 25 giây mà Unity chịu chờ.
+Chỉ sửa 1 file: `GỐC\Assets\_Game\Scripts\Management\StaffMember.cs` (5 chỗ).
 
-### Thay đổi 1: Danh sách model (Ctrl+F: `AI_MODEL = os.getenv`)
-
-**CŨ**
-```python
-AI_MODEL = os.getenv("AI_MODEL", "gemini-3.5-flash")
-```
-**MỚI**
-```python
-# Có thể ghi nhiều model, cách nhau dấu phẩy: model đầu bị quá tải (503) / hết lượt (429) -> thử model sau
-AI_MODELS = [m.strip() for m in os.getenv("AI_MODEL", "gemini-3.5-flash-lite,gemini-3.5-flash").split(",") if m.strip()]
-AI_MODEL = AI_MODELS[0]
-```
-**Vì sao:** `"a,b".split(",")` cho ra danh sách `["a", "b"]`. Biến `AI_MODEL` vẫn giữ lại, bằng model đầu tiên, để `/health` và dòng `print` dùng như cũ. Trong `.env` cũng có thể ghi `AI_MODEL=gemini-3.5-flash-lite,gemini-3.5-flash`.
-
-### Thay đổi 2: Client không tự thử lại (Ctrl+F: `client = AsyncOpenAI`)
-
-**CŨ**
-```python
-client = AsyncOpenAI(base_url=AI_BASE_URL, api_key=AI_API_KEY, timeout=20)
-app = FastAPI(title="FastFood AI")
-print(f"[AI] {AI_MODEL} @ {AI_BASE_URL}", flush=True)
-```
-**MỚI**
-```python
-# max_retries=0: tự thử lại thì chậm (SDK mặc định thử lại 2 lần) -> để vòng lặp bên dưới đổi model luôn
-client = AsyncOpenAI(base_url=AI_BASE_URL, api_key=AI_API_KEY, timeout=15, max_retries=0)
-app = FastAPI(title="FastFood AI")
-print(f"[AI] {', '.join(AI_MODELS)} @ {AI_BASE_URL}", flush=True)
-RETRY_STATUS = {429, 500, 502, 503, 504}  # lỗi phía nhà cung cấp -> đáng thử model khác
-```
-**Vì sao:** khi một model đang quá tải, gọi lại chính model đó thường vẫn lỗi. Chuyển ngay sang model khác thì nhanh hơn. `RETRY_STATUS` là các mã lỗi do phía Google; lỗi kiểu sai API key (401) thì đổi model cũng không có tác dụng.
-
-### Thay đổi 3: Bỏ `model=` khỏi `kwargs` (trong hàm `chat`)
-
-**CŨ**
-```python
-    kwargs = dict(
-        model=AI_MODEL,
-        messages=[
-```
-**MỚI**
-```python
-    kwargs = dict(
-        messages=[
-```
-**Vì sao:** từ giờ model được truyền riêng ở từng lần thử, trong vòng lặp bên dưới.
-
-### Thay đổi 4: Vòng lặp thử từng model (Ctrl+F: `response = await client`)
-
-**CŨ**
-```python
-    try:
-        response = await client.chat.completions.create(**kwargs)
-    except RateLimitError:
-        raise HTTPException(429, "AI đang bị giới hạn lượt gọi, thử lại sau ít giây.")
-    except APIStatusError as error:
-        print(f"[AI] HTTP {error.status_code}: {error.message}", flush=True)
-        raise HTTPException(502, f"AI trả về HTTP {error.status_code}.")
-    except APIConnectionError as error:
-        print(f"[AI] Không kết nối được: {error}", flush=True)
-        raise HTTPException(503, "Backend chưa kết nối được tới AI.")
-
-    raw = response.choices[0].message.content or ""
-    print(f"[AI] {data.employee} <- {data.message!r}\n[AI] -> {raw}", flush=True)
-```
-**MỚI**
-```python
-    response, last_error = None, None
-    for model in AI_MODELS:  # thử lần lượt từng model cho tới khi có 1 cái trả lời
-        try:
-            response = await client.chat.completions.create(model=model, **kwargs)
-            break
-        except APIStatusError as error:  # RateLimitError (429) cũng là APIStatusError
-            print(f"[AI] {model}: HTTP {error.status_code}", flush=True)
-            last_error = error
-            if error.status_code not in RETRY_STATUS:
-                break  # lỗi khác (sai key, sai tên model...) -> đổi model cũng vô ích
-        except APIConnectionError as error:  # gồm cả hết thời gian chờ (timeout)
-            print(f"[AI] {model}: không kết nối được ({error})", flush=True)
-            last_error = error
-
-    if response is None:
-        if isinstance(last_error, RateLimitError):
-            raise HTTPException(429, "AI đang bị giới hạn lượt gọi, thử lại sau ít giây.")
-        if isinstance(last_error, APIStatusError):
-            raise HTTPException(502, f"AI trả về HTTP {last_error.status_code}.")
-        raise HTTPException(503, "Backend chưa kết nối được tới AI.")
-
-    raw = response.choices[0].message.content or ""
-    print(f"[AI] {response.model} | {data.employee} <- {data.message!r}\n[AI] -> {raw}", flush=True)
-```
-**Vì sao:**
-- `break` ở nhánh thành công: có câu trả lời rồi thì thoát vòng lặp, không gọi thêm.
-- `RateLimitError` là một loại con của `APIStatusError`, nên chỉ cần một `except` cho cả hai. Sau đó dùng `isinstance` để vẫn báo đúng mã 429 về Unity.
-- Nếu thử hết các model mà vẫn lỗi (`response is None`), backend báo lỗi như trước, và Unity dùng câu có sẵn.
-- Dòng `print` in thêm `response.model`, để nhìn cửa sổ uvicorn là biết lần đó model nào đã trả lời.
-
-### Thay đổi 5: `/health` in cả danh sách
-```python
-    return {"status": "ok", "model": AI_MODEL, "models": AI_MODELS, "base_url": AI_BASE_URL}
-```
-
-**Kết quả test sau khi sửa** (gọi thẳng `/chat`):
-
-| Câu | AI trả về | Thời gian |
+| Chỗ | Ctrl+F | Làm gì |
 |---|---|---|
-| Quán đang sao rồi em? | "Dạ quán mình đang có 2 phiếu bếp và 3 khách chờ…", không có lệnh | ~1 s |
-| em qua đứng quầy order đi | `set_role` → `Order` | ~1,5 s |
-| nướng thịt đi em | `assign_job` → `CookMeat` | ~0,8 s |
+| 1 | `public bool sideSucceeded;` | Thêm 2 biến `makingFor`, `makingKind`: đang làm món gì cho phiếu nào |
+| 2 | `ClaimKitchen(this,out currentTicket` | Không nhận được phiếu → gọi `TryHelp()` để đi phụ |
+| 3 | `foreach(var kind in new[]{MealKind.Fries,MealKind.Drink})` trong `Kitchen()` | Người giữ phiếu **bỏ qua món đã có người phụ làm**, làm xong phần mình thì chờ người phụ giao xong rồi mới trả phiếu |
+| 4 | (ngay dưới `Kitchen()`) | Thêm 3 hàm `OthersMaking`, `TryHelp`, `Help` |
+| 5 | `FinishKitchen` và `CancelWork` | Xóa `makingFor` khi xong hoặc bị đổi việc, để không ai chờ mãi |
 
-Nếu chạy uvicorn có `--reload` thì server tự nạp lại sau khi lưu file. Nếu không, `Ctrl + C` rồi chạy lại.
+**Không làm trùng món:** mỗi người ghi `makingFor` = phiếu đang làm và `makingKind` = khoai hoặc nước. Trước khi làm, ai cũng kiểm tra `OthersMaking`: có người đang làm món này cho phiếu này rồi thì bỏ qua. Máy khoai/nước vẫn dùng `owner` như cũ nên 2 người không giành một máy.
+
+**Người phụ làm hỏng** (hết nguyên liệu, kẹt đường…): người giữ phiếu chạy thêm vòng 2 và tự làm nốt món còn thiếu.
+
+**Người phụ chỉ đi khi chắc làm được:** đủ nguyên liệu và máy đang trống. Người phụ ưu tiên **nước**, vì người giữ phiếu làm khoai trước.
+
+### Chỗ 1: thêm biến
+```csharp
+        public bool sideSucceeded;
+        // Đang làm khoai / nước cho phiếu nào (người giữ phiếu hoặc người phụ) -> để 2 người không làm trùng một món
+        public OrderTicket makingFor;
+        public MealKind makingKind;
+```
+
+### Chỗ 2: trong `Update()`
+```csharp
+            {if(tasks.ClaimKitchen(this,out currentTicket,out currentLane)){BeginJob(Kitchen());return;}if(TryHelp())return;}
+```
+
+### Chỗ 3: cuối hàm `Kitchen()` (thay vòng `foreach` cũ)
+Cũ:
+```csharp
+            if(MealService.Current)
+            foreach(var kind in new[]{MealKind.Fries,MealKind.Drink})
+            {if(!currentTicket||!currentTicket.customer){FinishKitchen(true);yield break;}if(currentTicket.customer.order.Wants(kind)&&!MealService.Current.Has(currentTicket.slot,kind)){yield return MealService.Current.Prepare(this,currentTicket,kind);if(!sideSucceeded){MealService.Current.CancelSide(this);FinishKitchen(false);yield break;}}}
+```
+Mới:
+```csharp
+            if(MealService.Current)
+            for(int pass=0;pass<2;pass++) // vòng 2: người phụ làm hỏng thì tự làm nốt
+            {
+                foreach(var kind in new[]{MealKind.Fries,MealKind.Drink})
+                {
+                    if(!currentTicket||!currentTicket.customer){FinishKitchen(true);yield break;}
+                    if(!currentTicket.customer.order.Wants(kind)||MealService.Current.Has(currentTicket.slot,kind)||OthersMaking(currentTicket,kind))continue; // đã có, hoặc đang có người phụ làm
+                    makingFor=currentTicket;makingKind=kind;
+                    yield return MealService.Current.Prepare(this,currentTicket,kind);
+                    makingFor=null;makingKind=MealKind.None;
+                    if(!sideSucceeded){MealService.Current.CancelSide(this);FinishKitchen(false);yield break;}
+                }
+                while(currentTicket&&OthersMaking(currentTicket,MealKind.None)){activity="Chờ người phụ làm xong món";yield return Ready();yield return null;}
+            }
+```
+
+### Chỗ 4: 3 hàm mới (dán ngay trên `void FinishKitchen(bool success)`)
+```csharp
+        // ================= PHỤ BẾP: người bếp rảnh làm khoai / nước cho phiếu người khác đang nấu =================
+        bool OthersMaking(OrderTicket ticket,MealKind kind)=>tasks.staff.Any(s=>s&&s!=this&&s.makingFor==ticket&&(kind==MealKind.None||s.makingKind==kind));
+        bool TryHelp()
+        {
+            var meals=MealService.Current;if(!meals)return false;
+            var stations=FindObjectsByType<SideDishStation>(FindObjectsSortMode.None);
+            foreach(var ticket in tasks.tickets.Where(t=>t&&t.state==TicketState.Cooking&&t.owner&&t.owner!=this&&t.customer&&!t.customer.leaving).OrderBy(t=>t.number))
+                foreach(var kind in new[]{MealKind.Drink,MealKind.Fries}) // người giữ phiếu làm khoai trước -> người phụ ưu tiên nước
+                {
+                    if(!ticket.customer.order.Wants(kind)||meals.Has(ticket.slot,kind)||OthersMaking(ticket,kind))continue;
+                    if(!meals.HasIngredients(kind)||!stations.Any(s=>s.kind==kind&&!s.owner))continue; // thiếu hàng / máy bận -> khỏi phụ
+                    makingFor=ticket;makingKind=kind;BeginJob(Help());return true;
+                }
+            return false;
+        }
+        IEnumerator Help()
+        {
+            var ticket=makingFor;var kind=makingKind;int slot=ticket.slot;string what=kind==MealKind.Fries?"khoai":"nước";
+            worker.Say("Em phụ "+(ticket.owner?ticket.owner.displayName:"bếp")+" làm "+what+" mâm "+(slot+1));
+            yield return MealService.Current.Prepare(this,ticket,kind);
+            bool ok=sideSucceeded;if(!ok)MealService.Current.CancelSide(this);
+            makingFor=null;makingKind=MealKind.None;routine=null;retry=Time.time+(ok?1:3);
+            activity=ok?"Đã phụ giao "+what+" mâm "+(slot+1)+", chờ việc tiếp":"Chưa phụ được "+what+", sẽ thử lại";
+        }
+```
+
+### Chỗ 5: xóa dấu khi xong việc
+Trong `FinishKitchen` và `CancelWork`, ngay sau dòng `currentTicket=null;currentLane=null;...`, thêm:
+```csharp
+            makingFor=null;makingKind=MealKind.None;
+```
+
+### Chạy thử
+1. Xếp **2 người Bếp** và **1 người Order**, mở quán (**O**).
+2. Chờ khách gọi combo (*Burger + khoai + nước*). Một người nhận phiếu đi làm burger.
+3. Người Bếp còn lại phải tự ra máy nước, nói *"Em phụ … làm nước mâm …"*, rồi bưng nước ra đúng mâm. Người giữ phiếu chỉ làm burger và khoai.
+4. Đơn giao đủ 3 món, khách trả tiền. Không có ly nước thứ hai bị làm thừa.
+
+Kết quả lúc test: Phong giữ phiếu #30 (mâm 1) làm burger + khoai, Lan tự phụ làm nước. Khách trả $72, Console không có lỗi.
