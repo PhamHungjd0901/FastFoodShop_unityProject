@@ -117,8 +117,8 @@ namespace FastFoodPrototype.Editor
             Check(!build.menu.IsOpen && build.IsHolding && build.HeldMaterial == brick, "bấm vật liệu trong bảng để cầm và đóng bảng");
             Check(!day.burger.carry.HandsFree, "đang cầm vật liệu xây thì tay không trống");
             player.LockCursor(); yield return .2f;
-            Keys(Key.Tab); yield return .15f; Keys(); yield return .15f;
-            Check(day.hud.modes.IsBuildMode, "Tab riêng vẫn là camera tổng quan"); day.hud.modes.SetBuildMode(false); player.enabled = false; yield return .2f;
+            Keys(Key.F3); yield return .15f; Keys(); yield return .15f;
+            Check(day.hud.modes.IsBuildMode, "F3 đổi sang camera tổng quan"); day.hud.modes.SetBuildMode(false); player.enabled = false; yield return .2f;
 
             var plot = catalog.plots.First(p => p.id == "east-yard"); var feet = new Vector3(11.25f, .15f, 18.4f);
             Aim(day, feet, new Vector3(11.25f, day.placement.floorHeight, 21f)); yield return .1f;

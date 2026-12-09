@@ -16,6 +16,7 @@ namespace FastFoodPrototype
             if(!GetComponent<CookingPlayerAction>())gameObject.AddComponent<CookingPlayerAction>();
             if(!GetComponent<PlayerInventory>())gameObject.AddComponent<PlayerInventory>();
             if(!GetComponent<PlayerCarryPose>())gameObject.AddComponent<PlayerCarryPose>();
+            if(!GetComponent<DroppedItemProximityUI>())gameObject.AddComponent<DroppedItemProximityUI>();
         }
         private void OnDisable() => Target = null;
 

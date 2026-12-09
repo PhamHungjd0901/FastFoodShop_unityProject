@@ -21,7 +21,7 @@ namespace FastFoodPrototype
                 var equipment=Instantiate(unit,position,Quaternion.identity);equipment.name=product.title;ShopDay.Current.saves.Register(equipment.gameObject,package.productIndex);
                 var slot=FindObjectsByType<StockSlot>(FindObjectsSortMode.None).FirstOrDefault(s=>s.item==package.stock);if(slot){slot.item=null;slot.reserved=false;}
                 package.gameObject.SetActive(false);Destroy(package.gameObject);ShopDay.Current.customers.InvalidateNavigation();Physics.SyncTransforms();
-                ShopDay.Current.hud.Notify("Đã mở "+product.title+" tại ô thiết bị trong kho. Giữ F 2 giây để dời.");return true;
+                ShopDay.Current.hud.Notify("Đã mở "+product.title+" tại ô thiết bị trong kho. Giữ "+GameBindings.Label(GameAction.ContextAction)+" 2 giây để dời.");return true;
             }
             ShopDay.Current.hud.Notify("Ô thiết bị trong kho đang đầy. Dời đồ ra rồi đặt lại thùng vào kho để mở.");return false;
         }

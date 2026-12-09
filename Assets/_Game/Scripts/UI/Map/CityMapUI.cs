@@ -3,6 +3,7 @@ using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.InputSystem;
 
 namespace FastFoodPrototype
 {
@@ -34,13 +35,19 @@ namespace FastFoodPrototype
         Rect world; Vector3 shopPoint, shopDoor;
         Camera mapCamera; RenderTexture mapTexture;
         TMP_FontAsset font; Sprite disc, triangle;
-        RectTransform canvasRect, mapArea, mapRoute, mapPlayer, mapShop, mapTarget, miniArea, miniRoute, miniPlayer, miniShop, miniTarget, waypoint, waypointArrow;
+        RectTransform canvasRect, mapArea, mapRoute, mapPlayer, mapShop, mapTarget, mapWaypoint, miniArea, miniRoute, miniPlayer, miniShop, miniTarget, waypoint, waypointArrow;
         RawImage mapImage, miniImage;
         GameObject mapPanel, miniPanel;
         TMP_Text mapInfo, miniInfo, waypointText, mapTargetLabel;
         readonly List<Image> mapSegments = new List<Image>(), miniSegments = new List<Image>();
         List<Vector3> route = new List<Vector3>();
         float routeLength, nextRouteAt;
+        bool hasUserWaypoint;
+        Vector3 userWaypoint;
+        FPSController fps;
+        bool previousControl;
+        CursorLockMode previousLock;
+        bool previousCursorVisible;
         LineRenderer groundLine;
 
         void Awake() { Current = this; day = GetComponent<ShopDay>(); }
@@ -53,7 +60,7 @@ namespace FastFoodPrototype
         void Start()
         {
             if (!day) day = ShopDay.Current;
-            var controller = FindFirstObjectByType<FPSController>(); player = controller ? controller.transform : null;
+            var controller = FindFirstObjectByType<FPSController>(); fps = controller; player = controller ? controller.transform : null;
             third = player ? player.GetComponent<IUHThirdPerson>() : null;
             float[] X = TownGrid.RoadX, Z = TownGrid.RoadZ;
             world = Rect.MinMaxRect(X.Min() - 14, Z.Min() - 14, X.Max() + 14, Z.Max() + 14);
@@ -77,18 +84,30 @@ namespace FastFoodPrototype
             if (!blocked && GameBindings.Pressed(GameAction.Map)) SetOpen(!IsOpen);
             else if (IsOpen && (blocked || GameBindings.Pressed(GameAction.Cancel))) SetOpen(false);
 
+            if (IsOpen && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame &&
+                RectTransformUtility.RectangleContainsScreenPoint(mapArea, Mouse.current.position.ReadValue(), null) &&
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(mapArea, Mouse.current.position.ReadValue(), null, out var local))
+            {
+                var rect = mapArea.rect;
+                userWaypoint = new Vector3(world.xMin + (local.x - rect.xMin) / rect.width * world.width, 0,
+                    world.yMin + (local.y - rect.yMin) / rect.height * world.height);
+                hasUserWaypoint = true;
+            }
+
             var orders = HomeDelivery.Current;
             bool active = orders && orders.HasOrder;
-            if (active && Time.time >= nextRouteAt)
+            bool guided = hasUserWaypoint || active;
+            Vector3 destination = hasUserWaypoint ? userWaypoint : active ? orders.Target : Vector3.zero;
+            if (guided && Time.time >= nextRouteAt)
             {
                 nextRouteAt = Time.time + routeRefreshSeconds;
-                route = FindRoute(player.position, orders.Target); routeLength = TownRoute.Length(route);
+                route = FindRoute(player.position, destination); routeLength = TownRoute.Length(route);
             }
-            if (!active) { route.Clear(); routeLength = 0; }
+            if (!guided) { route.Clear(); routeLength = 0; }
 
             miniPanel.SetActive(!blocked && !IsOpen);
-            UpdateGroundLine(active && !blocked);
-            UpdateWaypoint(active && !blocked && !IsOpen);
+            UpdateGroundLine(guided && !blocked && !hasUserWaypoint);
+            UpdateWaypoint(guided && !blocked && !IsOpen);
             if (miniPanel.activeSelf) UpdateMinimap();
             if (IsOpen) UpdateBigMap();
         }
@@ -96,7 +115,18 @@ namespace FastFoodPrototype
         public void SetOpen(bool open)
         {
             if (open == IsOpen) return;
-            if (open) RenderMap();
+            if (open)
+            {
+                RenderMap();
+                previousLock = Cursor.lockState; previousCursorVisible = Cursor.visible;
+                if (fps) { previousControl = fps.CanControl; fps.CanControl = false; }
+                Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
+            }
+            else
+            {
+                if (fps) fps.CanControl = previousControl;
+                Cursor.lockState = previousLock; Cursor.visible = previousCursorVisible;
+            }
             mapPanel.SetActive(open);
         }
 
@@ -214,7 +244,7 @@ namespace FastFoodPrototype
             var orders = HomeDelivery.Current; bool active = orders && orders.HasOrder;
             miniTarget.gameObject.SetActive(active);
             if (active) miniTarget.anchoredPosition = ClampToBox(Mini(orders.Target), half - 9);
-            DrawRoute(miniRoute, miniSegments, active ? route.Select(Mini).ToList() : null, 4);
+            DrawRoute(miniRoute, miniSegments, (hasUserWaypoint || active) ? route.Select(Mini).ToList() : null, 4);
             miniInfo.text = OrderSummary(orders, false);
         }
 
@@ -227,10 +257,14 @@ namespace FastFoodPrototype
             var orders = HomeDelivery.Current; bool active = orders && orders.HasOrder;
             mapTarget.gameObject.SetActive(active);
             if (active) { mapTarget.anchoredPosition = Map(orders.Target); mapTargetLabel.text = TargetLabel(orders); }
-            DrawRoute(mapRoute, mapSegments, active ? route.Select(Map).ToList() : null, 5);
+            mapWaypoint.gameObject.SetActive(hasUserWaypoint);
+            if (hasUserWaypoint) mapWaypoint.anchoredPosition = Map(userWaypoint);
+            DrawRoute(mapRoute, mapSegments, (hasUserWaypoint || active) ? route.Select(Map).ToList() : null, 5);
             mapInfo.text = "<size=26><b>BẢN ĐỒ QUẬN 1</b></size>\n\n" + OrderSummary(orders, true) +
                 "\n\n<color=#55ff80>▲</color> Bạn (hướng nhìn)\n<color=#4099ff>●</color> Quán của bạn\n<color=#ff9420>●</color> Nơi cần tới\n<color=#ffb830>—</color> Đường đi gợi ý (bám theo phố)" +
-                $"\n\nĐơn giao tận nơi đã hoàn thành:{(orders ? orders.Completed : 0)}\n\n<color=#9aa>{GameBindings.Label(GameAction.Map)} hoặc {GameBindings.Label(GameAction.Cancel)} để đóng</color>";
+                $"\n\nĐơn giao tận nơi đã hoàn thành:{(orders ? orders.Completed : 0)}"+
+                (hasUserWaypoint ? "\n\n<color=#e6a0df>● Điểm đường đi tùy chọn</color>" : "\n\nNhấp lên bản đồ để đặt điểm đường đi")+
+                $"\n\n<color=#9aa>{GameBindings.Label(GameAction.Map)} hoặc {GameBindings.Label(GameAction.Cancel)} để đóng</color>";
         }
 
         void UpdateWaypoint(bool show)
@@ -238,7 +272,8 @@ namespace FastFoodPrototype
             var cam = ViewCamera; var orders = HomeDelivery.Current;
             waypoint.gameObject.SetActive(show && cam);
             if (!waypoint.gameObject.activeSelf) return;
-            var screen = cam.WorldToScreenPoint(orders.Target + Vector3.up * 2.2f);
+            var target = hasUserWaypoint ? userWaypoint : orders.Target;
+            var screen = cam.WorldToScreenPoint(target + Vector3.up * 2.2f);
             var middle = new Vector2(Screen.width, Screen.height) / 2; var dir = (Vector2)screen - middle;
             bool behind = screen.z < 0;
             // Đích ở sau lưng: đặt mũi tên ở mép dưới màn hình, lệch về phía đích.
@@ -255,7 +290,7 @@ namespace FastFoodPrototype
             waypoint.anchoredPosition = local;
             waypointArrow.gameObject.SetActive(outside);
             if (outside) waypointArrow.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg - 90);
-            waypointText.text = $"{TargetLabel(orders)}\n<b>{Distance}</b>";
+            waypointText.text = $"{(hasUserWaypoint ? "Điểm đã chọn" : TargetLabel(orders))}\n<b>{Distance}</b>";
         }
 
         static Vector2 ClampToBox(Vector2 p, float half)
@@ -324,6 +359,7 @@ namespace FastFoodPrototype
             mapTarget = Icon(mapArea, disc, Orange, 24);
             mapTargetLabel = Text(MakeRect("Chữ", mapTarget, Vector2.one * .5f, new Vector2(240, 30)), "", 16, TextAlignmentOptions.Center); mapTargetLabel.rectTransform.anchoredPosition = new Vector2(0, -24); Outline(mapTargetLabel);
             mapPlayer = Icon(mapArea, triangle, PlayerColor, 26);
+            mapWaypoint = Icon(mapArea, disc, new Color(.95f, .2f, .85f), 20);
             var side = MakeRect("Chú thích", panel, Vector2.one * .5f, new Vector2(sideWidth, height)); side.anchoredPosition = new Vector2(total / 2 - sideWidth / 2, 0);
             side.gameObject.AddComponent<Image>().color = new Color(.05f, .07f, .1f, 1);
             var sideText = MakeRect("Chữ", side, Vector2.one * .5f, new Vector2(sideWidth - 30, height - 40));

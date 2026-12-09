@@ -34,25 +34,21 @@ namespace FastFoodPrototype
                 UnlockCursor();
                 return;
             }
-            if (Cursor.lockState != CursorLockMode.Locked)
+            bool cursorLocked = Cursor.lockState == CursorLockMode.Locked;
+            if (!cursorLocked && GameBindings.Pressed(GameAction.Primary))
             {
-                if (GameBindings.Pressed(GameAction.Primary)) LockCursor();
-                return;
+                LockCursor();
+                cursorLocked = true;
             }
-            if (ignoreLookFrames > 0) ignoreLookFrames--;
-            else if (mouse != null)
+            if (cursorLocked && ignoreLookFrames > 0) ignoreLookFrames--;
+            else if (cursorLocked && mouse != null)
             {
                 Vector2 delta = mouse.delta.ReadValue() * mouseSensitivity;
                 transform.Rotate(Vector3.up, delta.x);
                 pitch = Mathf.Clamp(pitch - delta.y, -80f, 80f);
                 cameraTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
             }
-            Vector2 input = Vector2.zero;
-            if (keyboard != null)
-            {
-                input.x = (GameBindings.Held(GameAction.Right) ? 1 : 0) - (GameBindings.Held(GameAction.Left) ? 1 : 0);
-                input.y = (GameBindings.Held(GameAction.Forward) ? 1 : 0) - (GameBindings.Held(GameAction.Backward) ? 1 : 0);
-            }
+            Vector2 input = GameBindings.Movement;
             Vector3 direction = transform.right * input.x + transform.forward * input.y;
             float speed = moveSpeed;
             if (thirdPerson) thirdPerson.TickMovement(input, keyboard, ref direction, ref speed);

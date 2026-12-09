@@ -10,7 +10,7 @@ namespace FastFoodPrototype
         public bool IsActive {get;private set;}
         public float Progress => hold/2;
         public DemolitionPart Target {get;private set;}
-        public string Hint => !IsActive ? "" : Target ? $"THÁO DỠ · {Target.title}\nGiữ F 2 giây · Z hoàn tác · X thoát" : "THÁO DỠ · Nhìn mảng tường / đồ có thể tháo\nGiữ F 2 giây · Z hoàn tác · X thoát";
+        public string Hint => !IsActive ? "" : Target ? $"THÁO DỠ · {Target.title}\nGiữ {GameBindings.Label(GameAction.ContextAction)} 2 giây · Z hoàn tác · X thoát" : "THÁO DỠ · Nhìn mảng tường / đồ có thể tháo\nGiữ "+GameBindings.Label(GameAction.ContextAction)+" 2 giây · Z hoàn tác · X thoát";
         float hold; readonly Stack<(DemolitionPart part,Bounds bounds,HashSet<Collider> originalJoints)> undo=new Stack<(DemolitionPart,Bounds,HashSet<Collider>)>();
         static Vector3 Half(Bounds bounds) => Vector3.Max(bounds.extents-new Vector3(.03f,.15f,.03f),Vector3.one*.025f);
         void Update()

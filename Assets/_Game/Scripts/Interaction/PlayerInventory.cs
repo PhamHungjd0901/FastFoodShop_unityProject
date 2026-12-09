@@ -21,13 +21,45 @@ namespace FastFoodPrototype
         void Awake(){Current=this;carry=GetComponent<KitchenCarry>();player=GetComponent<FPSController>();}
         void Update()
         {
-            if(ControlsMenu.IsOpen||CityDialogueUI.IsOpen||IngredientStockUI.BlocksGameplay||BicycleRide.Active||StaffTaskUI.IsModal)return; // đang gõ chat: I/B là chữ, không phải phím tắt
+            if(ControlsMenu.IsOpen||CityDialogueUI.IsOpen||IngredientStockUI.BlocksGameplay||BicycleRide.Active||StaffTaskUI.IsModal)return;
             var binding=GameBindings.Snapshot()[GameAction.Inventory];
             if(binding.Pressed(false)){if(open)Close();else Open();return;}
-            if(open){if(Keyboard.current!=null&&Keyboard.current.escapeKey.wasPressedThisFrame)Close();return;}
+            if(open)
+            {
+                if(Keyboard.current!=null&&Keyboard.current.escapeKey.wasPressedThisFrame)Close();
+                else if(GameBindings.Pressed(GameAction.StowItem))Stow();
+                return;
+            }
             if(GameBindings.Pressed(GameAction.StowItem))Stow();
         }
         public bool Contains(StockItem item)=>items.Contains(item);
+        public bool TryStoreDropped(DroppedItem dropped)
+        {
+            if(!dropped||!dropped.enabled||!dropped.gameObject.activeInHierarchy)return false;
+            if(!dropped.stock&&dropped.meal==MealKind.None)return false;
+            if(Count>=capacity){Tell("Túi đồ đã đầy ("+capacity+" ô).");return false;}
+            if(dropped.stock)
+            {
+                var stock=dropped.stock;
+                if(items.Contains(stock))return false;
+                Store(stock);
+                Destroy(dropped);
+                Tell("Đã nhặt "+stock.displayName+" và cất vào túi.");
+                return true;
+            }
+            if(dropped.meal==MealKind.None)return false;
+            var name=dropped.meal==MealKind.Burger?"burger":dropped.meal==MealKind.Fries?"khoai chiên":"nước uống";
+            meals.Add(new InventoryMeal{kind=dropped.meal,cost=dropped.mealCost});
+            dropped.gameObject.SetActive(false);
+            Destroy(dropped.gameObject);
+            Tell("Đã nhặt "+name+" và cất vào túi.");
+            return true;
+        }
+        void Tell(string message)
+        {
+            if(carry)carry.Tell(message);
+            else if(ShopDay.Current&&ShopDay.Current.hud)ShopDay.Current.hud.Notify(message);
+        }
         public bool Stow()
         {
             if(Count>=capacity){carry.Tell("Túi đồ đã đầy ("+capacity+" ô).");return false;}

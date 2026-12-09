@@ -107,7 +107,7 @@ namespace FastFoodPrototype
                 else { var item = Instantiate(product.ingredient); item.name = product.title; if(ShopDay.Current)ShopDay.Current.saves.Register(item.gameObject,index); reservedFood[food++].Put(item); }
                 DeliveredItems++;
             }
-            CompletedDeliveries++; Status = $"Đã giao {manifest.Count} món tại sân sau"; shop.hud.Notify(Status + (boxedTrip?". E lấy thùng rồi đặt vào ô kho để mở.":". E lấy nguyên liệu; giữ F để mang thiết bị vào quán.")); manifest.Clear();
+            CompletedDeliveries++; Status = $"Đã giao {manifest.Count} món tại sân sau"; shop.hud.Notify(Status + (boxedTrip?". E lấy thùng rồi đặt vào ô kho để mở.":". E lấy nguyên liệu; giữ "+GameBindings.Label(GameAction.ContextAction)+" để mang thiết bị vào quán.")); manifest.Clear();
         }
     }
 }
