@@ -66,8 +66,8 @@ namespace FastFoodPrototype.Editor
             day.customers.EndService();day.shop.SetOpen(false);town.Clear();
             day.day=2;day.shop.SetOpen(true);city.BeginDay(2);
             yield return Until(()=>city.IsDisrupting,35,"Punk arrives inside the shop on day 2");
-            Check(CanTarget(city.punk),"Player can target Punk with the real E interaction");city.punk.Interact();Check(CityDialogueUI.IsOpen,"Punk E interaction opens the choice dialogue");CityDialogueUI.Current.Close();
-            Check(!city.WitnessThreat()&&!city.data.arrested,"Cannot arrest Punk without a police plan");
+            Check(CanTarget(city.punk),"Player can target Punk with the real E interaction");city.punk.Interact();Check(NpcChatUI.IsOpen,"Nhấn E mở hội thoại AI của Punk");NpcChatUI.Current.Close();
+            Check(!city.WitnessThreat()&&!city.data.arrested,"Không bắt được Punk khi chưa có cảnh sát chứng kiến");
             int beforeMoney=day.shop.Money;Check(city.AcceptProtection(),"Player can accept the protection offer");Check(day.shop.Money==beforeMoney-200&&city.data.lastPaidDay==2,"Protection offer charges exactly $200 today");
             city.AcceptProtection();Check(day.shop.Money==beforeMoney-200,"Repeated interaction cannot charge today's fee twice");yield return Until(()=>city.data.visit==PunkVisitState.Absent,30,"Paid Punk leaves peacefully");
             beforeMoney=day.shop.Money;day.day=3;city.BeginDay(3);city.BeginDay(3);Check(day.shop.Money==beforeMoney-200,"Protection charges once on the next day, including non-visit days");
@@ -75,23 +75,24 @@ namespace FastFoodPrototype.Editor
             Check(city.data.protection&&city.data.lastPaidDay==3,"Protection agreement and paid-day ledger persist");
             city.RefuseProtection();day.day=4;day.shop.SetOpen(true);city.BeginDay(4);
             yield return Until(()=>city.IsDisrupting,35,"Punk returns on day 4 after protection is refused");
-            beforeMoney=day.shop.Money;int damage=city.data.vandalismCount;city.Vandalize();Check(city.data.vandalismCount==damage+1&&day.shop.Money<beforeMoney&&rep.Cleanliness<1,"Punk disruption causes real monetary damage and dirt");yield return new WaitForSeconds(.6f);Capture(city.punk.gameObject,"Punk_Disruption");
+            city.enabled=false;city.crew.enabled=false;city.RefuseProtection(true);beforeMoney=day.shop.Money;int damage=city.data.vandalismCount;city.actions.Smash();yield return Until(()=>city.data.vandalismCount>damage,40,"Punk thực sự đi tới và phá đồ");Check(day.shop.Money==beforeMoney,"Phá đồ tạo hư hỏng, không tự trừ tiền");city.actions.Cancel();Capture(city.punk.gameObject,"Punk_Disruption");
             Check(city.ContactPolice(),"Player can contact police about the refused extortion");
             yield return Until(()=>day.police.State==PoliceState.Responding,90,"Police drive to the restaurant and come inside");
+            city.punk.motor.Place(city.blockade.Gate+Vector3.back*1.1f);day.police.motor.Place(city.blockade.Gate+new Vector3(-1.5f,0,-1.3f));Physics.SyncTransforms();
             Check(CanTarget(day.police.officer.GetComponent<PoliceCaseInteraction>()),"Player can target arriving officer with the real E interaction");
-            Check(!city.WitnessThreat()&&!city.data.arrested,"Calling police alone is insufficient for arrest");
-            MovePlayer(day.police.officer.transform.position+Vector3.right);Check(city.PlanSting()&&city.data.planned,"Player talks to nearby officer and agrees the sting plan");
-            var officerPosition=day.police.officer.transform.position;day.police.officer.transform.position+=Vector3.right*100;Check(!city.WitnessThreat()&&!city.data.arrested,"Plan alone cannot arrest while police are out of witnessing range");day.police.motor.Place(officerPosition);
+            MovePlayer(city.punk.transform.position+Vector3.right*20);Check(!city.WitnessThreat()&&!city.data.arrested,"Cần có mặt khi cảnh sát chứng kiến");
+            MovePlayer(day.police.officer.transform.position+Vector3.right);Check(city.data.policeReported&&!city.data.planned,"Đã trình báo, không cần lập kế hoạch");
+            var officerPosition=day.police.officer.transform.position;day.police.officer.transform.position+=Vector3.right*100;Check(!city.WitnessThreat()&&!city.data.arrested,"Không bắt được khi cảnh sát ở ngoài tầm chứng kiến");day.police.motor.Place(officerPosition);
             var wall=GameObject.CreatePrimitive(PrimitiveType.Cube);wall.name="Sting test witness obstruction";wall.transform.position=(officerPosition+city.punk.transform.position)*.5f+Vector3.up*1.4f;wall.transform.localScale=new Vector3(.7f,2,.7f);Physics.SyncTransforms();Check(!city.WitnessThreat()&&!city.data.arrested,"Cannot obtain a witnessed threat through a solid wall");wall.SetActive(false);Destroy(wall);Physics.SyncTransforms();
             MovePlayer(city.punk.transform.position+Vector3.right);Capture(city.punk.gameObject,"Punk_Threat");
-            Check(city.WitnessThreat(),"Fresh threat is witnessed after planning with police present");
+            Check(city.WitnessThreat(),"Cảnh sát chứng kiến lời uy hiếp, không cần lập kế hoạch");
             yield return Until(()=>city.data.visit==PunkVisitState.Arrested,50,"Police arrest and escort Punk out of the shop");
             Check(city.data.arrested&&!city.data.protection,"Arrest ends extortion and the protection agreement");beforeMoney=day.shop.Money;day.day=5;city.BeginDay(5);Check(day.shop.Money==beforeMoney,"No daily protection fee is charged after arrest");
-            day.saves.Save("Arrest outcome test");day.saves.Load();Check(city.data.arrested&&city.data.planned,"Arrest outcome and case plan persist after reload");
+            day.saves.Save("Arrest outcome test");day.saves.Load();Check(city.data.arrested&&city.data.policeReported,"Kết quả bắt giữ và trình báo được lưu");
             day.day=6;city.StartVisit();Check(!city.punk.gameObject.activeSelf,"Arrested Punk cannot respawn on a future scheduled day");
             var savedCase=city.Capture();int savedMoney=day.shop.Money;city.Restore(new CityLifeSave{punk=new ProtectionCaseSave{protection=true,lastPaidDay=1,lastAttemptDay=1}});day.day=2;day.shop.RestoreMoney(100);city.BeginDay(2);
             Check(!city.data.protection&&day.shop.Money==100,"Insufficient daily funds stop protection without a partial or duplicate charge");city.Restore(savedCase);day.shop.RestoreMoney(savedMoney);
-            Time.timeScale=1;File.AppendAllText(Report,failures==0?"DONE: PASS\n":"DONE: "+failures+" FAILURES\n");
+            Time.timeScale=1;File.AppendAllText(Report,failures==0?"DONE: PASS\n":"DONE: "+failures+" FAILURES\n");EditorApplication.isPlaying=false;
         }
         void Capture(GameObject actor,string name)
         {

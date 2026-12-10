@@ -37,12 +37,12 @@ namespace FastFoodPrototype
                 panelBounds=new Bounds(panel.center,panel.size);hasPassage=true;
             }
         }
-        public override string Prompt => IsOpen ? "[E] Đóng cửa" : "[E] Mở cửa";
+        public override string Prompt => PunkDamage.Unusable(this)?GetComponent<PunkDamage>().Hint:IsOpen ? "[E] Đóng cửa" : "[E] Mở cửa";
         public override void Interact() => SetOpen(!IsOpen);
         public void SetOpen(bool value) => SetOpen(value, true);
         public void SetOpen(bool value, bool playSound)
         {
-            if (IsOpen == value) return;
+            if (PunkDamage.Unusable(this)||IsOpen == value) return;
             IsOpen = value;
             if (playSound && RestaurantAudio.Current) RestaurantAudio.Current.PlayDoor(transform.position);
         }

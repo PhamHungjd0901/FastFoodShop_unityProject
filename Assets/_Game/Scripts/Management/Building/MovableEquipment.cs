@@ -13,6 +13,7 @@ namespace FastFoodPrototype
                 if(lane.workflow&&(lane.workflow.Step!=BurgerStep.Empty||lane.workflow.EmployeeOwns||lane.workflow.IsPreparing)&&
                     (lane.grillSite&&lane.grillSite.transform.IsChildOf(transform)||lane.pickupSite&&lane.pickupSite.transform.IsChildOf(transform)||lane.assemblySite&&lane.assemblySite.transform.IsChildOf(transform)))
                 {reason="Hoàn tất món đang làm trước khi dời trạm bếp.";return false;}
+            if(PunkDamage.Unusable(this)){reason="Đồ đã hỏng: sửa hoặc bỏ trước khi di dời.";return false;}
             foreach(var flow in GetComponentsInChildren<BurgerWorkflow>())
                 if(flow.Step!=BurgerStep.Empty||flow.EmployeeOwns){reason="Hoàn tất món trên bếp trước khi di dời.";return false;}
             foreach(var station in GetComponentsInChildren<SideDishStation>())

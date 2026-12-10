@@ -84,14 +84,20 @@ Bấm **Quán & khách** dưới ô ngày/tiền để xem mức hài lòng, v�
 
 ## Punk và hai hướng giải quyết
 
+Punk có thể nhặt gạch đỏ ở ngoài đường, mang từng chuyến và đặt trước cổng chính sau khi chủ quán từ chối bảo kê. Gạch chặn lối đi thật; nhấn E để dọn trong 5 giây hoặc phân nhân viên Dọn dẹp. Đống gạch được lưu cùng tiến trình quán và được khôi phục khi tải lại.
+
+Từ chối lần đầu tạo mức cảnh cáo; tiếp tục từ chối nâng lên mức nghiêm trọng. Ở mức nghiêm trọng, Punk tới gần bàn, ghế hoặc cửa, đánh và đá liên tục để phá hỏng. Đồ hỏng có ngoại hình lệch, sẫm màu và không dùng được. Khi nhìn đồ hỏng, X bỏ đồ và Y sửa: bàn $300, ghế $200, cửa $1.000. Hai phím được ưu tiên theo ngữ cảnh và vẫn theo thiết lập phím của người chơi. Máy tính bán cửa thay thế $1.500, lắp tại ô cửa cũ sau khi bỏ cửa hỏng. Đồ hỏng và đồ đã bỏ được lưu cùng SceneSave.
+
+Ở mức nghiêm trọng, Punk luân phiên phá đồ và đi tới khách để cảnh cáo: “Muốn yên thân thì ra khỏi quán ngay!”. Lời nói hiện trên đầu Punk trước khi khách bỏ đi. Khách đang ngồi sẽ đứng dậy, trả ghế và ra cổng. Đơn chưa thanh toán bị hủy, tính một đơn bỏ lỡ và một đánh giá 0%; không tính lặp khi cùng khách bị yêu cầu rời quán lần nữa.
+
 Trong Unity Editor hoặc Development Build, nút **TEST: Tới ngày 2** ở bên phải chuyển tới 10:00 ngày 2, tự mở quán và cho Punk đi vào. Nhấn Esc để thả con trỏ rồi bấm nút. Nút đổi thành **TEST: Lại ngày 2** để thử lại, kể cả khi đã trả bảo kê hoặc bắt Punk. Lượt thử dùng file lưu riêng trong thư mục cache; dừng Play / mở lại game để quay về save chính. Nút và mã thử không được biên dịch vào bản phát hành thường (tắt Development Build).
 
-Punk ghé ngày chơi **2, 4, 6**, rồi **9, 11, 13**… khi quán mở trong giờ 06:00–22:00. Hắn đi vào quán, cản nhịp khách mới, gây thiệt hại $25 mỗi lần và làm bẩn quán. Lần đầu phải tới gần và nhấn **E** để chọn cách xử lý.
+Punk ghé ngày chơi **2, 4, 6**, rồi **9, 11, 13**… khi quán mở trong giờ 06:00–22:00. Tới gần và nhấn **E** để mở khung chat AI. Lần đầu hắn gọi chủ quán ra nói chuyện và đòi $200/ngày. AI trả câu nói cùng `decision` (chấp nhận, thương lượng, từ chối, xúc phạm) và `mood` (bình tĩnh, gay gắt, đe dọa). Game kiểm tra hai trường này trước khi thay đổi thỏa thuận; lỗi kết nối không tự trừ tiền hoặc tăng mức gây rối.
 
-- **Đồng ý bảo kê:** trả ngay $200; các ngày tiếp theo tự trừ $200 lúc sang ngày mới, gồm cả ngày hắn không ghé. Mỗi ngày chỉ thu một lần; trạng thái thanh toán được lưu. Thiếu tiền thì không trừ một phần, thỏa thuận dừng và Punk sẽ đòi lại trong lượt tới.
-- **Chống lại:** từ chối bảo kê, dùng nút **Gọi cảnh sát** (hoặc lệnh gọi cảnh sát hiện có), chờ cảnh sát đến rồi tới gần nhấn **E**. Cần chọn thống nhất kế hoạch bắt quả tang. Khi Punk đang đe dọa, gọi cảnh sát tới và yêu cầu hắn nhắc lại lời đòi tiền qua hội thoại. Chỉ bắt được khi đã có kế hoạch, người chơi đứng gần Punk và cảnh sát đang có mặt, đủ gần, không bị tường che. Chỉ gọi cảnh sát hoặc chỉ từ chối trả tiền không tự bắt được hắn.
+- **Đồng ý bảo kê:** thu phí đã thỏa thuận một lần mỗi ngày, gồm cả ngày hắn không ghé. Các lượt sau đòi **20% lãi hôm trước + $20 mỗi khách**, giới hạn **$1.000–$10.000**. Khi chấp nhận mức mới, chỉ thu thêm phần còn thiếu trong hôm nay. Thiếu tiền thì không trừ một phần và không ký thỏa thuận.
+- **Chống lại:** từ chối lịch sự tạo cảnh cáo; tiếp tục từ chối hoặc xúc phạm làm tình hình nghiêm trọng, có thêm hai đồng bọn đuổi khách và phá đồ. Dùng **Quán & khách → Trình báo → Gọi cảnh sát tới quán** hoặc nút **Gọi cảnh sát**; gạch chặn cổng không cản gọi điện. Đứng gần Punk khi cảnh sát tới, đủ gần và nhìn rõ lời uy hiếp hoặc hành vi phá quán để xử lý; **không cần lập kế hoạch**. Từ ngày 3 có xe tuần tra khu phố, có thể gặp sĩ quan khi xe dừng để trình báo.
 
-Sau khi bắt quả tang, Punk được hộ tống ra ngoài, không quay lại trong các lượt sau và không thu phí nữa. Tiến độ kế hoạch, kết quả bắt giữ, đánh giá quán và lịch thanh toán đều nằm trong save hiện tại. Bản lưu cũ chưa có dữ liệu này dùng trạng thái mới mặc định, giữ các tiến trình còn lại.
+Sau khi bắt quả tang, Punk được hộ tống ra ngoài, không quay lại trong các lượt sau và không thu phí nữa. Lịch sử hội thoại, phí yêu cầu, trình báo, kết quả bắt giữ, đánh giá quán và lịch thanh toán đều nằm trong save hiện tại. Bản lưu cũ chưa có dữ liệu này dùng trạng thái mới mặc định, giữ các tiến trình còn lại.
 
 ## Bảng nguyên liệu và nhân viên chờ hàng
 

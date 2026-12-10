@@ -17,7 +17,7 @@ namespace FastFoodPrototype
         public CookingMotionLibrary cookingMotions;
         public float diningSeconds=11;
         public CustomerActor[] actors = new CustomerActor[3];
-        float spawnClock = 3; bool navigationReady;
+        float spawnClock = 3; bool navigationReady,entranceReady;
         // Khu chỉ dành cho nhân viên (bếp sau quầy, văn phòng, kho, sân sau, mọi cửa phụ): NavMesh đánh dấu area 3,
         // khách đi với areaMask bỏ area này -> chỉ ra vào bằng cổng chính, không đi xuyên bếp khi bỏ về.
         public const int StaffOnlyArea = 3;
@@ -46,10 +46,10 @@ namespace FastFoodPrototype
         public int ActiveCount => GetComponentsInChildren<CustomerActor>().Length;
         public string OrderSummary => string.Join("  |  ",actors.Select((a,i)=>a ? $"Mâm {i+1}: {(a.IsWaiting ? a.order.Summary+" · $"+a.order.Price : "khách đang tới/rời quán")}" : $"Mâm {i+1}: trống"));
         public int NavigationVersion { get; private set; }
-        public void InvalidateNavigation() { navigationReady = false; }
+        public void InvalidateNavigation() { navigationReady = false;entranceReady=false; }
         public bool EnsureNavigation()
         {
-            if (navigationReady) return true;
+            if (navigationReady) return entranceReady;
             Physics.SyncTransforms();
             // Bounds proxies avoid requiring Read/Write on third-party FBX meshes at runtime.
             var region=new Bounds(new Vector3(-3.75f,1.4f,12),new Vector3(32,3.2f,44));
@@ -69,7 +69,7 @@ namespace FastFoodPrototype
             AddStaffOnlyZones(sources,region,doors);
             var settings=NavMesh.GetSettingsByID(surface.agentTypeID);settings.agentRadius=.28f;settings.agentHeight=1.8f;settings.agentClimb=.25f;settings.overrideVoxelSize=true;settings.voxelSize=.1f;
             var data=NavMeshBuilder.BuildNavMeshData(settings,sources,region,Vector3.zero,Quaternion.identity);
-            surface.RemoveData();if(surface.navMeshData)Destroy(surface.navMeshData);surface.navMeshData=data;surface.AddData();NavigationVersion++;
+            surface.RemoveData();if(surface.navMeshData)Destroy(surface.navMeshData);surface.navMeshData=data;surface.AddData();NavigationVersion++;navigationReady=true;entranceReady=false;
             if (!NavMesh.SamplePosition(entrance,out var start,2,CustomerAreaMask)) return false;
             for(int i=0;i<queues.Length;i++)
             {
@@ -77,7 +77,7 @@ namespace FastFoodPrototype
                 var path=new NavMeshPath(); if(!NavMesh.CalculatePath(start.position,end.position,CustomerAreaMask,path)||path.status!=NavMeshPathStatus.PathComplete)return false;
                 queues[i]=end.position;
             }
-            entrance=start.position; navigationReady=true; return true;
+            entrance=start.position; entranceReady=true; return true;
         }
         void Update()
         {
@@ -123,6 +123,7 @@ namespace FastFoodPrototype
         }
         public bool TryReserveSeat(CustomerActor actor,out CustomerSeat seat,out Vector3 approach)
         {
+            PunkDamage.RefreshSeats();
             foreach(var candidate in seats.Where(s=>s&&s.table).OrderBy(s=>Vector3.Distance(s.transform.position,actor.transform.position)))
                 if(candidate.TryReserve(actor,out approach)){seat=candidate;return true;}
             seat=null;approach=default;return false;

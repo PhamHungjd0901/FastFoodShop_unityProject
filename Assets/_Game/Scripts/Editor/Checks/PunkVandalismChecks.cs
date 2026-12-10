@@ -1,0 +1,80 @@
+#if UNITY_EDITOR
+using System.Collections;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+namespace FastFoodPrototype.Editor
+{
+    [InitializeOnLoad] public static class PunkVandalismChecks
+    {
+        const string Pending="FastFood.PunkVandalismChecks";
+        static PunkVandalismChecks(){EditorApplication.playModeStateChanged+=s=>{if(s==PlayModeStateChange.EnteredPlayMode&&SessionState.GetBool(Pending,false)){SessionState.SetBool(Pending,false);new GameObject("Kiểm tra Punk phá đồ").AddComponent<PunkVandalismRunner>();}};}
+        [MenuItem("Fast Food Prototype/Checks/Punk Vandalism")]
+        public static void Run(){SessionState.SetBool(Pending,true);SessionState.SetBool("FastFood.SkipMenuOnce",true);EditorApplication.isPlaying=true;}
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void Before(){if(SessionState.GetBool(Pending,false))SceneManager.sceneLoaded+=Prepare;}
+        static void Prepare(Scene scene,LoadSceneMode mode){SceneManager.sceneLoaded-=Prepare;var day=Object.FindFirstObjectByType<ShopDay>();day.saves.loadOnStart=false;day.saves.pathOverride=Path.Combine(Path.GetTempPath(),"FastFoodPunkVandalismFixture.json");day.gameMinutesPerSecond=0;}
+    }
+    public sealed class PunkVandalismRunner:MonoBehaviour
+    {
+        int failures,errors;string report;
+        void Check(bool okay,string words){File.AppendAllText(report,(okay?"ĐẠT ":"LỖI ")+words+"\n");if(!okay)failures++;}
+        void Log(string text,string stack,LogType type){if(type==LogType.Error||type==LogType.Exception||type==LogType.Assert)errors++;}
+        IEnumerator Start()
+        {
+            report=Path.Combine(Application.dataPath,"../Temp/PunkVandalismChecks.txt");File.WriteAllText(report,"Kiểm tra phá đồ, sửa, bỏ và lưu tiến trình\n");
+            float began=Time.realtimeSinceStartup;while((!ShopDay.Current||!ShopDay.Current.ready||!CityLifeController.Current||!CityLifeController.Current.Ready)&&Time.realtimeSinceStartup-began<45)yield return null;
+            var day=ShopDay.Current;var city=CityLifeController.Current;if(!day||!city||!city.Ready){Check(false,"Scene sẵn sàng");Finish();yield break;}
+            Application.logMessageReceived+=Log;city.enabled=false;city.crew.enabled=false;day.police.patrol.enabled=false;day.customers.enabled=false;foreach(var staff in day.tasks.staff){staff.CancelWork();staff.enabled=false;}
+            city.data.visit=PunkVisitState.Threatening;city.data.refused=true;city.data.escalation=2;city.punk.gameObject.SetActive(true);day.customers.EnsureNavigation();
+            Check(city.punk.motor.Place(day.customers.queues[0]),"Đặt Punk trong quán");
+            Time.timeScale=3;PunkDamage.Install();var targets=Object.FindObjectsByType<PunkDamage>(FindObjectsSortMode.None);
+            foreach(var kind in new[]{PunkDamageKind.Table,PunkDamageKind.Chair,PunkDamageKind.Door})
+            {
+                var target=targets.Where(t=>t.kind==kind).OrderBy(t=>Vector3.Distance(t.transform.position,city.punk.transform.position)).FirstOrDefault();
+                if(!target){Check(false,"Có mục tiêu "+kind);continue;}
+                int hits=city.actions.Hits,kicks=city.actions.Kicks;
+                Check(city.actions.Smash(target),"Bắt đầu phá "+target.Title);
+                float attackStart=Time.realtimeSinceStartup;if(kind==PunkDamageKind.Table){while(!city.punk.Attacking&&city.actions.Busy&&Time.realtimeSinceStartup-attackStart<30)yield return null;yield return new WaitForSeconds(.35f);typeof(PunkCarryRunner).GetMethod("TakePicture",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic).Invoke(null,new object[]{city.punk.transform.position,"PunkAttack"});}while(city.actions.Busy&&Time.realtimeSinceStartup-attackStart<35)yield return null;
+                Check(target.Broken,"Phá hỏng "+target.Title+" / "+city.punk.motor.BlockedReason);
+                Check(city.actions.Hits>hits&&city.actions.Kicks>kicks,"Đã đánh và đá "+target.Title);
+                if(kind==PunkDamageKind.Door){target.GetComponent<InteractiveDoor>().SetOpen(true);Check(!target.GetComponent<InteractiveDoor>().IsOpen,"Cửa hỏng không dùng được");}
+                else
+                {
+                    var seat=Object.FindObjectsByType<CustomerSeat>(FindObjectsSortMode.None).FirstOrDefault(s=>kind==PunkDamageKind.Chair?s.GetComponentInParent<PunkDamage>()==target:s.table&&s.table.GetComponentInParent<PunkDamage>()==target);
+                    Check(seat&&!seat.TryReserve(null,out var unused),"Đồ hỏng không nhận khách ngồi");
+                }
+                day.shop.RestoreMoney(0);Check(!target.Repair()&&target.Broken,"Thiếu tiền không sửa");
+                day.shop.RestoreMoney(10000);int money=day.shop.Money;Check(target.Repair()&&!target.Broken&&day.shop.Money==money-target.RepairCost,"Sửa đúng giá "+target.RepairCost);
+            }
+            var table=targets.First(t=>t.kind==PunkDamageKind.Table);var chair=targets.First(t=>t.kind==PunkDamageKind.Chair);var door=targets.First(t=>t.kind==PunkDamageKind.Door);
+            table.Break();chair.Break();door.Break();day.saves.Save("Kiểm tra đồ hỏng");table.Repair();chair.Repair();door.Repair();
+            Check(day.saves.Load()&&table.Broken&&chair.Broken&&door.Broken,"Tải lại phục hồi đủ bàn, ghế và cửa hỏng");
+            var fps=day.burger.carry.GetComponent<FPSController>();fps.enabled=false;fps.CanControl=true;
+            var third=day.burger.carry.GetComponent<IUHThirdPerson>();if(third)third.enabled=false;
+            Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;
+            Aim(table,day);yield return null;var controls=day.burger.carry.GetComponent<PunkDamageControls>();controls.RefreshTarget();
+            var cam=day.hud.interaction.fpsCamera.transform;Physics.Raycast(cam.position,cam.forward,out var hit,3,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+            Check(controls.Target==table,"Nhìn đúng bàn hỏng / tia="+(hit.collider?hit.collider.name:"trống")+" khóa="+Cursor.lockState+" điều khiển="+fps.CanControl+" chặn="+ControlsMenu.BlocksGameplay+" bàn="+table.name);
+            int before=day.shop.Money;yield return Press(Key.Y);Check(!table.Broken&&day.shop.Money==before-300,"Phím Y sửa bàn");
+            table.Break();Aim(table,day);yield return null;yield return Press(Key.X);
+            Check(table.Discarded&&!table.gameObject.activeSelf&&!day.GetComponent<DemolitionTool>().IsActive,"Phím X bỏ đồ, không bật tháo dỡ");
+            door.Discard();Check(PunkDamage.HasDiscardedDoor,"Cửa bị bỏ có thể mua mới");
+            before=day.shop.Money;PunkDamage.BuyDoor(1500);Check(!door.Broken&&!door.Discarded&&door.gameObject.activeSelf&&day.shop.Money==before-1500,"Cửa mới lắp đúng ô cũ, giá 1500");
+            day.saves.Save("Kiểm tra đồ đã bỏ");Check(day.saves.Load()&&table.Discarded&&!table.gameObject.activeSelf,"Lưu và tải giữ trạng thái bỏ đồ");
+            Check(errors==0,"Không có lỗi trong lúc kiểm tra");Finish();
+        }
+        static void Aim(PunkDamage target,ShopDay day)
+        {
+            var collider=target.GetComponentsInChildren<Collider>().First(c=>c.enabled&&!c.isTrigger);var camera=day.hud.interaction.fpsCamera.transform;
+            camera.position=collider.bounds.center+Vector3.up*1.3f;camera.LookAt(collider.bounds.center);
+        }
+        static IEnumerator Press(Key key){InputSystem.QueueStateEvent(Keyboard.current,new KeyboardState(key));yield return null;yield return null;InputSystem.QueueStateEvent(Keyboard.current,new KeyboardState());yield return null;}
+        void Finish(){Application.logMessageReceived-=Log;Time.timeScale=1;File.AppendAllText(report,"Tổng lỗi: "+failures+"\n");Debug.Log("KIỂM TRA PHÁ ĐỒ: "+(failures==0?"ĐẠT":"CÓ LỖI"));EditorApplication.isPlaying=false;}
+    }
+}
+#endif

@@ -13,6 +13,7 @@ namespace FastFoodPrototype
 
         public string displayName, kind, personality;
         public Func<string> situation;   // "đang làm gì" -> gửi cho AI (khách: món đã gọi, thời gian chờ...)
+        public bool canChat=true;
         public bool turnToPlayer = true; // khách đi bằng NavMeshAgent thì không tự xoay (để agent điều khiển)
         public bool InConversation;      // đang nói chuyện với người chơi -> đứng yên
         public int interest = -1;        // AI chấm: muốn vào quán bao nhiêu % sau cuộc nói chuyện (-1 = chưa mời)
