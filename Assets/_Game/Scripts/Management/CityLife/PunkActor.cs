@@ -5,12 +5,13 @@ namespace FastFoodPrototype
 {
     public sealed class PunkActor:KitchenStation
     {
-        public CityLifeController city;public NpcMotor motor;
+        public CityLifeController city;public NpcMotor motor;public NpcTalkable talkable;
         Animator animator;RuntimeAnimatorController normalController;AnimatorOverrideController threatController;float gestureUntil,attackUntil;Transform attackTarget;bool kicking;
         public bool Attacking=>attackTarget&&Time.time<attackUntil;
         public void Initialize(CityLifeController owner)
         {
             city=owner;stationName="Punk";animator=GetComponent<Animator>();
+            talkable=GetComponent<NpcTalkable>();if(!talkable)talkable=gameObject.AddComponent<NpcTalkable>();talkable.displayName="Punk";talkable.kind="Punk";talkable.canChat=false;talkable.turnToPlayer=false;NpcTalkable.AddBody(gameObject,.25f);
             var agent=GetComponent<NavMeshAgent>();if(!agent)agent=gameObject.AddComponent<NavMeshAgent>();agent.radius=.25f;agent.height=1.8f;agent.speed=1.6f;agent.stoppingDistance=.15f;agent.angularSpeed=360;
             motor=GetComponent<NpcMotor>();if(!motor)motor=gameObject.AddComponent<NpcMotor>();motor.agent=agent;
             agent.enabled=false;

@@ -10,7 +10,7 @@ namespace FastFoodPrototype
     {
         public bool protection,refused,planned,arrested;
         public int lastPaidDay,lastAttemptDay,lastVisitDay,evidenceDay=-1,vandalismCount;
-        public PunkVisitState visit;public int escalation;
+        public PunkVisitState visit;public int escalation,scaredCustomers,actionCursor;
         public float threatElapsed,damageElapsed;
     }
     [Serializable] public sealed class CityLifeSave {public ReputationSave reputation;public ProtectionCaseSave punk;public PunkBlockadeSave blockade;public PunkDamageSave[] damage;}
@@ -157,7 +157,7 @@ namespace FastFoodPrototype
         public void Vandalize()
         {
             if(!IsDisrupting||!data.refused||data.escalation<2||blockade&&blockade.Busy||!actions)return;
-            actions.Smash();
+            if(data.actionCursor++%2==0&&actions.Scare())return;actions.Smash();
         }
         public void LeaveVisit(){if(data.visit==PunkVisitState.Arresting||data.arrested)return;if(blockade)blockade.Cancel();if(actions)actions.Cancel();if(visitRoutine!=null)StopCoroutine(visitRoutine);visitRoutine=StartCoroutine(Depart());}
         IEnumerator Depart(){data.visit=PunkVisitState.Leaving;punk.StopGesture();yield return punk.motor.WalkTo(Outside);punk.motor.Halt();punk.gameObject.SetActive(false);data.visit=PunkVisitState.Absent;visitRoutine=null;}

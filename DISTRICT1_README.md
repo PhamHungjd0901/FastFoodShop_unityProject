@@ -88,6 +88,8 @@ Punk có thể nhặt gạch đỏ ở ngoài đường, mang từng chuyến v�
 
 Từ chối lần đầu tạo mức cảnh cáo; tiếp tục từ chối nâng lên mức nghiêm trọng. Ở mức nghiêm trọng, Punk tới gần bàn, ghế hoặc cửa, đánh và đá liên tục để phá hỏng. Đồ hỏng có ngoại hình lệch, sẫm màu và không dùng được. Khi nhìn đồ hỏng, X bỏ đồ và Y sửa: bàn $300, ghế $200, cửa $1.000. Hai phím được ưu tiên theo ngữ cảnh và vẫn theo thiết lập phím của người chơi. Máy tính bán cửa thay thế $1.500, lắp tại ô cửa cũ sau khi bỏ cửa hỏng. Đồ hỏng và đồ đã bỏ được lưu cùng SceneSave.
 
+Ở mức nghiêm trọng, Punk luân phiên phá đồ và đi tới khách để cảnh cáo: “Muốn yên thân thì ra khỏi quán ngay!”. Lời nói hiện trên đầu Punk trước khi khách bỏ đi. Khách đang ngồi sẽ đứng dậy, trả ghế và ra cổng. Đơn chưa thanh toán bị hủy, tính một đơn bỏ lỡ và một đánh giá 0%; không tính lặp khi cùng khách bị yêu cầu rời quán lần nữa.
+
 Trong Unity Editor hoặc Development Build, nút **TEST: Tới ngày 2** ở bên phải chuyển tới 10:00 ngày 2, tự mở quán và cho Punk đi vào. Nhấn Esc để thả con trỏ rồi bấm nút. Nút đổi thành **TEST: Lại ngày 2** để thử lại, kể cả khi đã trả bảo kê hoặc bắt Punk. Lượt thử dùng file lưu riêng trong thư mục cache; dừng Play / mở lại game để quay về save chính. Nút và mã thử không được biên dịch vào bản phát hành thường (tắt Development Build).
 
 Punk ghé ngày chơi **2, 4, 6**, rồi **9, 11, 13**… khi quán mở trong giờ 06:00–22:00. Hắn đi vào quán, cản nhịp khách mới, gây thiệt hại $25 mỗi lần và làm bẩn quán. Lần đầu phải tới gần và nhấn **E** để chọn cách xử lý.

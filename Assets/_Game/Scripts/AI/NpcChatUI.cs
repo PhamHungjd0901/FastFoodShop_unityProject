@@ -102,6 +102,7 @@ namespace FastFoodPrototype
             NpcTalkable best = null; float bestDot = .75f; // phải nhìn gần đúng hướng
             foreach (var npc in NpcTalkable.All)
             {
+                if(!npc.canChat)continue;
                 var flat = npc.transform.position - transform.position; flat.y = 0;
                 if (flat.sqrMagnitude > 2.6f * 2.6f) continue; // xa hơn 2,6 m thì thôi
                 var toNpc = (npc.transform.position + Vector3.up * 1.4f - cam.transform.position).normalized;

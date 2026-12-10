@@ -7,7 +7,8 @@ namespace FastFoodPrototype
     public sealed class PunkActions:MonoBehaviour
     {
         public CityLifeController city;public bool Busy {get;private set;}public int Hits {get;private set;}public int Kicks {get;private set;}
-        Coroutine routine;
+        Coroutine routine;CustomerActor threatened;bool wasStopped;
+        public string WarningLine {get;private set;}
         public static bool Approach(PunkActor punk,Vector3 target,float radius,out Vector3 point)
         {
             point=default;float best=float.PositiveInfinity;
@@ -45,7 +46,40 @@ namespace FastFoodPrototype
             }
             finally{punk.StopAttack();Busy=false;routine=null;}
         }
-        public void Cancel(){if(routine!=null)StopCoroutine(routine);routine=null;Busy=false;if(city&&city.punk){city.punk.StopAttack();city.punk.motor.Halt();}}
+        public bool Scare(CustomerActor selected=null)
+        {
+            if(Busy||!city.IsDisrupting||city.blockade&&city.blockade.Busy)return false;
+            var target=selected?selected:FindObjectsByType<CustomerActor>(FindObjectsSortMode.None).Where(c=>!c.Frightened&&c.Phase!=CustomerPhase.Leaving).OrderBy(c=>Vector3.Distance(c.transform.position,city.punk.transform.position)).FirstOrDefault();
+            if(!target||target.Frightened)return false;routine=StartCoroutine(Warn(target));return true;
+        }
+        IEnumerator Warn(CustomerActor customer)
+        {
+            Busy=true;var punk=city.punk;
+            try
+            {
+                for(int i=0;i<2;i++)
+                {
+                    if(!customer||customer.Frightened||customer.Phase==CustomerPhase.Leaving)yield break;
+                    if(!Approach(punk,customer.transform.position,1.1f,out var point))yield break;
+                    yield return punk.motor.WalkTo(point);if(!punk.motor.Arrived)yield break;
+                    if(!customer)yield break;if(Vector3.Distance(punk.transform.position,customer.transform.position)<2.6f)break;
+                }
+                if(!customer||Vector3.Distance(punk.transform.position,customer.transform.position)>2.6f)yield break;
+                threatened=customer;
+                if(customer.agent&&customer.agent.enabled&&customer.agent.isOnNavMesh){wasStopped=customer.agent.isStopped;customer.agent.isStopped=true;}
+                var face=customer.transform.position-punk.transform.position;face.y=0;if(face.sqrMagnitude>.01f)punk.transform.rotation=Quaternion.LookRotation(face);
+                WarningLine="Muốn yên thân thì ra khỏi quán ngay!";punk.talkable.Say(WarningLine,4);punk.Gesture();
+                yield return new WaitForSeconds(2);
+                if(customer&&!customer.Frightened){customer.ScaredAway("Tôi không dám ở lại nữa!");city.data.scaredCustomers++;}
+            }
+            finally{ReleaseCustomer();punk.StopGesture();Busy=false;routine=null;}
+        }
+        void ReleaseCustomer()
+        {
+            if(threatened&&!threatened.Frightened&&threatened.agent&&threatened.agent.enabled&&threatened.agent.isOnNavMesh)threatened.agent.isStopped=wasStopped;
+            threatened=null;
+        }
+        public void Cancel(){ReleaseCustomer();if(city&&city.punk)city.punk.StopGesture();if(routine!=null)StopCoroutine(routine);routine=null;Busy=false;if(city&&city.punk){city.punk.StopAttack();city.punk.motor.Halt();}}
         void OnDisable(){Cancel();}
     }
 }
