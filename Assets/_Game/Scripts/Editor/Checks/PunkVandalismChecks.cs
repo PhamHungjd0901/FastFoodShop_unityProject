@@ -57,12 +57,26 @@ namespace FastFoodPrototype.Editor
             var fps=day.burger.carry.GetComponent<FPSController>();fps.enabled=false;fps.CanControl=true;
             var third=day.burger.carry.GetComponent<IUHThirdPerson>();if(third)third.enabled=false;
             Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;
-            Aim(table,day);yield return null;var controls=day.burger.carry.GetComponent<PunkDamageControls>();controls.RefreshTarget();
+            var controls=day.burger.carry.GetComponent<PunkDamageControls>();
+            foreach(var candidate in targets.Where(t=>t.kind==PunkDamageKind.Table))
+            {
+                candidate.Break();Aim(candidate,day);yield return null;controls.RefreshTarget();
+                Check(controls.Target==candidate,"Chọn đúng từng bàn hỏng dù vùng lau bàn che tia: "+candidate.name);
+            }
+            Aim(table,day);yield return null;controls.RefreshTarget();
+            var blocker=GameObject.CreatePrimitive(PrimitiveType.Cube);blocker.name="Vật cản kiểm tra tia ngắm";blocker.transform.position=day.hud.interaction.fpsCamera.transform.position+day.hud.interaction.fpsCamera.transform.forward*.4f;blocker.transform.localScale=Vector3.one*.2f;Physics.SyncTransforms();controls.RefreshTarget();
+            Check(!controls.Target,"Vật cản thường vẫn che bàn hỏng");blocker.SetActive(false);Destroy(blocker);yield return null;controls.RefreshTarget();
             var cam=day.hud.interaction.fpsCamera.transform;Physics.Raycast(cam.position,cam.forward,out var hit,3,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
             Check(controls.Target==table,"Nhìn đúng bàn hỏng / tia="+(hit.collider?hit.collider.name:"trống")+" khóa="+Cursor.lockState+" điều khiển="+fps.CanControl+" chặn="+ControlsMenu.BlocksGameplay+" bàn="+table.name);
             int before=day.shop.Money;yield return Press(Key.Y);Check(!table.Broken&&day.shop.Money==before-300,"Phím Y sửa bàn");
             table.Break();Aim(table,day);yield return null;yield return Press(Key.X);
             Check(table.Discarded&&!table.gameObject.activeSelf&&!day.GetComponent<DemolitionTool>().IsActive,"Phím X bỏ đồ, không bật tháo dỡ");
+            foreach(var candidate in new[]{chair,door})
+            {
+                candidate.Break();AimSide(candidate,day);yield return null;controls.RefreshTarget();Check(controls.Target==candidate,"Ngắm để dùng phím với "+candidate.Title);
+                before=day.shop.Money;yield return Press(Key.Y);Check(!candidate.Broken&&day.shop.Money==before-candidate.RepairCost,"Phím Y sửa "+candidate.Title+" đúng giá "+candidate.RepairCost);
+                candidate.Break();AimSide(candidate,day);yield return null;yield return Press(Key.X);Check(candidate.Discarded&&!candidate.gameObject.activeSelf&&!day.GetComponent<DemolitionTool>().IsActive,"Phím X bỏ "+candidate.Title);
+            }
             door.Discard();Check(PunkDamage.HasDiscardedDoor,"Cửa bị bỏ có thể mua mới");
             before=day.shop.Money;PunkDamage.BuyDoor(1500);Check(!door.Broken&&!door.Discarded&&door.gameObject.activeSelf&&day.shop.Money==before-1500,"Cửa mới lắp đúng ô cũ, giá 1500");
             day.saves.Save("Kiểm tra đồ đã bỏ");Check(day.saves.Load()&&table.Discarded&&!table.gameObject.activeSelf,"Lưu và tải giữ trạng thái bỏ đồ");
@@ -74,6 +88,12 @@ namespace FastFoodPrototype.Editor
             camera.position=collider.bounds.center+Vector3.up*1.3f;camera.LookAt(collider.bounds.center);
         }
         static IEnumerator Press(Key key){InputSystem.QueueStateEvent(Keyboard.current,new KeyboardState(key));yield return null;yield return null;InputSystem.QueueStateEvent(Keyboard.current,new KeyboardState());yield return null;}
+        static void AimSide(PunkDamage target,ShopDay day)
+        {
+            var bounds=target.GetComponentsInChildren<Collider>().First(c=>c.enabled&&!c.isTrigger).bounds;var camera=day.hud.interaction.fpsCamera.transform;var controls=day.burger.carry.GetComponent<PunkDamageControls>();
+            foreach(var offset in new[]{Vector3.back*(bounds.extents.z+.8f),Vector3.forward*(bounds.extents.z+.8f),Vector3.left*(bounds.extents.x+.8f),Vector3.right*(bounds.extents.x+.8f),Vector3.up*(bounds.extents.y+.5f)})
+            {camera.position=bounds.center+offset;camera.LookAt(bounds.center);Physics.SyncTransforms();controls.RefreshTarget();if(controls.Target==target)return;}
+        }
         void Finish(){Application.logMessageReceived-=Log;Time.timeScale=1;File.AppendAllText(report,"Tổng lỗi: "+failures+"\n");Debug.Log("KIỂM TRA PHÁ ĐỒ: "+(failures==0?"ĐẠT":"CÓ LỖI"));EditorApplication.isPlaying=false;}
     }
 }
