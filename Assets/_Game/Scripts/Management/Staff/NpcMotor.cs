@@ -28,7 +28,7 @@ namespace FastFoodPrototype
         public IEnumerator WalkTo(Vector3 target,bool precise=false)
         {
             Arrived=false;BlockedReason=null;Halt();
-            if(ShopDay.Current&&ShopDay.Current.customers&&!ShopDay.Current.customers.EnsureNavigation()&&!(GetComponent<StaffMember>()&&CityLifeController.Current&&CityLifeController.Current.blockade&&CityLifeController.Current.blockade.IsBlocking)){BlockedReason="Chưa tạo được đường đi trong quán.";yield break;}
+            if(ShopDay.Current&&ShopDay.Current.customers&&!ShopDay.Current.customers.EnsureNavigation()&&!(CityLifeController.Current&&CityLifeController.Current.blockade&&CityLifeController.Current.blockade.IsBlocking)){BlockedReason="Chưa tạo được đường đi trong quán.";yield break;}
             if((!agent.enabled||!agent.isOnNavMesh)&&!Place(transform.position)){BlockedReason="Nhân viên đang ngoài vùng đi được.";yield break;}
             if(!NavMesh.SamplePosition(target,out var hit,1.1f,NavMesh.AllAreas)){BlockedReason="Chỗ đứng trước trạm bị chắn; chừa lối rồi nhân viên sẽ thử lại.";yield break;}
             var path=new NavMeshPath();if(!agent.CalculatePath(hit.position,path)||path.status!=NavMeshPathStatus.PathComplete){BlockedReason="Không có đường tới trạm; chừa lối rồi nhân viên sẽ thử lại.";yield break;}
