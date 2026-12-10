@@ -56,12 +56,11 @@ namespace FastFoodPrototype
         }
         void OnGUI()
         {
-            if (string.IsNullOrEmpty(CurrentHint)&&string.IsNullOrEmpty(CurrentFeedback)) return;
+            if (string.IsNullOrEmpty(CurrentHint)) return;
             if (style == null) style = new GUIStyle(GUI.skin.box) { fontSize = 17, alignment = TextAnchor.MiddleCenter, wordWrap = true,richText=false,padding=new RectOffset(14,14,7,7) };
             style.fontSize=Mathf.Clamp(Mathf.RoundToInt(Screen.height/45f),14,19);
             float width = Mathf.Min(760, Screen.width - 36);
             if(!string.IsNullOrEmpty(CurrentHint))GUI.Box(new Rect((Screen.width-width)*.5f,Screen.height-72,width,48),Compact(CurrentHint),style);
-            if(FeedbackNeedsSeparateRow)GUI.Box(new Rect((Screen.width-width)*.5f,Screen.height-132,width,50),CurrentFeedback,style);
         }
         static string Normalize(string text)=>text.Trim().TrimEnd('.','!',' ');
         static string Compact(string text)

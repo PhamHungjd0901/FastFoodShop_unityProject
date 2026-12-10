@@ -32,7 +32,11 @@ namespace FastFoodPrototype
             var animation=GetComponent<CookingNpcAnimation>();var contact=animation?animation.props:null;if(!contact)return;
             if(platePoseActive && (!holding || holdingStock && !carry.Held.GetComponentInChildren<FoodPlate>())){contact.ReleaseServingPlate();platePoseActive=false;}
             var hips=animator.GetBoneTransform(HumanBodyBones.Hips);if(!hips)return;
-            var forward=Vector3.ProjectOnPlane(transform.forward,Vector3.up);if(forward.sqrMagnitude<.001f)return;
+            // The visible rig can yaw relative to the controller root while walking.
+            // Build world-space IK targets from the rendered body's facing so carried
+            // items and arms turn with the character rather than the camera/controller.
+            var bodyForward=third.visual?third.visual.forward:animator.transform.forward;
+            var forward=Vector3.ProjectOnPlane(bodyForward,Vector3.up);if(forward.sqrMagnitude<.001f)return;
             var rotation=Quaternion.LookRotation(forward,Vector3.up);
             if(holdingStock)
             {
