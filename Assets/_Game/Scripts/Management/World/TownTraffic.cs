@@ -15,9 +15,7 @@ namespace FastFoodPrototype
         {
             public Transform body;
             public float at, speed, cruise;
-            public float lastPlayerDistance = float.PositiveInfinity;
-            public bool approachedPlayer, honkedAtStop;
-            public float resumeAfterHorn;
+            public VehicleSafety safety;
         }
         readonly List<Car> traffic = new List<Car>();
         RoadPath ring;
@@ -32,7 +30,7 @@ namespace FastFoodPrototype
             for (int i = 0; i < cars; i++)
             {
                 var car = new Car { body = Clone(models[i % models.Length]), at = ring.Length * i / cars, cruise = Random.Range(minSpeed, maxSpeed) };
-                car.speed = car.cruise; traffic.Add(car); Place(car);
+                car.speed = car.cruise;car.safety=new VehicleSafety(car.body); traffic.Add(car); Place(car);
             }
         }
 
@@ -57,7 +55,6 @@ namespace FastFoodPrototype
 
         void Update()
         {
-            var player = ShopDay.Current && ShopDay.Current.burger ? ShopDay.Current.burger.carry : null;
             foreach (var car in traffic)
             {
                 float gap = float.MaxValue, ahead = 0;
@@ -70,30 +67,8 @@ namespace FastFoodPrototype
                 // Stop with a car-length of clearance (bumper to bumper) and ease up as the gap opens.
                 float target = Mathf.Min(car.cruise, Mathf.Max(0, (gap - followGap) * .8f));
                 if (gap > followGap * 3) target = car.cruise; else target = Mathf.Min(target, Mathf.Max(ahead, 0) + 1f);
-                float distanceBeforeMove = player ? Vector3.Distance(car.body.position, player.transform.position) : float.PositiveInfinity;
-                if (car.honkedAtStop && Time.time < car.resumeAfterHorn) target = 0;
-                else if (!car.honkedAtStop && car.approachedPlayer && distanceBeforeMove <= 11f) target = 0;
-                float previousSpeed = car.speed;
-                car.speed = Mathf.MoveTowards(car.speed, target, (target < car.speed ? 10 : 3) * Time.deltaTime);
-                car.at = Mathf.Repeat(car.at + car.speed * Time.deltaTime, ring.Length);
+                car.safety.Step(ring,ref car.at,ref car.speed,target,true,Mathf.Max(0,gap-followGap*.8f));
                 Place(car);
-
-                if (!player) continue;
-                float distance = Vector3.Distance(car.body.position, player.transform.position);
-                if (distance > 16f && car.speed > .5f)
-                {
-                    car.approachedPlayer = false;
-                    car.honkedAtStop = false;
-                }
-                if (car.speed > .5f && distance < 12f && distance < car.lastPlayerDistance - .01f)
-                    car.approachedPlayer = true;
-                if (previousSpeed > .5f && car.speed <= .5f && distance <= 12f && car.approachedPlayer && !car.honkedAtStop)
-                {
-                    float hornDuration = RestaurantAudio.Current ? RestaurantAudio.Current.PlayCarHornBurst(car.body.position) : 0f;
-                    car.honkedAtStop = true;
-                    car.resumeAfterHorn = Time.time + Mathf.Max(1.2f, hornDuration);
-                }
-                car.lastPlayerDistance = distance;
             }
         }
     }

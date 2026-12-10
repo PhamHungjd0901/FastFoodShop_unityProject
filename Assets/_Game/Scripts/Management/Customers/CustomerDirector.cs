@@ -108,7 +108,6 @@ namespace FastFoodPrototype
                 var cooking=go.AddComponent<CookingNpcAnimation>();cooking.customer=actor;cooking.animator=actor.animationDriver.animator;cooking.library=cookingMotions;cooking.Initialize();
             }
             if(MealService.Current)MealService.Current.AssignOrder(actor);
-            foreach(var door in FindObjectsByType<InteractiveDoor>(FindObjectsSortMode.None).Where(d=>d.transform.position.z<10))door.SetOpen(true);
             var labelGo=new GameObject("Customer speech and patience",typeof(RectTransform));labelGo.transform.SetParent(go.transform,false);
             actor.bubble=labelGo.AddComponent<CustomerSpeechBubble>();actor.bubble.Initialize(actor,font);
             // Khách cũng có thân va chạm và nói chuyện được. Không tự xoay vì NavMeshAgent đang điều khiển.

@@ -80,7 +80,9 @@ Mỗi prefab có CapsuleCollider. Texture của nhân vật cyberpunk đã đư�
 
 Khách chọn ngẫu nhiên một trong sáu đơn burger/khoai/nước đang có. Chỉ khi nhận đủ món mới thanh toán đúng giá, một lần cho mỗi đơn. Khi thanh toán hoặc bỏ đi vì chờ lâu, khách tạo một đánh giá dựa trên thời gian chờ và vệ sinh trong lượt ghé quán. Điểm hài lòng tích lũy kết hợp với vệ sinh hiện tại để điều chỉnh nhịp khách tới khoảng 0,35–1,8 lần, có dao động ngẫu nhiên; không tăng khách vượt số mâm đang trống.
 
-Bấm **Quán & khách** dưới ô ngày/tiền để xem mức hài lòng, vệ sinh, lượng khách và tiến độ vụ bảo kê. Esc thả con trỏ để bấm nút. Không thêm thanh đo âm lượng.
+Bấm **Quán & khách** dưới ô ngày/tiền để xem mức hài lòng, vệ sinh, lượng khách và tiến độ vụ bảo kê. Alt hiện / ẩn con trỏ để bấm nút. Không thêm thanh đo âm lượng.
+
+Ô tô lưu thông, xe máy có người lái và xe cảnh sát giảm tốc, giữ phanh khi người chơi chặn đường; tránh sang bên thì xe chạy tiếp. Xe có thân va chạm, nhận biết người theo tuyến đường cả ở khúc cua. Khách và nhân viên tới gần cửa trên đường đi sẽ mở cửa, đứng chờ cánh cửa mở đủ rồi mới qua. Cửa không đóng khi có người đứng giữa lối. Menu **Fast Food Prototype → Checks → Traffic and Doors** kiểm tra bằng save riêng, báo cáo ở `Temp/TrafficDoorChecks.txt`.
 
 ## Punk và hai hướng giải quyết
 

@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace FastFoodPrototype
 {
@@ -24,6 +25,22 @@ namespace FastFoodPrototype
             return true;
         }
         public bool IsFullyOpen => IsOpen && Quaternion.Angle(leaf.localRotation, closed * Quaternion.Euler(0, openAngle, 0)) < 1;
+        public static bool WaitForPassage(NavMeshAgent agent,InteractiveDoor[] doors)
+        {
+            if(!agent||!agent.enabled||!agent.isOnNavMesh||agent.pathPending)return false;
+            var direction=Vector3.ProjectOnPlane(agent.steeringTarget-agent.transform.position,Vector3.up);if(direction.sqrMagnitude<.0001f)return false;direction.Normalize();
+            bool wait=false;
+            foreach(var door in doors)
+            {
+                if(!door||!door.isActiveAndEnabled||!door.TryGetPassage(out var opening))continue;
+                var origin=agent.transform.position;if(origin.y>opening.max.y||origin.y+agent.height<opening.min.y)continue;origin.y=opening.center.y;
+                float reach=Mathf.Max(1.2f,Mathf.Max(opening.size.x,opening.size.z)+agent.radius+.2f);
+                opening.Expand(new Vector3(agent.radius*2,0,agent.radius*2));
+                if(!opening.Contains(origin)&&(!opening.IntersectRay(new Ray(origin,direction),out var distance)||distance>Mathf.Max(reach,agent.speed*Time.deltaTime+agent.radius+.3f)))continue;
+                door.SetOpen(true);wait|=!door.IsFullyOpen;
+            }
+            return wait;
+        }
         private void Awake()
         {
             // The kit's legacy Animator otherwise writes the closed pose after our rotation each frame.
@@ -43,6 +60,9 @@ namespace FastFoodPrototype
         public void SetOpen(bool value, bool playSound)
         {
             if (PunkDamage.Unusable(this)||IsOpen == value) return;
+            if(!value&&TryGetPassage(out var opening))
+                foreach(var collider in Physics.OverlapBox(opening.center,opening.extents+new Vector3(.05f,0,.05f),Quaternion.identity,~0,QueryTriggerInteraction.Ignore))
+                    if(collider.GetComponentInParent<CustomerActor>()||collider.GetComponentInParent<NpcMotor>()||collider.GetComponentInParent<FPSController>())return;
             IsOpen = value;
             if (playSound && RestaurantAudio.Current) RestaurantAudio.Current.PlayDoor(transform.position);
         }

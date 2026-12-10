@@ -33,9 +33,11 @@ namespace FastFoodPrototype
         bool reached, mealReady, saleRecorded;
         bool reviewed;float waited,cleanlinessSum,cleanlinessTime;
         Vector3 seatApproach;
+        InteractiveDoor[] doors;
 
         public void Begin()
         {
+            doors=FindObjectsByType<InteractiveDoor>(FindObjectsSortMode.None);
             InitialPatience = patience;
             Phase = CustomerPhase.Entering;
             routine = StartCoroutine(Visit());
@@ -153,10 +155,14 @@ namespace FastFoodPrototype
             agent.isStopped = false;
             animationDriver.Walk();
             if (!agent.SetDestination(target)) yield break;
-            float elapsed = 0;
+            float elapsed = 0;bool doorWaiting=false;
             while (elapsed < 45)
             {
                 if (!agent || !agent.enabled || !agent.isOnNavMesh) yield break;
+                bool wait=InteractiveDoor.WaitForPassage(agent,doors);
+                if(wait){agent.isStopped=true;agent.velocity=Vector3.zero;animationDriver.Play(animationDriver.motions.idle);}
+                else if(doorWaiting){agent.isStopped=false;animationDriver.Walk();}
+                doorWaiting=wait;
                 elapsed += Time.deltaTime;
                 if (!agent.pathPending)
                 {
@@ -259,7 +265,6 @@ namespace FastFoodPrototype
             Phase = CustomerPhase.Leaving;
             // Chỉ ra bằng cổng chính: areaMask của khách bỏ khu nhân viên, nên đường về luôn qua phòng ăn ra cửa trước
             if (agent) agent.areaMask = CustomerDirector.CustomerAreaMask;
-            foreach (var door in FindObjectsByType<InteractiveDoor>(FindObjectsSortMode.None)) if (door.transform.position.z < 5) door.SetOpen(true);
             yield return Navigate(director.entrance);
             if (director && slot >= 0 && slot < director.actors.Length && director.actors[slot] == this) director.actors[slot] = null;
             Destroy(gameObject);

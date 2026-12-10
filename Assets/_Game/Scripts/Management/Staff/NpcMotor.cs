@@ -42,14 +42,9 @@ namespace FastFoodPrototype
             agent.autoRepath=true;agent.SetPath(path);yield return null;float elapsed=0,travel=0,stuck=0;var progress=transform.position;
             while(agent.enabled&&agent.isOnNavMesh)
             {
-                bool wait=paused;
-                foreach(var door in doors)
-                {
-                    if(!door||!door.gameObject.activeInHierarchy)continue;
-                    Vector3 delta=door.transform.position-transform.position;delta.y=0;
-                    if(delta.sqrMagnitude<2.6f){door.SetOpen(true);if(!door.IsFullyOpen)wait=true;}
-                }
+                bool wait=paused||InteractiveDoor.WaitForPassage(agent,doors);
                 agent.isStopped=wait;
+                if(wait)agent.velocity=Vector3.zero;
                 if(!paused){elapsed+=Time.deltaTime;travel+=Time.deltaTime;}
                 if(elapsed>pathTimeout||travel>travelBudget){BlockedReason="Lối đi hoặc cửa bị chắn quá lâu; đã dừng để thử lại, giữ món đang làm.";break;}
                 if(!wait)
