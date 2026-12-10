@@ -22,12 +22,14 @@ namespace FastFoodPrototype
         public DeliveryState delivery; public int[] cart; public BurgerStep burgerStep; public float burgerElapsed,batchCost; public int delivered; public bool[] trays; public float[] trayCosts; public Vector3 player; public Quaternion playerRotation;
         public RestaurantTaskSave restaurantTasks;
         public MealSave meals;
-        public BuildSave build; public int totalSales,buildPurchases;
+        public BuildSave build; public int totalSales,buildPurchases,hirePurchases;
         public BicycleSaveData[] bicycles;
         public int layoutRevision;
         public InventoryRecord inventory;
         public CityLifeSave cityLife;
         public OutcomeSave outcome;
+        public int[] menuPrices;
+        public string[] storeOwned;
     }
     public sealed class SceneSave : MonoBehaviour
     {
@@ -109,11 +111,11 @@ namespace FastFoodPrototype
             data.doors=All<InteractiveDoor>().Select(d=>new DoorState{id=PersistIdentity.Id(d),open=d.IsOpen}).Concat(All<KitchenFridge>().Select(f=>new DoorState{id=PersistIdentity.Id(f),open=f.IsOpen})).ToArray();
             if(day.tasks)data.restaurantTasks=day.tasks.Capture();
             if(MealService.Current)data.meals=MealService.Current.Capture();
-            if(BuildSystem.Current)data.build=BuildSystem.Current.Capture();data.totalSales=day.totalSales;data.buildPurchases=day.buildPurchases;
+            if(BuildSystem.Current)data.build=BuildSystem.Current.Capture();data.totalSales=day.totalSales;data.buildPurchases=day.buildPurchases;data.hirePurchases=day.hirePurchases;
             data.bicycles=All<BicycleRide>().Select(b=>b.Capture()).ToArray();
             if(PlayerInventory.Current)data.inventory=PlayerInventory.Current.Capture();
             var city=day.GetComponent<CityLifeController>();if(city)data.cityLife=city.Capture();
-            data.outcome = GetComponent<GameOutcome>()?.Capture();
+            data.outcome = GetComponent<GameOutcome>()?.Capture();data.menuPrices=MenuPrices.Capture();data.storeOwned=ComputerStore.Owned.ToArray();
             if(BicycleRide.Active){data.player=BicycleRide.Active.SavedPlayerPosition;data.playerRotation=BicycleRide.Active.transform.rotation;}
             return data;
         }
@@ -147,6 +149,7 @@ namespace FastFoodPrototype
                 var identity=stock.GetComponent<PersistIdentity>();
                 if(identity&&!identity.spawned&&identity.id?.StartsWith("district-kitchen/stock/")==true&&!savedStockIds.Contains(identity.id))stock.gameObject.SetActive(false);
             }
+            ComputerStore.RestoreBikes(data.bicycles);
             foreach(var bike in All<BicycleRide>())
             {
                 var saved=data.bicycles?.FirstOrDefault(b=>b.id==bike.saveId);
@@ -163,7 +166,7 @@ namespace FastFoodPrototype
             var map=Map();
             foreach(var item in data.layout.Where(x=>x.spawned))
             {
-                int index=Array.FindIndex(day.delivery.catalogue.products,p=>p.id==item.product);if(index<0)continue;
+                int index=Array.FindIndex(day.delivery.catalogue.products,p=>p.id==item.product);if(index<0){var store=ComputerStore.Rebuild(item.product);if(store)store.GetComponent<PersistIdentity>().id=item.id;continue;}
                 var go=Instantiate(day.delivery.catalogue.products[index].equipment.gameObject);Register(go,index);go.GetComponent<PersistIdentity>().id=item.id;
                 int n=0;foreach(var slot in go.GetComponentsInChildren<StockSlot>(true))slot.GetComponent<PersistIdentity>().id=item.id+"/slot/"+n++;
                 n=0;foreach(var a in go.GetComponentsInChildren<KitchenAppliance>(true))a.GetComponent<PersistIdentity>().id=item.id+"/appliance/"+n++;
@@ -204,7 +207,7 @@ namespace FastFoodPrototype
                 else {item.transform.SetParent(transform,true);item.transform.SetPositionAndRotation(state.position,state.rotation);if(state.dropped&&state.active){item.transform.SetParent(null,true);DroppedItem.PreparePhysics(item.gameObject);var marker=item.GetComponent<DroppedItem>();if(!marker)marker=item.gameObject.AddComponent<DroppedItem>();marker.stock=item;marker.enabled=true;}}
             }
             foreach(var state in data.appliances)if(map.TryGetValue(state.id,out var p)&&p.TryGetComponent<KitchenAppliance>(out var appliance))appliance.Restore(!string.IsNullOrEmpty(state.item)&&map.TryGetValue(state.item,out var item)?item.GetComponent<StockItem>():null,state.ready,state.elapsed);
-            foreach(var state in data.doors)if(map.TryGetValue(state.id,out var p)){var door=p.GetComponent<InteractiveDoor>();if(door)door.SetOpen(state.open);var fridge=p.GetComponent<KitchenFridge>();if(fridge)fridge.SetOpen(state.open);}
+            foreach(var state in data.doors)if(map.TryGetValue(state.id,out var p)){var door=p.GetComponent<InteractiveDoor>();if(door)door.SetOpen(state.open,false);var fridge=p.GetComponent<KitchenFridge>();if(fridge)fridge.SetOpen(state.open,false);}
             day.day=data.day;day.minutes=data.minutes;day.shop.RestoreMoney(data.money);day.shop.SetOpen(false);day.revenue=data.revenue;day.purchases=data.purchases;day.equipmentPurchases=data.equipmentPurchases;day.sales=data.sales;day.missed=data.missed;day.fixedExpenses=data.fixedExpenses;day.unpaid=data.unpaid;day.ingredientCost=data.ingredientCost;day.lastReport=data.report;
             day.burger.Restore(data.burgerStep,data.burgerElapsed,data.delivered,data.trays,data.batchCost,data.trayCosts);day.computer.RestoreCart(data.cart);day.delivery.Restore(data.delivery,map);
             if(day.burger.requireCarriedMeat&&data.burgerStep==BurgerStep.RawHeld&&!carry.Held)
@@ -219,14 +222,14 @@ namespace FastFoodPrototype
                     carry.RestoreHeld(portion,null);
                 }
             }
-            day.totalSales=data.totalSales;day.buildPurchases=data.buildPurchases;if(BuildSystem.Current)BuildSystem.Current.Restore(data.build);
+            day.totalSales=data.totalSales;day.buildPurchases=data.buildPurchases;day.hirePurchases=data.hirePurchases;if(BuildSystem.Current)BuildSystem.Current.Restore(data.build);
             var cc=carry.GetComponent<CharacterController>();cc.enabled=false;carry.transform.SetPositionAndRotation(data.player,data.playerRotation);cc.enabled=true;
             day.customers.InvalidateNavigation();Physics.SyncTransforms();
             if(day.tasks)day.tasks.Restore(data.restaurantTasks);
             if(MealService.Current)MealService.Current.Restore(data.meals);
             if(PlayerInventory.Current)PlayerInventory.Current.Restore(data.inventory);
             var city=day.GetComponent<CityLifeController>();if(city)city.Restore(data.cityLife);
-            GetComponent<GameOutcome>()?.Restore(data.outcome);
+            GetComponent<GameOutcome>()?.Restore(data.outcome);MenuPrices.Set(data.menuPrices);ComputerStore.RestoreOwned(data.storeOwned);
         }
     }
 }

@@ -65,7 +65,7 @@ namespace FastFoodPrototype.Editor
             Check(rules.DailyTargetFor(1)==500&&rules.DailyTargetFor(2)==600&&rules.DailyTargetFor(10)==1400,"Daily target starts at $500 and rises $100 every day");
             int number=day.day;
             Check(!day.Sleep()&&day.day==number,"Cannot finish a day early before reaching profit target");
-            day.revenue=640;day.ingredientCost=100;day.shop.RestoreMoney(3140);
+            day.revenue=640+day.tasks.TotalDailyWages;day.ingredientCost=100;day.shop.RestoreMoney(3140); // cộng lương nhân viên trả cuối ngày: lãi ròng vẫn đúng $500
             Check(rules.DailyTargetMet,"Profit goal reserves end-of-day operating costs");
             Check(day.Sleep(),"Completed daily target allows finishing day");
             Check(day.day==2&&rules.DailyTarget==600,"Finishing day advances to harder target");

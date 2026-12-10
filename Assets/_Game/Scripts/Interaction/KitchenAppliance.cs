@@ -14,6 +14,7 @@ namespace FastFoodPrototype
         private float elapsed;
         private Vector3 itemScale;
         private bool fitted;
+        private AudioSource fryingAudio;
         public float Elapsed => elapsed;
         public void Restore(StockItem value, bool ready, float time) { var player=carry?carry.GetComponent<CookingPlayerAction>():null;if(player&&player.Station==this)player.StopWorking();RestoreItemScale();Item = value; Ready = ready; elapsed = time; if (Item) { Item.transform.SetParent(workPoint, false); Item.transform.localPosition = Vector3.zero; FitOnBoard(); } }
         void RestoreItemScale(){if(fitted&&Item)Item.transform.localScale=itemScale;fitted=false;}
@@ -103,6 +104,9 @@ namespace FastFoodPrototype
         }
         private void Update()
         {
+            if (Item && !Ready && process == KitchenProcess.Fry && RestaurantAudio.Current)
+                RestaurantAudio.Current.SetLoop(this, RestaurantAudio.Current.frying, .2f, ref fryingAudio);
+            else if (RestaurantAudio.Current) RestaurantAudio.Current.StopLoop(ref fryingAudio);
             if (!Item || Ready) return;
             if(process==KitchenProcess.Cut||process==KitchenProcess.Wash){var player=carry?carry.GetComponent<CookingPlayerAction>():null;if(!player||player.Station!=this||!player.IsWorking||player.IsPaused)return;}
             elapsed += Time.deltaTime;
@@ -125,5 +129,7 @@ namespace FastFoodPrototype
             }
             carry.Tell(stationName + " đã xong. Nhấn E để lấy.");
         }
+
+        void OnDisable() { if (RestaurantAudio.Current) RestaurantAudio.Current.StopLoop(ref fryingAudio); }
     }
 }

@@ -20,6 +20,7 @@ namespace FastFoodPrototype
         public SideDishStation SideStation=>sideStation;
         public bool Cancelled {get;private set;}
         KitchenWorkPoint claimedSite;
+        AudioSource choppingAudio;
         public KitchenAppliance Station { get; private set; }
         public bool IsWorking => engaged && (Station ? Station.Item && !Station.Ready : sideStation ? sideStation.busy&&!sideStation.ready : actionRemaining>0);
         public bool IsPaused => ControlsMenu.BlocksGameplay || StaffTaskUI.IsModal;
@@ -96,6 +97,8 @@ namespace FastFoodPrototype
             if (facing.sqrMagnitude > .001f) transform.rotation = Quaternion.LookRotation(facing);
             body.enabled = true;
             third.visual.localRotation = Quaternion.identity;
+            if (station.process == KitchenProcess.Cut && RestaurantAudio.Current)
+                RestaurantAudio.Current.SetLoop(this, RestaurantAudio.Current.chopping, .18f, ref choppingAudio);
         }
         void Update()
         {
@@ -111,6 +114,7 @@ namespace FastFoodPrototype
             Station = null;
             sideStation=null;
             engaged = false;
+            if (RestaurantAudio.Current) RestaurantAudio.Current.StopLoop(ref choppingAudio);
             if (movement) movement.CanControl = previousControl;
             var finished=actionFinished;actionFinished=null;
             finished?.Invoke(!Cancelled);

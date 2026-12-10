@@ -268,6 +268,7 @@ namespace FastFoodPrototype.Editor
             void Wall(Vector3 c, Vector3 size) { var box = p.gameObject.AddComponent<BoxCollider>(); box.center = c; box.size = size; }
             Wall(new Vector3(x0 - .5f, 4, (z0 + z1) / 2), new Vector3(1, 8, z1 - z0 + 2)); Wall(new Vector3(x1 + .5f, 4, (z0 + z1) / 2), new Vector3(1, 8, z1 - z0 + 2));
             Wall(new Vector3((x0 + x1) / 2, 4, z0 - .5f), new Vector3(x1 - x0 + 2, 8, 1)); Wall(new Vector3((x0 + x1) / 2, 4, z1 + .5f), new Vector3(x1 - x0 + 2, 8, 1));
+            p.gameObject.AddComponent<MapBoundaryWallVisuals>();
         }
 
         // ---------- Areas ----------        // ---------- Areas ----------

@@ -206,6 +206,7 @@ namespace FastFoodPrototype
             var visual=w.animator?w.animator.gameObject:w.body.childCount>0?w.body.GetChild(0).gameObject:null;
             if(!visual)return;
             var actor=director.Spawn(-1,visual);
+            if (actor && RestaurantAudio.Current) RestaurantAudio.Current.PlayDoorbell(w.body.position);
             // Vào quán thành khách: giữ tên, tính cách và những gì đã nói ngoài đường
             var talk=actor?actor.GetComponent<NpcTalkable>():null;
             if(talk)talk.CopyFrom(w.talk);

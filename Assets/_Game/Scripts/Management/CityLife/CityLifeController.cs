@@ -142,7 +142,7 @@ namespace FastFoodPrototype
         }
         IEnumerator Arrest()
         {
-            data.visit=PunkVisitState.Arresting;Tell("Cảnh sát đã chứng kiến lời đòi tiền và uy hiếp. Đang khống chế Punk.");
+            data.visit=PunkVisitState.Arresting;if(day.police)day.police.PlayArrest(punk.transform,2.2f);Tell("Cảnh sát đã chứng kiến lời đòi tiền và uy hiếp. Đang khống chế Punk.");
             yield return new WaitForSeconds(1.8f);
             data.arrested=true;data.protection=false;
             if(day.police)day.police.SetCaseStatus("Cảnh sát Minh: Đã bắt quả tang hành vi uy hiếp, đưa đối tượng về xử lý.");

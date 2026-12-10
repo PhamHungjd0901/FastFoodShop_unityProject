@@ -2258,7 +2258,7 @@ Backend phải đang chạy (bước 2). Trong Unity, đợi Console không còn
 | Uvicorn báo `HTTP 404` cho `/npc` | Chưa lưu `server.py`, hoặc uvicorn chạy không có `--reload` thì phải chạy lại |
 | Chữ trên đầu bị ô vuông | Font không có dấu tiếng Việt. Code đã lấy `RestaurantTasks.Current.font`, kiểm tra font đó có được gán không |
 
-Gửi Claude dòng đỏ trong Console hoặc log trong cửa sổ uvicorn để được sửa giúp.
+Chép dòng đỏ trong Console hoặc log trong cửa sổ uvicorn để tìm nguyên nhân và sửa.
 
 ## Muốn lùi lại?
 Mọi file đều đã commit trên nhánh `backend-ai-nhan-vien`. Lấy lại bản trước khi làm tính năng này thì chạy ở thư mục GỐC (thay `<mã-commit>` bằng commit trước đó, xem bằng `git log --oneline`):

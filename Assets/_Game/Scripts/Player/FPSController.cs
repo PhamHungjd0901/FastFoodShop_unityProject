@@ -25,12 +25,15 @@ namespace FastFoodPrototype
 
         private void Update()
         {
-            if (ControlsMenu.BlocksGameplay || PlayerInventory.IsOpen) return;
-            if (!CanControl || thirdPerson && thirdPerson.MenuOpen) return;
+            if (ControlsMenu.BlocksGameplay || PlayerInventory.IsOpen)
+            { if (RestaurantAudio.Current) RestaurantAudio.Current.UpdateFootsteps(false, transform.position); return; }
+            if (!CanControl || thirdPerson && thirdPerson.MenuOpen)
+            { if (RestaurantAudio.Current) RestaurantAudio.Current.UpdateFootsteps(false, transform.position); return; }
             var keyboard = Keyboard.current;
             var mouse = Mouse.current;
             if (keyboard != null && GameBindings.Pressed(GameAction.Cancel))
             {
+                if (RestaurantAudio.Current) RestaurantAudio.Current.UpdateFootsteps(false, transform.position);
                 UnlockCursor();
                 return;
             }
@@ -56,6 +59,10 @@ namespace FastFoodPrototype
             verticalVelocity += gravity * Time.deltaTime;
             if (thirdPerson && thirdPerson.IsClimbing) verticalVelocity = 0;
             controller.Move((Vector3.ClampMagnitude(direction, 1f) * speed + Vector3.up * verticalVelocity) * Time.deltaTime);
+            Vector3 actualVelocity = controller.velocity;
+            actualVelocity.y = 0f;
+            bool walking = controller.isGrounded && input.sqrMagnitude > .08f && speed > .1f && actualVelocity.sqrMagnitude > .04f;
+            if (RestaurantAudio.Current) RestaurantAudio.Current.UpdateFootsteps(walking, transform.position);
         }
 
         public void LockCursor()
@@ -72,6 +79,10 @@ namespace FastFoodPrototype
             Cursor.visible = true;
         }
 
-        private void OnDisable() => UnlockCursor();
+        private void OnDisable()
+        {
+            if (RestaurantAudio.Current) RestaurantAudio.Current.UpdateFootsteps(false, transform.position);
+            UnlockCursor();
+        }
     }
 }

@@ -68,8 +68,28 @@ namespace FastFoodPrototype
             for (int i = 0; i < roleButtons.Length; i++) { int n = i; roleButtons[i].onClick.AddListener(() => AssignRole((StaffRole)(n + 1))); }
             for (int i = 0; i < employeeButtons.Length; i++) { int n = i; employeeButtons[i].onClick.AddListener(() => { if (n < tasks.staff.Count) { selected = tasks.staff[n]; Refresh(); } }); }
             for (int i = 0; i < optionButtons.Length; i++) { int n = i; optionButtons[i].onClick.AddListener(() => ChooseOption(n)); }
-            addButton.onClick.AddListener(() => { var member = tasks.AddEmployee(); if (member) selected = member; Refresh(); }); closeBoard.onClick.AddListener(Close);
+            addButton.onClick.AddListener(() => { var member = tasks.TryHire(); if (member) selected = member; Refresh(); }); closeBoard.onClick.AddListener(Close);
+            EnsureFireButton();
             pauseButton.onClick.AddListener(() => { if (selected) selected.SetPaused(!selected.manuallyPaused); Refresh(); }); clearButton.onClick.AddListener(() => { if (selected) selected.SetRole(StaffRole.None); Refresh(); });
+        }
+        // Nút sa thải dựng lúc chạy (không sửa scene): thu hẹp 3 nút cũ ở hàng dưới để đủ chỗ. Bấm 2 lần để xác nhận.
+        UnityEngine.UI.Button fireButton; TMP_Text addLabel, fireLabel; StaffMember fireConfirm; float fireConfirmUntil;
+        void EnsureFireButton()
+        {
+            if (fireButton || !addButton || !pauseButton || !clearButton) return;
+            void Fit(UnityEngine.UI.Button b, float x, float width, string label = null)
+            { var r = b.GetComponent<RectTransform>(); r.anchoredPosition = new Vector2(x, r.anchoredPosition.y); r.sizeDelta = new Vector2(width, r.sizeDelta.y); var t = b.GetComponentInChildren<TMP_Text>(true); if (!t) return; t.rectTransform.sizeDelta = new Vector2(width - 28, t.rectTransform.sizeDelta.y); if (label != null) t.text = label; }
+            addLabel = addButton.GetComponentInChildren<TMP_Text>(true);
+            Fit(addButton, 520, 310); Fit(pauseButton, 840, 230); Fit(clearButton, 1080, 220, "Bỏ phân công");
+            float y = addButton.GetComponent<RectTransform>().anchoredPosition.y;
+            fireButton = Button("Fire employee", addButton.transform.parent, new Vector2(1310, y), new Vector2(245, 48), "Sa thải", out fireLabel);
+            fireButton.GetComponent<UnityEngine.UI.Image>().color = new Color(.42f, .13f, .14f);
+            fireButton.onClick.AddListener(() =>
+            {
+                if (!selected) return;
+                if (fireConfirm != selected || Time.unscaledTime > fireConfirmUntil) { fireConfirm = selected; fireConfirmUntil = Time.unscaledTime + 3; Refresh(); return; }
+                fireConfirm = null; if (tasks.Fire(selected)) selected = tasks.staff.FirstOrDefault(); Refresh();
+            });
         }
         void Update()
         {
@@ -142,7 +162,15 @@ namespace FastFoodPrototype
                     bool visible = i < tasks.staff.Count; employeeButtons[i].gameObject.SetActive(visible); if (!visible) continue; var s = tasks.staff[i]; employeeTexts[i].text = (selected == s ? "● " : "") + s.displayName + " · " + RestaurantTasks.RoleName(s.role) + "\n" + (s.IsPaused ? "Tạm dừng" : s.worker.IsBusy ? s.worker.Status : s.activity);
                     employeeButtons[i].GetComponent<UnityEngine.UI.Image>().color = selected == s ? new Color(.15f, .34f, .4f) : new Color(.11f, .16f, .2f);
                 }
-                addButton.interactable = tasks.staff.Count < tasks.maxStaff;
+                addButton.interactable = tasks.staff.Count < tasks.maxStaff && tasks.day.shop.Money >= tasks.hireCost;
+                if (addLabel) addLabel.text = tasks.staff.Count >= tasks.maxStaff ? "Đã đủ " + tasks.maxStaff + " nhân viên" : $"Tuyển nhân viên (${tasks.hireCost})";
+                boardSummary.text += $" · Lương ${tasks.TotalDailyWages}/ngày (${tasks.dailyWagePerStaff}/người)";
+                if (fireButton)
+                {
+                    bool confirming = selected && fireConfirm == selected && Time.unscaledTime <= fireConfirmUntil;
+                    fireButton.interactable = selected && tasks.staff.Count > 1;
+                    fireLabel.text = confirming ? "Bấm lần nữa để sa thải" : selected ? "Sa thải " + selected.displayName : "Sa thải";
+                }
             }
             if (dialog.activeSelf && talking)
             {
