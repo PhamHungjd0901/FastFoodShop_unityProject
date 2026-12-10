@@ -97,9 +97,13 @@ namespace FastFoodPrototype
             if(row.other>0)return "Đặt hàng từ tay / túi vào tủ, kệ bếp";
             return "Hết hàng · Mua thêm trên PC";
         }
-        public bool Consume(IngredientKind kind,StockSlot preferred=null)
+        public StockSlot BurgerSource(IngredientKind kind,StockSlot preferred=null)
+            => StoredSlots.FirstOrDefault(s=>(!preferred||s==preferred)&&s.item.ingredient==kind&&!s.reserved&&s.item.ReadyForBurger);
+        public bool Consume(IngredientKind kind,StockSlot preferred=null,bool forBurger=false)
         {
-            var slot = preferred?StoredSlots.FirstOrDefault(s=>s==preferred&&s.item.ingredient==kind&&!s.reserved):StoredSlots.FirstOrDefault(s => s.item.ingredient == kind&&!s.reserved);
+            var slot = forBurger?BurgerSource(kind,preferred):preferred?StoredSlots.FirstOrDefault(s=>s==preferred&&s.item.ingredient==kind&&!s.reserved):StoredSlots.FirstOrDefault(s => s.item.ingredient == kind&&!s.reserved);
+            if(!slot&&forBurger&&kind==IngredientKind.Lettuce&&Available(kind))
+            {day.hud.Notify("Rau làm burger phải được rửa rồi thái. Đặt rau đã sơ chế trở lại tủ / kệ bếp.");return false;}
             if (!slot) { day.hud.Notify("Hết " + Name(kind) + ". Mua hàng trên PC rồi cất nguyên liệu vào kho."); return false; }
             var item = slot.item; item.units--; day.ingredientCost += item.portionCost;
             if (item.units == 0) { slot.item = null; item.gameObject.SetActive(false); }

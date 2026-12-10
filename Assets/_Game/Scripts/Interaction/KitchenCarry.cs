@@ -29,6 +29,7 @@ namespace FastFoodPrototype
             if(slot.reserved){Tell("Nhân viên đang xử lý ô này.");return false;}
             if (!HandsFree) { Tell("Tay đang bận. Đặt món đang cầm xuống trước."); return false; }
             if (!slot.IsAccessible || !slot.item) return false;
+            if(slot.dispenseOne){Held=slot.TakeOne();origin=null;if(!Held)return false;AttachToHand();return true;}
             origin = slot; Held = slot.item; slot.item = null; slot.reserved = true;
             AttachToHand(); return true;
         }
@@ -53,6 +54,13 @@ namespace FastFoodPrototype
             origin = null;
             if (item) SetLayer(item.gameObject, 0);
             return item;
+        }
+        public bool ConsumeHeld(IngredientKind kind,out float cost)
+        {
+            cost=0;if(!Held||!Held.IsRaw(kind))return false;
+            cost=Held.portionCost;Held.units--;
+            if(Held.units==0){var empty=Release();empty.gameObject.SetActive(false);Destroy(empty.gameObject);}
+            return true;
         }
 
         public bool Place(StockSlot slot)

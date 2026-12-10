@@ -140,6 +140,13 @@ namespace FastFoodPrototype
         }
         void Apply(DaySaveData data)
         {
+            // New starter piles are for a new game. A legacy save must not gain phantom stock with no slot owner.
+            var savedStockIds=new HashSet<string>(data.stock.Select(s=>s.id));
+            foreach(var stock in All<StockItem>())
+            {
+                var identity=stock.GetComponent<PersistIdentity>();
+                if(identity&&!identity.spawned&&identity.id?.StartsWith("district-kitchen/stock/")==true&&!savedStockIds.Contains(identity.id))stock.gameObject.SetActive(false);
+            }
             foreach(var bike in All<BicycleRide>())
             {
                 var saved=data.bicycles?.FirstOrDefault(b=>b.id==bike.saveId);
@@ -187,13 +194,31 @@ namespace FastFoodPrototype
                 StockSlot owner=null;if(!string.IsNullOrEmpty(state.owner)&&map.TryGetValue(state.owner,out var host))owner=host.GetComponent<StockSlot>();
                 if(state.employeeHeld&&day.employee){var employee=day.tasks?day.tasks.staff.FirstOrDefault(s=>s.id==state.employeeId)?.worker:null;(employee?employee:day.employee).RestoreHeld(item,owner);}
                 else if(state.held){if(owner)owner.reserved=true;carry.RestoreHeld(item,owner);}
-                else if(owner&&state.active)owner.Put(item);
+                else if(owner&&state.active)
+                {
+                    if(!owner.HasRoomFor(item))owner=All<StockSlot>().Where(s=>!s.reserved&&s.HasRoomFor(item)&&!StockArea.IsWarehouse(s))
+                        .OrderByDescending(s=>s.allowedIngredients.Length>0).FirstOrDefault();
+                    if(owner)owner.Put(item);
+                    else {item.transform.SetParent(transform,true);item.transform.SetPositionAndRotation(state.position,state.rotation);}
+                }
                 else {item.transform.SetParent(transform,true);item.transform.SetPositionAndRotation(state.position,state.rotation);if(state.dropped&&state.active){item.transform.SetParent(null,true);DroppedItem.PreparePhysics(item.gameObject);var marker=item.GetComponent<DroppedItem>();if(!marker)marker=item.gameObject.AddComponent<DroppedItem>();marker.stock=item;marker.enabled=true;}}
             }
             foreach(var state in data.appliances)if(map.TryGetValue(state.id,out var p)&&p.TryGetComponent<KitchenAppliance>(out var appliance))appliance.Restore(!string.IsNullOrEmpty(state.item)&&map.TryGetValue(state.item,out var item)?item.GetComponent<StockItem>():null,state.ready,state.elapsed);
             foreach(var state in data.doors)if(map.TryGetValue(state.id,out var p)){var door=p.GetComponent<InteractiveDoor>();if(door)door.SetOpen(state.open);var fridge=p.GetComponent<KitchenFridge>();if(fridge)fridge.SetOpen(state.open);}
             day.day=data.day;day.minutes=data.minutes;day.shop.RestoreMoney(data.money);day.shop.SetOpen(false);day.revenue=data.revenue;day.purchases=data.purchases;day.equipmentPurchases=data.equipmentPurchases;day.sales=data.sales;day.missed=data.missed;day.fixedExpenses=data.fixedExpenses;day.unpaid=data.unpaid;day.ingredientCost=data.ingredientCost;day.lastReport=data.report;
             day.burger.Restore(data.burgerStep,data.burgerElapsed,data.delivered,data.trays,data.batchCost,data.trayCosts);day.computer.RestoreCart(data.cart);day.delivery.Restore(data.delivery,map);
+            if(day.burger.requireCarriedMeat&&data.burgerStep==BurgerStep.RawHeld&&!carry.Held)
+            {
+                // Old recipes already charged for this meat. Convert the old carried visual to a real, prepaid portion.
+                int beef=Array.FindIndex(day.delivery.catalogue.products,p=>p.ingredient&&p.ingredient.ingredient==IngredientKind.Beef);
+                if(beef>=0)
+                {
+                    var portion=Instantiate(day.delivery.catalogue.products[beef].ingredient.gameObject).GetComponent<StockItem>();
+                    Register(portion.gameObject,beef);portion.units=1;portion.portionCost=0;
+                    day.burger.Restore(BurgerStep.Empty,0,data.delivered,data.trays,data.batchCost,data.trayCosts);
+                    carry.RestoreHeld(portion,null);
+                }
+            }
             day.totalSales=data.totalSales;day.buildPurchases=data.buildPurchases;if(BuildSystem.Current)BuildSystem.Current.Restore(data.build);
             var cc=carry.GetComponent<CharacterController>();cc.enabled=false;carry.transform.SetPositionAndRotation(data.player,data.playerRotation);cc.enabled=true;
             day.customers.InvalidateNavigation();Physics.SyncTransforms();

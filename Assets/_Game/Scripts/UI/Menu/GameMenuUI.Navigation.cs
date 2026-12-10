@@ -68,6 +68,8 @@ namespace FastFoodPrototype
         {
             if(page==Page.Intro)return;
             if (ControlsMenu.IsOpen || Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame) return;
+            // Cooking owns Esc while a step is in progress: cancel the step before opening a pause menu.
+            if(!IsOpen&&player.GetComponent<CookingPlayerAction>()?.IsWorking==true)return;
             if (IsOpen)
             {
                 if (page == Page.Pause) Resume();

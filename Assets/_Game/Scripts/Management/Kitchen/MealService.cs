@@ -139,10 +139,32 @@ namespace FastFoodPrototype
             {if(!Live(ticket))yield break;station=stations.FirstOrDefault(s=>s.kind==kind&&!s.owner);if(station)break;member.activity="Trạm đang bận, chờ trạm trống";if(!member.IsPaused)wait+=Time.deltaTime;if(wait>member.worker.stationWaitSeconds)yield break;yield return null;}
             try
             {
-            station.owner=member;member.sideStation=station;member.activity="Tới "+(kind==MealKind.Fries?"máy chiên khoai":"máy nước");yield return member.worker.motor.WalkTo(station.Approach,member.GetComponent<CookingNpcAnimation>());
+            station.owner=member;member.sideStation=station;
+            if(kind==MealKind.Fries&&station.requireCarriedPotato&&!station.busy)
+            {
+                StockSlot source=null;wait=0;
+                while(!(source=member.tasks.IngredientSource(IngredientKind.Potato)))
+                {
+                    if(!Live(ticket))yield break;
+                    member.SetIngredientWait(IngredientKind.Potato);member.activity="Chờ khoai trong tủ bánh / khoai";
+                    if(!member.IsPaused)wait+=Time.deltaTime;
+                    if(wait>member.worker.resourceWaitSeconds)yield break;
+                    yield return null;
+                }
+                member.ClearIngredientWait();member.activity="Tới tủ lấy khoai";
+                yield return member.worker.motor.WalkTo(member.tasks.StockApproach(source),member.GetComponent<CookingNpcAnimation>());
+                if(!member.worker.motor.Arrived||!Live(ticket))yield break;
+                if(source.fridge){source.fridge.SetOpen(true);yield return new WaitForSeconds(.7f);}
+                bool taken=member.worker.TakeCookingIngredient(source,IngredientKind.Potato);
+                if(source.fridge)source.fridge.SetOpen(false);
+                if(!taken)yield break;
+                member.activity="Mang khoai tới giỏ chiên";
+            }
+            else member.activity="Tới "+(kind==MealKind.Fries?"máy chiên khoai":"máy nước");
+            yield return member.worker.motor.WalkTo(station.Approach,member.GetComponent<CookingNpcAnimation>());
             if(!member.worker.motor.Arrived){member.worker.Say(member.worker.motor.BlockedReason);yield break;}
             wait=0;
-            while(!station.busy&&!HasIngredients(kind))
+            while(!station.busy&&!(kind==MealKind.Fries&&station.requireCarriedPotato&&member.worker.Held&&member.worker.Held.IsRaw(IngredientKind.Potato))&&!HasIngredients(kind))
             {if(!Live(ticket))yield break;member.SetIngredientWait(MissingIngredientKinds(kind));member.activity=member.IngredientWaitStatus+" · Bổ sung vào tủ / kệ bếp";if(!member.IsPaused)wait+=Time.deltaTime;if(wait>member.worker.resourceWaitSeconds){member.worker.Say(member.activity);yield break;}yield return null;}
             member.ClearIngredientWait();
             if(!Live(ticket))yield break;
@@ -162,7 +184,7 @@ namespace FastFoodPrototype
         }
         static bool Live(OrderTicket ticket)=>ticket&&ticket.state!=TicketState.Cancelled&&ticket.state!=TicketState.Paid&&ticket.customer&&!ticket.customer.leaving;
         public void CancelSide(StaffMember member)
-        {member.worker.SetCookingMotion(null,Vector3.zero);if(member.sideStation&&member.sideStation.owner==member){if(member.sideKind!=MealKind.None)member.sideStation.ReturnReady(member.sideCost);member.sideStation.owner=null;}if(member.sideVisual)Destroy(member.sideVisual);member.sideVisual=null;member.sideStation=null;member.sideKind=MealKind.None;member.sideCost=0;}
+        {member.worker.SetCookingMotion(null,Vector3.zero);if(member.worker.Held&&member.worker.Held.ingredient==IngredientKind.Potato)member.worker.ReturnCookingIngredient();if(member.sideStation&&member.sideStation.owner==member){if(member.sideKind!=MealKind.None)member.sideStation.ReturnReady(member.sideCost);member.sideStation.owner=null;}if(member.sideVisual)Destroy(member.sideVisual);member.sideVisual=null;member.sideStation=null;member.sideKind=MealKind.None;member.sideCost=0;}
         public MealSave Capture()=>new MealSave{held=Held,heldCost=heldCost,dropped=FindObjectsByType<DroppedItem>(FindObjectsSortMode.None).Where(d=>!d.stock&&d.meal!=MealKind.None).Select(d=>new DroppedMealSave{kind=d.meal,cost=d.mealCost,position=d.transform.position,rotation=d.transform.rotation}).ToArray(),stations=FindObjectsByType<SideDishStation>(FindObjectsSortMode.None).Select(s=>new SideStationSave{id=s.SaveId,busy=s.busy,ready=s.ready,elapsed=s.elapsed,cost=s.cost}).ToArray()};
         public void Restore(MealSave save)
         {

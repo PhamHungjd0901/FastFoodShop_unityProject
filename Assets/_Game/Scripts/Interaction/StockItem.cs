@@ -18,6 +18,27 @@ namespace FastFoodPrototype
         public GameObject cookedVisual, cutVisual;
         public GameObject visual;
         public bool processed, washed;
+        public bool CanWash => canWash || ingredient == IngredientKind.Lettuce;
+        public bool NeedsWashBeforeCut => ingredient == IngredientKind.Lettuce && !washed;
+        public bool ReadyForBurger => ingredient != IngredientKind.Lettuce || washed && processed && visualState == 2;
+        public bool IsRaw(IngredientKind kind) => ingredient==kind&&units>0&&!processed&&!(GetComponent<DeliveryPackage>()&&GetComponent<DeliveryPackage>().sealedBox);
+
+        public StockItem SplitOne()
+        {
+            if(units<=1)return this;
+            var portion=Instantiate(gameObject).GetComponent<StockItem>();
+            portion.name=displayName+" / 1 phần";portion.units=1;units--;
+            PersistIdentity.Ensure(portion.gameObject);
+            var identity=portion.GetComponent<PersistIdentity>();
+            identity.id=System.Guid.NewGuid().ToString("N");identity.spawned=true;
+            var day=ShopDay.Current;
+            if(day&&day.delivery&&day.delivery.catalogue)
+            {
+                var product=System.Array.Find(day.delivery.catalogue.products,p=>p.ingredient&&p.ingredient.ingredient==ingredient);
+                if(product!=null)identity.productId=product.id;
+            }
+            return portion;
+        }
         public string Status => displayName + (ingredient != IngredientKind.None ? " · " + units + " phần" : "") + (processed ? " · đã sơ chế" : "") + (washed ? " · sạch" : "");
 
         public void ReplaceVisual(GameObject prefab)

@@ -51,13 +51,14 @@ namespace FastFoodPrototype
                 if(process==KitchenProcess.Cut)return CuttingPrompt;
                 if(Item)return Ready?"[E] Lấy "+Item.Status:"Đang xử lý · "+Mathf.Max(0,Mathf.CeilToInt(duration-elapsed))+" giây";
                 if(!carry||!carry.Held)return "Cầm nguyên liệu hoặc dụng cụ phù hợp từ tủ / kệ trước";
-                var held=carry.Held;bool valid=process==KitchenProcess.Heat?held.canHeat:process==KitchenProcess.Fry?held.canFry:held.canWash;
+                var held=carry.Held;bool valid=process==KitchenProcess.Heat?held.canHeat:process==KitchenProcess.Fry?held.canFry:held.CanWash;
+                if(process==KitchenProcess.Wash&&held.ingredient==IngredientKind.Lettuce&&held.washed)return "Rau đã sạch · Mang tới thớt để thái";
                 if(!valid||held.processed&&process!=KitchenProcess.Wash)return "Món đang cầm không phù hợp hoặc đã sơ chế xong";
                 return "[E] Đặt "+held.displayName+" để "+(process==KitchenProcess.Heat?"nướng / hâm nóng":process==KitchenProcess.Fry?"chiên":"rửa");
             }
         }
         string CuttingPrompt => NpcUsing ? "Nhân viên đang dùng thớt này · Chọn thớt trống bên cạnh" : Item ? Ready ? "[E] Lấy "+Item.Status : PlayerWorking ? "Đang thái "+Item.displayName+" · "+Mathf.CeilToInt(duration-elapsed)+"s · Esc dừng" : "[E] Tiếp tục thái "+Item.displayName
-            : carry&&carry.Held ? carry.Held.canCut&&!carry.Held.processed ? "[E] Đặt "+carry.Held.displayName+" lên thớt và thái" : "Nguyên liệu đang cầm không thể thái" : "Cầm rau/củ từ tủ hoặc kệ để thái";
+            : carry&&carry.Held ? carry.Held.NeedsWashBeforeCut ? "Rửa rau tại bồn rửa trước khi thái" : carry.Held.canCut&&!carry.Held.processed ? "[E] Đặt "+carry.Held.displayName+" lên thớt và thái" : "Nguyên liệu đang cầm không thể thái" : "Cầm rau/củ đã rửa từ tủ hoặc kệ để thái";
         public override void Interact()
         {
             if(NpcUsing){carry.Tell(CuttingPrompt);return;}
@@ -65,7 +66,17 @@ namespace FastFoodPrototype
             {
                 if (!Ready)
                 {
-                    if(process==KitchenProcess.Cut&&!PlayerWorking){var player=carry.GetComponent<CookingPlayerAction>();if(player){if(player.CanBegin(this,out var why))player.Begin(this);else carry.Tell(why);}else carry.Tell("Tới gần phía trước thớt để tiếp tục thái.");}
+                    if((process==KitchenProcess.Cut||process==KitchenProcess.Wash)&&!PlayerWorking)
+                    {
+                        var player=carry.GetComponent<CookingPlayerAction>();
+                        if(player)
+                        {
+                            if(process==KitchenProcess.Wash)player.Begin(this);
+                            else if(player.CanBegin(this,out var why))player.Begin(this);
+                            else carry.Tell(why);
+                        }
+                        else carry.Tell("Tới gần phía trước trạm để tiếp tục sơ chế.");
+                    }
                     else carry.Tell(Prompt);
                     return;
                 }
@@ -75,7 +86,9 @@ namespace FastFoodPrototype
             }
             var candidate = carry.Held;
             if (!candidate) { carry.Tell("Cầm một món từ tủ hoặc kệ trước."); return; }
-            bool valid = process == KitchenProcess.Heat ? candidate.canHeat : process == KitchenProcess.Fry ? candidate.canFry : process == KitchenProcess.Cut ? candidate.canCut : candidate.canWash;
+            if(process==KitchenProcess.Cut&&candidate.NeedsWashBeforeCut){carry.Tell("Rửa rau tại bồn rửa trước khi thái.");return;}
+            if(process==KitchenProcess.Wash&&candidate.ingredient==IngredientKind.Lettuce&&candidate.washed){carry.Tell("Rau đã sạch. Mang tới thớt để thái.");return;}
+            bool valid = process == KitchenProcess.Heat ? candidate.canHeat : process == KitchenProcess.Fry ? candidate.canFry : process == KitchenProcess.Cut ? candidate.canCut : candidate.CanWash;
             if (!valid || candidate.processed && process != KitchenProcess.Wash) { carry.Tell("Món này không phù hợp hoặc đã sơ chế xong."); return; }
             var action=carry.GetComponent<CookingPlayerAction>();
             if(process==KitchenProcess.Cut)
@@ -91,11 +104,17 @@ namespace FastFoodPrototype
         private void Update()
         {
             if (!Item || Ready) return;
-            if(process==KitchenProcess.Cut){var player=carry?carry.GetComponent<CookingPlayerAction>():null;if(!player||player.Station!=this||!player.IsWorking||player.IsPaused)return;}
+            if(process==KitchenProcess.Cut||process==KitchenProcess.Wash){var player=carry?carry.GetComponent<CookingPlayerAction>():null;if(!player||player.Station!=this||!player.IsWorking||player.IsPaused)return;}
             elapsed += Time.deltaTime;
             if (elapsed < duration) return;
             Ready = true;
-            if (process == KitchenProcess.Wash) Item.washed = true;
+            if (process == KitchenProcess.Wash)
+            {
+                // Legacy saves may contain lettuce cut before washing. It must be cut again after washing.
+                if(Item.ingredient==IngredientKind.Lettuce&&!Item.washed&&Item.processed)
+                {Item.processed=false;Item.visualState=0;Item.ReplaceVisual(Item.rawVisual);}
+                Item.washed = true;
+            }
             else
             {
                 Item.processed = true;

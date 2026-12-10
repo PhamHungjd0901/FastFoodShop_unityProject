@@ -4,6 +4,7 @@ namespace FastFoodPrototype
     public sealed class SideDishStation : KitchenStation
     {
         public MealKind kind;
+        public bool requireCarriedPotato;
         public float seconds=5;
         public Vector3 approachOffset=new Vector3(0,0,-1.2f);
         public GameObject cookingVisual,readyVisual;
@@ -29,7 +30,10 @@ namespace FastFoodPrototype
             {
                 if(owner)return "Trạm đang bận · Chờ nhân viên làm xong";
                 if(busy&&!ready)return (kind==MealKind.Fries?"Đang chiên khoai":"Đang rót nước")+" · "+Mathf.Max(0,Mathf.CeilToInt(seconds-elapsed))+" giây";
-                if(ShopDay.Current&&ShopDay.Current.burger.carry&&!ShopDay.Current.burger.carry.HandsFree)return "Tay đang bận · Đặt món xuống trước";
+                var carry=ShopDay.Current?ShopDay.Current.burger.carry:null;
+                if(requireCarriedPotato&&kind==MealKind.Fries&&!busy)
+                    return carry&&carry.Held&&carry.Held.IsRaw(IngredientKind.Potato)?"[E] Bỏ phần khoai đang cầm vào giỏ chiên":"Lấy 1 phần khoai từ tủ bánh / khoai rồi mang tới giỏ chiên";
+                if(carry&&!carry.HandsFree)return "Tay đang bận · Đặt món xuống trước";
                 if(ready)return "[E] "+(kind==MealKind.Fries?"Lấy phần khoai đã chiên":"Lấy ly nước đã rót");
                 var missing=MealService.Current?MealService.Current.MissingIngredients(kind):null;
                 if(missing!=null)return "Thiếu "+missing+" · Bổ sung vào tủ / kệ bếp";
@@ -40,7 +44,15 @@ namespace FastFoodPrototype
         void Update(){if(busy&&!ready&&(!owner||!owner.IsPaused)){elapsed+=Time.deltaTime*(owner?owner.WorkSpeed:1);if(elapsed>=seconds)ready=true;}bool showStationFood=!owner||!owner.worker.WorkAnimation.HasValue;if(cookingVisual)cookingVisual.SetActive(busy&&!ready&&showStationFood);if(readyVisual)readyVisual.SetActive(ready&&showStationFood);}
         public bool StartBatch(StaffMember member=null)
         {
-            if(busy)return false;var meals=MealService.Current;var missing=meals.MissingIngredients(kind);if(missing!=null){ShopDay.Current.hud.Notify("Thiếu "+missing+" · Bổ sung vào tủ / kệ bếp.");return false;}
+            if(busy)return false;
+            if(kind==MealKind.Fries&&requireCarriedPotato)
+            {
+                float portionCost=0;
+                bool supplied=member?member.worker.ConsumeCookingIngredient(IngredientKind.Potato,out portionCost):ShopDay.Current.burger.carry.ConsumeHeld(IngredientKind.Potato,out portionCost);
+                if(!supplied){ShopDay.Current.hud.Notify("Phải lấy khoai thật từ tủ rồi bỏ vào giỏ chiên.");return false;}
+                ShopDay.Current.ingredientCost+=portionCost;cost=portionCost;busy=true;ready=false;elapsed=0;owner=member;return true;
+            }
+            var meals=MealService.Current;var missing=meals.MissingIngredients(kind);if(missing!=null){ShopDay.Current.hud.Notify("Thiếu "+missing+" · Bổ sung vào tủ / kệ bếp.");return false;}
             float previous=ShopDay.Current.ingredientCost;
             if(kind==MealKind.Fries)ShopDay.Current.inventory.Consume(IngredientKind.Potato);
             else {ShopDay.Current.inventory.Consume(IngredientKind.Cup);ShopDay.Current.inventory.Consume(IngredientKind.DrinkBase);}
@@ -51,7 +63,9 @@ namespace FastFoodPrototype
         public override void Interact()
         {
             if(owner){ShopDay.Current.hud.Notify("Trạm đang bận · Chờ nhân viên làm xong.");return;}
-            if(!ShopDay.Current.burger.carry.HandsFree){ShopDay.Current.hud.Notify("Tay đang bận · Đặt món xuống trước.");return;}
+            var carry=ShopDay.Current.burger.carry;
+            bool loadingPotatoes=requireCarriedPotato&&kind==MealKind.Fries&&!busy&&carry.Held&&carry.Held.IsRaw(IngredientKind.Potato);
+            if(!carry.HandsFree&&!loadingPotatoes){ShopDay.Current.hud.Notify("Tay đang bận · Đặt món xuống trước.");return;}
             if(busy&&!ready){ShopDay.Current.hud.Notify(Prompt);return;}
             if(ready)MealService.Current.TakePlayer(this);else if(!busy&&StartBatch())ShopDay.Current.burger.carry.GetComponent<CookingPlayerAction>().BeginSide(this);
         }

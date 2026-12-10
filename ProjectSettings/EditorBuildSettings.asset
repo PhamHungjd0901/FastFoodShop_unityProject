@@ -6,24 +6,27 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/_Game/Scenes/Restaurant_District1.unity
+    guid: a9df27f62e79ec3478eba8b8107bafed
+  - enabled: 0
     path: Assets/_Game/Scenes/Restaurant_Stage4.unity
     guid: 03ea738a801a68f4daa6112a4dfc99f0
-  - enabled: 1
+  - enabled: 0
     path: Assets/_Game/Scenes/Restaurant_Stage3.unity
     guid: 4095841759ebb544caae6f360748815c
-  - enabled: 1
+  - enabled: 0
     path: Assets/_Game/Scenes/Restaurant_Neighborhood.unity
     guid: d84670e97496dea44beb3bcf0b67009e
-  - enabled: 1
+  - enabled: 0
     path: Assets/_Game/Scenes/Restaurant_FastFoodKit.unity
     guid: 736f22b5f9a50ee4faa54e84373c5cfd
-  - enabled: 1
+  - enabled: 0
     path: Assets/_Game/Scenes/Restaurant_Milestone2.unity
     guid: 1bf4d4c61509b824c9291f2a4c8d55a1
-  - enabled: 1
+  - enabled: 0
     path: Assets/_Game/Scenes/Restaurant.unity
     guid: 94503134e9873444a95e2ec09758d996
-  - enabled: 1
+  - enabled: 0
     path: Assets/Scenes/SampleScene.unity
     guid: 99c9720ab356a0642a771bea13969a05
   m_configObjects:

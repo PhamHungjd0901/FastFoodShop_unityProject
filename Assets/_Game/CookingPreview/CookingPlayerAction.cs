@@ -13,20 +13,21 @@ namespace FastFoodPrototype
         bool previousControl;
         bool engaged;
         SideDishStation sideStation;
-        float actionUntil;
+        float actionRemaining;
+        System.Action<bool> actionFinished;
         Vector3 actionContact;
         public CookingTestAction Action {get;private set;}=CookingTestAction.CuttingLoop;
         public SideDishStation SideStation=>sideStation;
         public bool Cancelled {get;private set;}
         KitchenWorkPoint claimedSite;
         public KitchenAppliance Station { get; private set; }
-        public bool IsWorking => engaged && (Station ? Station.Item && !Station.Ready : sideStation ? sideStation.busy&&!sideStation.ready : Time.time<actionUntil);
+        public bool IsWorking => engaged && (Station ? Station.Item && !Station.Ready : sideStation ? sideStation.busy&&!sideStation.ready : actionRemaining>0);
         public bool IsPaused => ControlsMenu.BlocksGameplay || StaffTaskUI.IsModal;
         public Vector3 WorkContact => Station ? Station.workPoint.position : sideStation ? sideStation.WorkContact : actionContact;
-        public bool PlayAt(CookingTestAction action,Vector3 point,float seconds)
+        public bool PlayAt(CookingTestAction action,Vector3 point,float seconds,System.Action<bool> finished=null)
         {
-            InitializeAnimation();if(!animationDriver||IsWorking||!movement||!movement.enabled)return false;
-            previousControl=movement.CanControl;movement.CanControl=false;engaged=true;Cancelled=false;Action=action;actionContact=point;actionUntil=Time.time+Mathf.Max(1,seconds);
+            InitializeAnimation();if(!animationDriver||engaged||!movement||!movement.enabled||!library||!library.Find(action)?.clip)return false;
+            previousControl=movement.CanControl;movement.CanControl=false;engaged=true;Cancelled=false;Action=action;actionContact=point;actionRemaining=Mathf.Max(1,seconds);actionFinished=finished;
             animationDriver.RestartMotion();
             var facing=point-transform.position;facing.y=0;if(facing.sqrMagnitude>.01f)transform.rotation=Quaternion.LookRotation(facing);third.visual.localRotation=Quaternion.identity;return true;
         }
@@ -73,11 +74,16 @@ namespace FastFoodPrototype
         {
             if (Station == station) return;
             var site = station.GetComponentInChildren<KitchenWorkPoint>();
-            if(!site&&station.process!=KitchenProcess.Cut){PlayAt(station.process==KitchenProcess.Wash?CookingTestAction.WashingLoop:station.process==KitchenProcess.Fry?CookingTestAction.Pan:CookingTestAction.Grilling,station.workPoint.position,station.duration);return;}
+            if(!site&&station.process!=KitchenProcess.Cut)
+            {
+                if(PlayAt(station.process==KitchenProcess.Wash?CookingTestAction.WashingLoop:station.process==KitchenProcess.Fry?CookingTestAction.Pan:CookingTestAction.Grilling,station.workPoint.position,station.duration))Station=station;
+                return;
+            }
             if(!site||!site.TryClaim(this)){movement.GetComponent<KitchenCarry>().Tell("Thớt đang có người sử dụng.");return;}
             claimedSite=site;
             previousControl = movement.CanControl;
             Station = station;
+            actionFinished=null;
             Action=station.process==KitchenProcess.Cut?CookingTestAction.CuttingLoop:station.process==KitchenProcess.Wash?CookingTestAction.WashingLoop:station.process==KitchenProcess.Fry?CookingTestAction.Pan:CookingTestAction.Grilling;
             animationDriver.RestartMotion();
             Cancelled=false;
@@ -95,6 +101,7 @@ namespace FastFoodPrototype
         {
             if (!engaged) return;
             if(GameBindings.Pressed(GameAction.Cancel)){Cancelled=true;GameBindings.Consume(GameAction.Cancel);StopWorking();return;}
+            if(!Station&&!sideStation&&!IsPaused)actionRemaining=Mathf.Max(0,actionRemaining-Time.deltaTime);
             if (!IsWorking) StopWorking();
         }
         public void StopWorking()
@@ -105,8 +112,10 @@ namespace FastFoodPrototype
             sideStation=null;
             engaged = false;
             if (movement) movement.CanControl = previousControl;
+            var finished=actionFinished;actionFinished=null;
+            finished?.Invoke(!Cancelled);
         }
         public void Cancel(){Cancelled=true;StopWorking();}
-        void OnDisable() => StopWorking();
+        void OnDisable() => Cancel();
     }
 }

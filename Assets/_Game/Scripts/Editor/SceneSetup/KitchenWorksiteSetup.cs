@@ -142,7 +142,8 @@ namespace FastFoodPrototype.Editor
                     lane.assemblySite.SetStandPosition(Stand(assemblyTable, lane.assemblySite.transform.position));
                     EditorUtility.SetDirty(lane.assemblySite);
                 }
-                if (lane.compact)
+                // Explicit grill contacts now belong to the real oven, not the old counter or mini stoves.
+                if (lane.compact&&!f.requireCarriedMeat)
                 {
                     bool alreadyBound = lane.grillSite;
                     var stove = alreadyBound ? lane.grillSite.transform.parent : lane.GetComponentsInChildren<Transform>(true).First(t => t.name == "Prop_MiniStove");

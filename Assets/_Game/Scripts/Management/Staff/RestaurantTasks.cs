@@ -132,13 +132,13 @@ namespace FastFoodPrototype
         }
         public void ReleaseTicket(OrderTicket ticket,CookingLane lane)
         {if(lane)lane.cook=null;if(ticket&&ticket.state!=TicketState.Cancelled&&ticket.state!=TicketState.Paid)PlacePrinted(ticket);}
-        public StockSlot IngredientSource(IngredientKind kind)=>day.inventory.StoredSlots.FirstOrDefault(s=>s.item.ingredient==kind&&!s.reserved);
+        public StockSlot IngredientSource(IngredientKind kind)=>day.inventory.StoredSlots.Where(s=>s.item.ingredient==kind&&!s.reserved).OrderByDescending(s=>s.item.ReadyForBurger).FirstOrDefault();
         public Vector3 StockApproach(StockSlot slot)
         {
             if(StockArea.IsWarehouse(slot))return new Vector3(slot.transform.position.x,.15f,slot.transform.position.z-1.2f);
-            return new Vector3(slot.transform.position.x+(slot.fridge?1.35f:0),.15f,slot.transform.position.z-(slot.fridge?0:1.1f));
+            var p=slot.transform.position+(slot.fridge?slot.fridge.transform.forward*1.35f:Vector3.back*1.1f);p.y=.15f;return p;
         }
-        static bool Fits(StockSlot slot,StockItem item)=>slot.storage==SlotStorage.Worktop||slot.storage==SlotStorage.DryShelf&&item.storage==FoodStorage.Dry||slot.storage==SlotStorage.Refrigerator&&item.storage==FoodStorage.Chilled||slot.storage==SlotStorage.Freezer&&item.storage==FoodStorage.Frozen||slot.storage==SlotStorage.Utensils&&item.storage==FoodStorage.Utensil;
+        static bool Fits(StockSlot slot,StockItem item)=>slot.HasRoomFor(item);
         public bool FindStockJob(out StockSlot source,out StockSlot target,bool reserve=false)
         {
             source=null;target=null;var slots=FindObjectsByType<StockSlot>(FindObjectsSortMode.None);
@@ -207,7 +207,7 @@ namespace FastFoodPrototype
                 for(int i=0;i<staff.Count;i++)
                 {var member=staff[i];if(i>=save.staff.Length){member.role=StaffRole.None;member.manuallyPaused=false;continue;}var state=save.staff[i];member.id=state.id;member.displayName=state.name;Configure(member);member.role=state.role;member.manuallyPaused=state.paused;member.transform.position=state.position;if(member.worker.motor.agent.enabled&&member.worker.motor.agent.isOnNavMesh)member.worker.motor.agent.Warp(state.position);}
             }
-            if(save.lanes!=null)foreach(var state in save.lanes){var lane=lanes.FirstOrDefault(l=>!string.IsNullOrEmpty(state.id)?PersistIdentity.Id(l)==state.id:l.index==state.index);if(lane)lane.workflow.Restore(state.step,state.elapsed,0,new bool[0],state.cost,new float[0]);}
+            if(save.lanes!=null)foreach(var state in save.lanes){var lane=lanes.FirstOrDefault(l=>!string.IsNullOrEmpty(state.id)?PersistIdentity.Id(l)==state.id:l.index==state.index);if(lane)lane.workflow.Restore(lane.workflow.requireCarriedMeat&&state.step==BurgerStep.RawHeld?BurgerStep.Empty:state.step,state.elapsed,0,new bool[0],state.cost,new float[0]);}
             if(save.cleaning!=null)foreach(var state in save.cleaning){var spot=cleaning.FirstOrDefault(c=>c.id==state.id);if(spot)spot.dirt=state.dirt;}
         }
     }

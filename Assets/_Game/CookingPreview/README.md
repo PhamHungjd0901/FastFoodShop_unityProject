@@ -43,9 +43,15 @@ Các điểm `KitchenWorkPoint` nằm dưới model bàn, bếp nhỏ, thớt v�
 
 Người chơi tới gần và hướng về vật tương tác sẽ thấy thanh hướng dẫn phía dưới màn hình. Chú thích và thao tác dùng cùng một mục tiêu, hiện đúng phím đã cài lại, tự ẩn khi đi xa hoặc mở menu. Xe đạp giữ thanh hướng dẫn riêng.
 
-Người chơi tự làm burger ở dãy bếp chính sát tường có nhãn 01–04. Nhìn khay thịt sống và nhấn phím tương tác (mặc định E), đặt lên bếp, chờ từng mặt chín rồi nhấn E để lật/lấy thịt, mang khay tới bàn lắp và thêm bánh, rau, thịt, sốt. Các vùng tương tác của bếp và khay được căn theo vị trí món ăn. Nhân viên ưu tiên hai bếp phụ; khi người chơi bắt đầu một mẻ, trạm được giữ cho người chơi đến khi giao burger. Mẻ người chơi đang làm ở bếp chính cũng được giữ khi tải lại tiến trình.
+District 1 có tủ thịt, tủ rau và tủ vỏ bánh/khoai. Mỗi ô chứa tối đa 64 phần cùng loại và cùng mức sơ chế, và mỗi lần lấy từ tủ cho ra một phần. Mở tủ thịt, nhấn E lấy thịt rồi mang tới vỉ nướng cạnh máy chiên. Nhấn E để đặt thịt, chờ từng mặt chín rồi lật. Sau khi chuyển thịt ra khay, tới bàn inox trống cạnh khu sơ chế để nhấn E nhấc cả khay và mang tới bàn lắp. Khay trên bàn biến mất khi đang được cầm, rồi hiện tại bàn lắp sau khi đặt xuống. Tiếp tục thêm bánh, rau, thịt và sốt. Người chơi và hai luồng nấu của nhân viên dùng các điểm thao tác riêng trên cùng vỉ nướng. Mẻ đang làm được giữ khi tải lại.
 
-Chuỗi burger: lấy nguyên liệu → đặt thịt lên bếp → nướng/lật thịt → lấy thịt chín → lắp bánh → rửa và thái rau → nêm sốt → bày burger → mang tới đúng mâm. Khoai dùng chuyển động nấu căn với giỏ chiên có sẵn. Nước dùng rót và khuấy. Phiếu được đặt xuống mặt làm việc để hai tay trống khi nấu. Thời gian nướng, nguyên liệu và thanh toán vẫn do gameplay thật quyết định.
+Burger bắt buộc dùng rau đã **rửa rồi thái**. Lấy rau từ tủ/kệ, mang tới bồn rửa và nhấn E, đợi rửa xong rồi lấy ra. Mang rau sạch tới thớt trống, nhấn E để thái, đợi xong và lấy ra; đặt rau đã sơ chế trở lại ô tủ/kệ bếp trước khi thêm lên bánh. Rau sống và rau chỉ mới rửa đều chưa dùng được. Có thể sơ chế trước nhiều phần để cả người chơi và nhân viên dùng chung.
+
+Mỗi thao tác burger chỉ chuyển bước và trừ nguyên liệu khi animation hoàn tất. Bấm E liên tục không bỏ qua bước hoặc tạo thêm món. Esc hủy thao tác đang làm; nguyên liệu chưa dùng vẫn được giữ lại. Rửa/thái bị dừng phải tiếp tục tại đúng trạm, không tự hoàn tất khi bỏ đi. Lưu giữa thao tác ghi bước đã hoàn thành gần nhất; tải lại cần làm tiếp thao tác dở. Nhân viên cũng phải rửa, thái rồi mới thêm rau, và nhả chỗ/nguyên liệu khi bị hủy việc.
+
+Chạy **Fast Food Prototype → Checks → Strict Burger Recipe** để kiểm tra toàn bộ chuỗi bằng người chơi thật trong Play Mode, chặn bỏ bước, hủy thao tác, sơ chế rau, lưu/tải và NPC làm tiếp món dở. Báo cáo nằm ở `output/StrictBurger/Checks.txt`; bài kiểm tra dùng file lưu riêng.
+
+Để chiên khoai, lấy một phần khoai sống từ tủ vỏ bánh/khoai, mang tới giỏ chiên cạnh vỉ nướng rồi nhấn E để bỏ khoai vào. Đợi chín rồi nhấn E để lấy phần khoai chiên. Nhân viên cũng đi lấy khoai thật trước khi tới máy chiên. Nước dùng động tác rót và khuấy.
 
 Khách nhận đủ món, thanh toán, trở lại bàn dùng bữa rồi rời quán. Khách gọi burger/khoai cầm đúng món; khách chỉ gọi nước chỉ uống. Thân trên được ghép với tư thế ngồi có sẵn để giữ tiếp xúc ghế. Các động tác wok, xay trái cây và các biến thể có đủ trong scene thử; công thức burger/khoai/nước dùng những động tác phù hợp với món hiện có.
 

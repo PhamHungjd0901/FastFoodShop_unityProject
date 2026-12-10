@@ -57,7 +57,7 @@ namespace FastFoodPrototype.Editor
         private static void Schedule()
         {
             phase = 0; batch = 0; actionIndex = 0; queued = false; checkedWait = false;
-            settle = EditorApplication.timeSinceStartup + 1; deadline = settle + 120;
+            settle = EditorApplication.timeSinceStartup + 1; deadline = settle + 240;
             EditorApplication.update -= Tick; EditorApplication.update += Tick;
         }
 
@@ -135,7 +135,9 @@ namespace FastFoodPrototype.Editor
         {
             if (queued)
             {
-                Press(); queued = false;
+                Press();
+                if(flow.IsPreparing)return;
+                queued = false;
                 if (batch == 3 && actionIndex == 12)
                 {
                     Check(flow.Step == BurgerStep.CompleteHeld && flow.PendingOrders == 3 && flow.DeliveredCount == 3 && flow.heldBurgerTray.activeSelf, "full counter rejects placement without losing or duplicating burger");
