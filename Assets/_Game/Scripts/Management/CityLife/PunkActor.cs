@@ -6,7 +6,8 @@ namespace FastFoodPrototype
     public sealed class PunkActor:KitchenStation
     {
         public CityLifeController city;public NpcMotor motor;
-        Animator animator;RuntimeAnimatorController normalController;AnimatorOverrideController threatController;float gestureUntil;
+        Animator animator;RuntimeAnimatorController normalController;AnimatorOverrideController threatController;float gestureUntil,attackUntil;Transform attackTarget;bool kicking;
+        public bool Attacking=>attackTarget&&Time.time<attackUntil;
         public void Initialize(CityLifeController owner)
         {
             city=owner;stationName="Punk";animator=GetComponent<Animator>();
@@ -27,11 +28,27 @@ namespace FastFoodPrototype
         public override void Interact(){if(city&&city.IsDisrupting)CityDialogueUI.Current.Open(CityDialogueKind.Punk);else if(city)city.Tell("Chờ Punk dừng lại để nói chuyện.");}
         public void Gesture(){gestureUntil=Time.time+2.4f;}
         public void StopGesture(){gestureUntil=0;}
+        public void Attack(Transform target,bool kick,float duration)
+        {
+            attackTarget=target;kicking=kick;attackUntil=Time.time+duration;motor.Halt();
+            animator.runtimeAnimatorController=kick?normalController:threatController?threatController:normalController;animator.Play("Idle Walk Run Blend",0,0);
+        }
+        public void StopAttack(){attackUntil=0;attackTarget=null;}
+        void LateUpdate()
+        {
+            if(!Attacking||!kicking||!animator.isHuman)return;
+            var upper=animator.GetBoneTransform(HumanBodyBones.RightUpperLeg);var lower=animator.GetBoneTransform(HumanBodyBones.RightLowerLeg);var foot=animator.GetBoneTransform(HumanBodyBones.RightFoot);if(!upper||!lower||!foot)return;
+            float wave=Mathf.Sin(Mathf.Clamp01(1-(attackUntil-Time.time)/1.1f)*Mathf.PI);
+            var target=Vector3.Lerp(foot.position,transform.position+transform.forward*.85f+Vector3.up*.65f,wave);
+            upper.rotation=Quaternion.FromToRotation(foot.position-upper.position,target-upper.position)*upper.rotation;
+            lower.rotation=Quaternion.Slerp(lower.rotation,upper.rotation,Mathf.Clamp01(wave)*.65f);
+        }
         void Update()
         {
             if(!animator||!motor)return;
             var carry=GetComponent<PunkCarry>();if(carry&&carry.AnimatingPickup)return;
-            var controller=Time.time<gestureUntil&&threatController?threatController:normalController;
+            if(Attacking){var face=attackTarget.position-transform.position;face.y=0;if(face.sqrMagnitude>.01f)transform.rotation=Quaternion.LookRotation(face);}
+            var controller=Attacking?(kicking?normalController:threatController?threatController:normalController):Time.time<gestureUntil&&threatController?threatController:normalController;
             if(animator.runtimeAnimatorController!=controller)animator.runtimeAnimatorController=controller;
             animator.SetFloat("Speed",motor.IsMoving?motor.agent.velocity.magnitude:0);animator.SetFloat("MotionSpeed",1);animator.SetBool("Grounded",true);
         }

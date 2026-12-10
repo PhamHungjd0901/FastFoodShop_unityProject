@@ -39,6 +39,7 @@ namespace FastFoodPrototype
                 foreach (var m in BuildSystem.Current.catalog.materials) { var mat = m; Add($"{m.title} · {m.packUnits} {m.unit}", null, m.packPrice, null, () => { BuildSystem.Current.BuyMaterial(mat, out var r); return r; }); }
             if (tab == Tab.Equipment)
             {
+                Add("Cửa quán thay thế","Lắp tại ô cửa cũ sau khi bỏ cửa hỏng",1500,()=>PunkDamage.HasDiscardedDoor?null:"Chưa có cửa quán cần thay.",()=>PunkDamage.BuyDoor(1500));
                 for (int i = 0; i < products.Length; i++) if (products[i].IsEquipment) { int n = i; Add(products[i].title, "Thiết bị bếp dùng được ngay · giao ra sân sau", products[i].price, NoBay, () => BuyProduct(n)); }
                 foreach (var it in Items(StoreCatalog.Kind.Decor)) Add(it.title, it.note, it.price, NoBay, () => BuyDecor(it));
             }
@@ -102,7 +103,7 @@ namespace FastFoodPrototype
             var all = BoundsOf(root); var equipment = root.AddComponent<MovableEquipment>(); equipment.displayName = it.title; equipment.localCenter = all.center; equipment.size = all.size;
             if (!root.GetComponentsInChildren<Collider>().Any(c => !c.isTrigger)) { var box = root.AddComponent<BoxCollider>(); box.center = all.center; box.size = all.size; }
             PersistIdentity.Ensure(root); var identity = root.GetComponent<PersistIdentity>(); identity.spawned = true; identity.productId = DecorPrefix + it.id;
-            root.AddComponent<DemolitionPart>().title = it.title; return root;
+            root.AddComponent<DemolitionPart>().title = it.title; PunkDamage.Purchased(root,it.id);return root;
         }
         // SceneSave gọi khi tải: dựng lại đồ trang bị đã mua theo mã "store/<id>"
         public static GameObject Rebuild(string productId)

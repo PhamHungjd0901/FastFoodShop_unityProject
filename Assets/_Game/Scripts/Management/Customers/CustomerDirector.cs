@@ -123,6 +123,7 @@ namespace FastFoodPrototype
         }
         public bool TryReserveSeat(CustomerActor actor,out CustomerSeat seat,out Vector3 approach)
         {
+            PunkDamage.RefreshSeats();
             foreach(var candidate in seats.Where(s=>s&&s.table).OrderBy(s=>Vector3.Distance(s.transform.position,actor.transform.position)))
                 if(candidate.TryReserve(actor,out approach)){seat=candidate;return true;}
             seat=null;approach=default;return false;

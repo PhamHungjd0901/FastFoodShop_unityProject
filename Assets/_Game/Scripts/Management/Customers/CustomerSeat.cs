@@ -34,7 +34,7 @@ namespace FastFoodPrototype
         public bool TryReserve(CustomerActor actor, out Vector3 approach)
         {
             approach = default;
-            if (Occupant || !isActiveAndEnabled || !actor.agent || !actor.agent.isOnNavMesh) return false;
+            if (PunkDamage.Unusable(this)||PunkDamage.Unusable(table)||Occupant || !isActiveAndEnabled || !actor.agent || !actor.agent.isOnNavMesh) return false;
             var desired = Floor + Facing * approachOffset;
             if (!NavMesh.SamplePosition(desired, out var hit, .8f, actor.agent.areaMask)) return false;
             var path = new NavMeshPath();

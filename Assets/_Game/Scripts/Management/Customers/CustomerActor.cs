@@ -26,6 +26,7 @@ namespace FastFoodPrototype
         public bool IsSeated { get; private set; }
         public CustomerSeat Seat { get; private set; }
         public bool TimerRunning { get; private set; }
+        public bool Frightened {get;private set;}
         public float ServiceRating=>CustomerReputation.RatingForWait(waited,InitialPatience);
         public string ReviewText { get; private set; }
         Coroutine routine;
@@ -234,6 +235,15 @@ namespace FastFoodPrototype
             yield return Exit();
         }
 
+        public void ScaredAway(string text)
+        {
+            if(Frightened||Phase==CustomerPhase.Leaving)return;
+            Frightened=true;leaving=true;TimerRunning=false;
+            if(!saleRecorded){director.day.missed++;Review(false);if(ticket&&RestaurantTasks.Current)RestaurantTasks.Current.CancelTicket(ticket);}
+            orderReceiver=null;if(routine!=null)StopCoroutine(routine);
+            if(bubble)bubble.Set(CustomerSpeechBubble.Mood.Angry,text,0,1,false);
+            Notify("Khách rời quán vì bị Punk đe dọa · uy tín giảm.");routine=StartCoroutine(LeaveNormally());
+        }
         public void Leave(string text)
         {
             if (leaving) return;

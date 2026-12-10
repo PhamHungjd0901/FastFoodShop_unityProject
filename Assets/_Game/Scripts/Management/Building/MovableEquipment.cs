@@ -9,6 +9,7 @@ namespace FastFoodPrototype
         public Vector3 size = Vector3.one;
         public bool CanMove(out string reason)
         {
+            if(PunkDamage.Unusable(this)){reason="Đồ đã hỏng: sửa hoặc bỏ trước khi di dời.";return false;}
             foreach(var flow in GetComponentsInChildren<BurgerWorkflow>())
                 if(flow.Step!=BurgerStep.Empty||flow.EmployeeOwns){reason="Hoàn tất món trên bếp trước khi di dời.";return false;}
             foreach(var station in GetComponentsInChildren<SideDishStation>())
