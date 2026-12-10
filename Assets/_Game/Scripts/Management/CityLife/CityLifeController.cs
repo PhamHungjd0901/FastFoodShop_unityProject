@@ -13,7 +13,7 @@ namespace FastFoodPrototype
         public PunkVisitState visit;
         public float threatElapsed,damageElapsed;
     }
-    [Serializable] public sealed class CityLifeSave {public ReputationSave reputation;public ProtectionCaseSave punk;}
+    [Serializable] public sealed class CityLifeSave {public ReputationSave reputation;public ProtectionCaseSave punk;public PunkBlockadeSave blockade;}
     public sealed class CityLifeController:MonoBehaviour
     {
         public static CityLifeController Current {get;private set;}
@@ -23,7 +23,8 @@ namespace FastFoodPrototype
         public int protectionFee=200;
         public float visitHour=6,damageInterval=18,visitDuration=100;
         public int vandalismCost=25;
-        public PunkActor punk;
+        public PunkActor punk;public PunkBlockade blockade;
+        PunkBlockadeSave pendingBlockade;
         public bool Ready {get;private set;}
         public bool IsDisrupting=>data.visit==PunkVisitState.Threatening&&!data.arrested;
         public bool HoldOfficer=>arrestRoutine!=null||data.refused&&!data.arrested&&(!data.planned||IsDisrupting);
@@ -74,6 +75,7 @@ namespace FastFoodPrototype
                 var talk=day.police.officer.GetComponent<PoliceCaseInteraction>();if(!talk)talk=day.police.officer.AddComponent<PoliceCaseInteraction>();talk.city=this;
                 if(!day.police.officer.GetComponent<CapsuleCollider>()){var c=day.police.officer.AddComponent<CapsuleCollider>();c.height=1.8f;c.radius=.25f;c.center=Vector3.up*.9f;}
             }
+            blockade=GetComponent<PunkBlockade>();if(!blockade)blockade=gameObject.AddComponent<PunkBlockade>();blockade.Initialize(this);blockade.Restore(pendingBlockade);
             Ready=true;RestoreActor();
         }
         public static bool IsVisitDay(int number){int index=(Mathf.Max(1,number)-1)%7+1;return index==2||index==4||index==6;}
@@ -121,7 +123,7 @@ namespace FastFoodPrototype
             if(data.lastPaidDay!=day.day){day.fixedExpenses+=protectionFee;data.lastPaidDay=day.day;}
             data.lastAttemptDay=day.day;data.protection=true;Tell("Đã đồng ý trả $200 mỗi ngày. Có thể đổi ý bằng cách gặp cảnh sát.");LeaveVisit();return true;
         }
-        public void RefuseProtection(){data.refused=true;data.protection=false;Tell("Đã từ chối. Gọi cảnh sát rồi gặp trực tiếp để thống nhất kế hoạch bắt quả tang.");}
+        public void RefuseProtection(){data.refused=true;data.protection=false;if(IsDisrupting&&blockade)blockade.Order();Tell("Đã từ chối. Gọi cảnh sát rồi gặp trực tiếp để thống nhất kế hoạch bắt quả tang.");}
         public bool ContactPolice()
         {
             if(data.arrested){Tell("Vụ việc đã được giải quyết.");return false;}
@@ -138,7 +140,7 @@ namespace FastFoodPrototype
         public bool WitnessThreat()
         {
             if(!CanWitness){Tell(!data.planned?"Chưa thống nhất kế hoạch với cảnh sát.":"Cần chờ cảnh sát tới gần để chứng kiến lời uy hiếp.");return false;}
-            data.evidenceDay=day.day;data.arrested=true;data.protection=false;punk.Gesture();arrestRoutine=StartCoroutine(Arrest());return true;
+            if(blockade)blockade.Cancel();data.evidenceDay=day.day;data.arrested=true;data.protection=false;punk.Gesture();arrestRoutine=StartCoroutine(Arrest());return true;
         }
         IEnumerator Arrest()
         {
@@ -151,25 +153,25 @@ namespace FastFoodPrototype
         }
         public void Vandalize()
         {
-            if(!IsDisrupting)return;
+            if(!IsDisrupting||!data.refused||blockade&&blockade.Busy)return;
             data.vandalismCount++;punk.Gesture();
             var spot=day.tasks.cleaning.Where(s=>s&&s.gameObject.activeInHierarchy).OrderBy(s=>Vector3.Distance(s.transform.position,punk.transform.position)).FirstOrDefault();if(spot)spot.Mark(1);
             if(spot)VandalismDebris.Create(spot);
             int loss=Mathf.Min(day.shop.Money,vandalismCost);if(loss>0){day.shop.Spend(loss);day.fixedExpenses+=loss;}
             Tell("Punk phá đồ và làm bẩn quán · Thiệt hại $"+loss+". Tới nói chuyện để xử lý.");
         }
-        public void LeaveVisit(){if(data.visit==PunkVisitState.Arresting||data.arrested)return;if(visitRoutine!=null)StopCoroutine(visitRoutine);visitRoutine=StartCoroutine(Depart());}
+        public void LeaveVisit(){if(data.visit==PunkVisitState.Arresting||data.arrested)return;if(blockade)blockade.Cancel();if(visitRoutine!=null)StopCoroutine(visitRoutine);visitRoutine=StartCoroutine(Depart());}
         IEnumerator Depart(){data.visit=PunkVisitState.Leaving;punk.StopGesture();yield return punk.motor.WalkTo(Outside);punk.motor.Halt();punk.gameObject.SetActive(false);data.visit=PunkVisitState.Absent;visitRoutine=null;}
         public void EndDay()
         {
-            CityDialogueUI.Current?.Close();if(visitRoutine!=null)StopCoroutine(visitRoutine);visitRoutine=null;
+            CityDialogueUI.Current?.Close();if(blockade)blockade.Cancel();if(visitRoutine!=null)StopCoroutine(visitRoutine);visitRoutine=null;
             if(arrestRoutine!=null)StopCoroutine(arrestRoutine);arrestRoutine=null;
             if(punk){punk.motor.Halt();punk.gameObject.SetActive(false);}data.visit=data.arrested?PunkVisitState.Arrested:PunkVisitState.Absent;
         }
-        public CityLifeSave Capture()=>new CityLifeSave{reputation=reputation.Capture(),punk=JsonUtility.FromJson<ProtectionCaseSave>(JsonUtility.ToJson(data))};
+        public CityLifeSave Capture()=>new CityLifeSave{blockade=blockade?blockade.Capture():pendingBlockade,reputation=reputation.Capture(),punk=JsonUtility.FromJson<ProtectionCaseSave>(JsonUtility.ToJson(data))};
         public void Restore(CityLifeSave save)
         {
-            EndDay();data=save?.punk??new ProtectionCaseSave();reputation.Restore(save?.reputation);processedDay=-1;if(Ready)RestoreActor();
+            EndDay();pendingBlockade=save?.blockade;if(blockade)blockade.Restore(pendingBlockade);data=save?.punk??new ProtectionCaseSave();reputation.Restore(save?.reputation);processedDay=-1;if(Ready)RestoreActor();
         }
         void RestoreActor()
         {

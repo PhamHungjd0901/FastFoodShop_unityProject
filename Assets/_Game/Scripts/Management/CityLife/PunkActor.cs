@@ -21,6 +21,7 @@ namespace FastFoodPrototype
                 threatController.ApplyOverrides(clips);
             }
             animator.applyRootMotion=false;
+            var carry=GetComponent<PunkCarry>();if(!carry)carry=gameObject.AddComponent<PunkCarry>();carry.Initialize(this,animator,normalController,city.config?city.config.pickupClip:null);
         }
         public override string Prompt=>city&&city.data.arrested?"Punk đang bị cảnh sát xử lý":city&&city.IsDisrupting?"[E] Nói chuyện với Punk":"Punk đang di chuyển";
         public override void Interact(){if(city&&city.IsDisrupting)CityDialogueUI.Current.Open(CityDialogueKind.Punk);else if(city)city.Tell("Chờ Punk dừng lại để nói chuyện.");}
@@ -29,6 +30,7 @@ namespace FastFoodPrototype
         void Update()
         {
             if(!animator||!motor)return;
+            var carry=GetComponent<PunkCarry>();if(carry&&carry.AnimatingPickup)return;
             var controller=Time.time<gestureUntil&&threatController?threatController:normalController;
             if(animator.runtimeAnimatorController!=controller)animator.runtimeAnimatorController=controller;
             animator.SetFloat("Speed",motor.IsMoving?motor.agent.velocity.magnitude:0);animator.SetFloat("MotionSpeed",1);animator.SetBool("Grounded",true);

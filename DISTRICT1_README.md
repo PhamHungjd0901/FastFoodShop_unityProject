@@ -84,6 +84,8 @@ Bấm **Quán & khách** dưới ô ngày/tiền để xem mức hài lòng, v�
 
 ## Punk và hai hướng giải quyết
 
+Punk có thể nhặt gạch đỏ ở ngoài đường, mang từng chuyến và đặt trước cổng chính sau khi chủ quán từ chối bảo kê. Gạch chặn lối đi thật; nhấn E để dọn trong 5 giây hoặc phân nhân viên Dọn dẹp. Đống gạch được lưu cùng tiến trình quán và được khôi phục khi tải lại.
+
 Trong Unity Editor hoặc Development Build, nút **TEST: Tới ngày 2** ở bên phải chuyển tới 10:00 ngày 2, tự mở quán và cho Punk đi vào. Nhấn Esc để thả con trỏ rồi bấm nút. Nút đổi thành **TEST: Lại ngày 2** để thử lại, kể cả khi đã trả bảo kê hoặc bắt Punk. Lượt thử dùng file lưu riêng trong thư mục cache; dừng Play / mở lại game để quay về save chính. Nút và mã thử không được biên dịch vào bản phát hành thường (tắt Development Build).
 
 Punk ghé ngày chơi **2, 4, 6**, rồi **9, 11, 13**… khi quán mở trong giờ 06:00–22:00. Hắn đi vào quán, cản nhịp khách mới, gây thiệt hại $25 mỗi lần và làm bẩn quán. Lần đầu phải tới gần và nhấn **E** để chọn cách xử lý.
