@@ -26,7 +26,7 @@ namespace FastFoodPrototype.Editor
             report=Path.Combine(Application.dataPath,"../Temp/PunkScareChecks.txt");File.WriteAllText(report,"Kiểm tra khách bị đe dọa\n");
             float began=Time.realtimeSinceStartup;while((!ShopDay.Current||!ShopDay.Current.ready||!CityLifeController.Current||!CityLifeController.Current.Ready)&&Time.realtimeSinceStartup-began<45)yield return null;
             var day=ShopDay.Current;var city=CityLifeController.Current;if(!day||!city||!city.Ready){Check(false,"Scene sẵn sàng");Finish();yield break;}
-            city.enabled=false;day.customers.enabled=false;foreach(var staff in day.tasks.staff){staff.CancelWork();staff.enabled=false;}
+            city.enabled=false;city.crew.enabled=false;day.police.patrol.enabled=false;day.customers.enabled=false;foreach(var staff in day.tasks.staff){staff.CancelWork();staff.enabled=false;}
             day.shop.SetOpen(true);city.data.visit=PunkVisitState.Threatening;city.data.refused=true;city.data.escalation=2;city.punk.gameObject.SetActive(true);Time.timeScale=3;
             for(int pass=0;pass<2;pass++)
             {
@@ -41,17 +41,18 @@ namespace FastFoodPrototype.Editor
                 if(!customer)continue;
                 city.punk.motor.Place(day.customers.queues[pass]+Vector3.back*3);
                 int missed=day.missed,reviews=city.reputation.reviews;var ticket=customer.ticket;var seat=customer.Seat;
-                Check(city.actions.Scare(customer),"Punk bắt đầu tới cảnh cáo");start=Time.realtimeSinceStartup;
-                while(city.actions.Busy&&Time.realtimeSinceStartup-start<35)yield return null;
+                var action=city.actions;if(pass==1){city.crew.Spawn();Check(city.crew.actors.Count==2,"Hai đồng bọn xuất hiện");if(city.crew.actors.Count>0)action=city.crew.actors[0].GetComponent<PunkActions>();}var actor=action.actor?action.actor:city.punk;
+                Check(action.Scare(customer),"Punk bắt đầu tới cảnh cáo");start=Time.realtimeSinceStartup;
+                while(action.Busy&&Time.realtimeSinceStartup-start<35)yield return null;
                 Check(customer&&customer.Frightened,"Khách rời đi do bị đe dọa");
-                Check(city.punk.GetComponentsInChildren<TMPro.TextMeshPro>().Any(t=>t.gameObject.activeInHierarchy&&t.text==city.actions.WarningLine),"Hiện lời đe dọa tiếng Việt trên đầu Punk");
+                Check(actor.GetComponentsInChildren<TMPro.TextMeshPro>().Any(t=>t.gameObject.activeInHierarchy&&t.text==action.WarningLine),"Hiện lời đe dọa tiếng Việt trên đầu Punk");
                 Check(day.missed==missed+1&&city.reputation.reviews==reviews+1,"Mất đơn và thêm đánh giá 0%");
                 if(ticket)Check(ticket.state==TicketState.Cancelled,"Hủy phiếu để nhân viên không tiếp tục nấu");
                 if(customer)customer.ScaredAway("Tôi đi ngay!");Check(day.missed==missed+1&&city.reputation.reviews==reviews+1,"Không trừ uy tín hoặc mất đơn hai lần");
                 start=Time.realtimeSinceStartup;while(customer&&Time.realtimeSinceStartup-start<30)yield return null;
                 Check(!customer,"Khách thực sự đi ra khỏi quán");Check(!seat||!seat.Occupant,"Ghế được giải phóng");
             }
-            Check(city.data.scaredCustomers==2,"Ghi nhận đủ hai khách bị đuổi");
+            city.crew.Clear();Check(city.data.scaredCustomers==2,"Ghi nhận đủ hai khách bị đuổi");
             day.saves.Save("Kiểm tra Punk đuổi khách");city.data.scaredCustomers=0;Check(day.saves.Load()&&city.data.scaredCustomers==2,"Lưu và tải giữ số khách đã bị đuổi");
             Finish();
         }

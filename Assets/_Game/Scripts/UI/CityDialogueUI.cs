@@ -14,6 +14,7 @@ namespace FastFoodPrototype
         void Awake(){Current=this;city=GetComponent<CityLifeController>();}
         public void Open(CityDialogueKind value)
         {
+            if(value==CityDialogueKind.Punk&&city.punk&&NpcChatUI.Current){city.punk.Interact();return;}
             if(open||ControlsMenu.IsOpen||PlayerInventory.IsOpen||IngredientStockUI.IsOpen||StaffTaskUI.IsModal)return;
             player=city.day.burger.carry.GetComponent<FPSController>();if(!player||!player.enabled)return;
             kind=value;notice=null;oldControl=player.CanControl;oldCursor=Cursor.visible;oldLock=Cursor.lockState;oldScale=Time.timeScale;
@@ -38,18 +39,17 @@ namespace FastFoodPrototype
             GUILayout.Label(kind==CityDialogueKind.Punk?"PUNK · ĐÒI BẢO KÊ":kind==CityDialogueKind.Police?"CẢNH SÁT MINH":"QUÁN & KHÁCH",title);
             if(kind==CityDialogueKind.Punk)
             {
-                GUILayout.Label("Muốn yên ổn làm ăn thì đưa $200 mỗi ngày. Không trả thì tao sẽ tiếp tục phá quán!",body);
+                GUILayout.Label("Muốn yên ổn làm ăn thì trả phí mỗi ngày. Hãy nói chuyện với Punk qua khung chat.",body);
                 GUILayout.Space(12);
-                if(Choice("Đồng ý trả $200/ngày (trả $200 hôm nay)")){if(city.AcceptProtection())Close();else notice="Không đủ $200. Chưa ký thỏa thuận và chưa trừ tiền.";}
+                if(Choice("Đồng ý trả $"+city.data.demand+"/ngày")){if(city.AcceptProtection())Close();else notice="Không đủ tiền. Chưa ký thỏa thuận và chưa trừ tiền.";}
                 if(Choice("Chống lại · Từ chối trả tiền")){city.RefuseProtection();Close();}
-                if(city.data.planned&&Choice(city.OfficerNear?"Yêu cầu hắn nhắc lại lời đòi tiền · Cảnh sát đang chứng kiến":"Chờ cảnh sát tới rồi yêu cầu hắn nhắc lại lời đòi tiền")){if(city.WitnessThreat())Close();else notice="Cần đứng gần Punk; cảnh sát phải có mặt gần đó và không bị tường che.";}
+                if(city.data.refused&&Choice(city.OfficerNear?"Yêu cầu hắn nhắc lại lời đòi tiền · Cảnh sát đang chứng kiến":"Chờ cảnh sát tới để chứng kiến lời đòi tiền")){if(city.WitnessThreat())Close();else notice="Cần đứng gần Punk; cảnh sát phải có mặt gần đó và không bị tường che.";}
                 if(city.data.refused&&Choice("Liên hệ cảnh sát")){Close();city.ContactPolice();}
             }
             else if(kind==CityDialogueKind.Police)
             {
-                GUILayout.Label(city.data.arrested?"Đối tượng đã bị bắt quả tang. Vụ việc đã được xử lý.":city.data.planned?"Khi hắn quay lại đòi tiền, hãy gọi tôi tới. Đợi tôi có mặt rồi để hắn nhắc lại lời uy hiếp; khi đó chúng tôi mới bắt quả tang.":"Tôi cần nghe trình báo và thống nhất kế hoạch trước. Chỉ gọi cảnh sát tới sẽ chưa đủ để bắt hắn về vụ đòi bảo kê.",body);
-                if(!city.data.refused&&Choice("Tôi muốn ngừng trả bảo kê và trình báo"))city.RefuseProtection();
-                if(city.data.refused&&!city.data.planned&&Choice("Thống nhất kế hoạch bắt quả tang lời đòi tiền và uy hiếp")){if(city.PlanSting())Close();else notice="Tới gần cảnh sát để thống nhất kế hoạch.";}
+                GUILayout.Label(city.data.arrested?"Đối tượng đã bị bắt quả tang. Vụ việc đã được xử lý.":"Tôi đã nhận trình báo. Khi chứng kiến Punk uy hiếp hoặc phá quán, chúng tôi sẽ xử lý.",body);
+                if(!city.data.refused&&Choice("Trình báo vụ bảo kê"))city.ReportExtortion();
             }
             else
             {
@@ -59,8 +59,8 @@ namespace FastFoodPrototype
                 GUILayout.Space(12);GUILayout.Label(city.Status,body);
                 if(!city.data.arrested)GUILayout.Label("Punk tới vào ngày chơi 2, 4, 6 mỗi tuần. Lượt tới: ngày "+city.NextVisitDay()+" khi quán mở từ "+city.visitHour.ToString("00")+":00.",body);
                 if(city.data.protection)GUILayout.Label("Đã trả bảo kê hôm nay: "+(city.data.lastPaidDay==city.day.day?"Có":"Chưa đủ tiền"),body);
-                if(!city.data.arrested&&!city.data.refused&&(city.data.protection||city.data.lastVisitDay>0)&&Choice("Ngừng trả bảo kê · Trình báo vụ đòi tiền"))city.RefuseProtection();
-                if(city.data.refused&&!city.data.arrested&&Choice("Gọi cảnh sát để trình báo / thực hiện kế hoạch")){Close();city.ContactPolice();}
+                if(!city.data.arrested&&!city.data.refused&&(city.data.protection||city.data.lastVisitDay>0)&&Choice("Ngừng trả bảo kê · Trình báo vụ đòi tiền"))city.ReportExtortion();
+                if(city.data.refused&&!city.data.arrested&&Choice("Gọi cảnh sát tới quán")){Close();city.ContactPolice();}
             }
             if(!string.IsNullOrEmpty(notice))GUILayout.Label(notice,body);
             GUILayout.FlexibleSpace();if(Choice("Đóng · Esc"))Close();GUILayout.EndArea();

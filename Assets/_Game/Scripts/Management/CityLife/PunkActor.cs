@@ -5,13 +5,13 @@ namespace FastFoodPrototype
 {
     public sealed class PunkActor:KitchenStation
     {
-        public CityLifeController city;public NpcMotor motor;public NpcTalkable talkable;
+        public CityLifeController city;public NpcMotor motor;public NpcTalkable talkable;public bool IsCrew;
         Animator animator;RuntimeAnimatorController normalController;AnimatorOverrideController threatController;float gestureUntil,attackUntil;Transform attackTarget;bool kicking;
         public bool Attacking=>attackTarget&&Time.time<attackUntil;
         public void Initialize(CityLifeController owner)
         {
             city=owner;stationName="Punk";animator=GetComponent<Animator>();
-            talkable=GetComponent<NpcTalkable>();if(!talkable)talkable=gameObject.AddComponent<NpcTalkable>();talkable.displayName="Punk";talkable.kind="Punk";talkable.canChat=false;talkable.turnToPlayer=false;NpcTalkable.AddBody(gameObject,.25f);
+            talkable=GetComponent<NpcTalkable>();if(!talkable)talkable=gameObject.AddComponent<NpcTalkable>();talkable.displayName="Punk";talkable.kind="Punk";talkable.canChat=true;talkable.turnToPlayer=false;NpcTalkable.AddBody(gameObject,.25f);
             var agent=GetComponent<NavMeshAgent>();if(!agent)agent=gameObject.AddComponent<NavMeshAgent>();agent.radius=.25f;agent.height=1.8f;agent.speed=1.6f;agent.stoppingDistance=.15f;agent.angularSpeed=360;
             motor=GetComponent<NpcMotor>();if(!motor)motor=gameObject.AddComponent<NpcMotor>();motor.agent=agent;
             agent.enabled=false;
@@ -22,11 +22,11 @@ namespace FastFoodPrototype
                 for(int i=0;i<clips.Count;i++)if(clips[i].Key.name.ToLowerInvariant().Contains("idle"))clips[i]=new KeyValuePair<AnimationClip,AnimationClip>(clips[i].Key,city.config.threatClip);
                 threatController.ApplyOverrides(clips);
             }
-            animator.applyRootMotion=false;
+            animator.applyRootMotion=false;animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
             var carry=GetComponent<PunkCarry>();if(!carry)carry=gameObject.AddComponent<PunkCarry>();carry.Initialize(this,animator,normalController,city.config?city.config.pickupClip:null);
         }
-        public override string Prompt=>city&&city.data.arrested?"Punk đang bị cảnh sát xử lý":city&&city.IsDisrupting?"[E] Nói chuyện với Punk":"Punk đang di chuyển";
-        public override void Interact(){if(city&&city.IsDisrupting)CityDialogueUI.Current.Open(CityDialogueKind.Punk);else if(city)city.Tell("Chờ Punk dừng lại để nói chuyện.");}
+        public override string Prompt=>IsCrew?"Đồng bọn Punk đang gây rối":city&&city.data.arrested?"Punk đang bị cảnh sát xử lý":city&&city.IsDisrupting?"[E] Nói chuyện với Punk":"Punk đang di chuyển";
+        public override void Interact(){if(IsCrew){city.Tell("Đồng bọn của Punk đang gây rối. Hãy gọi cảnh sát.");return;}if(city&&city.IsDisrupting&&!(city.blockade&&city.blockade.Busy)&&!(city.actions&&city.actions.Busy)&&NpcChatUI.Current)NpcChatUI.Current.Open(talkable);else if(city)city.Tell("Chờ Punk dừng lại để nói chuyện.");}
         public void Gesture(){gestureUntil=Time.time+2.4f;}
         public void StopGesture(){gestureUntil=0;}
         public void Attack(Transform target,bool kick,float duration)
@@ -46,6 +46,7 @@ namespace FastFoodPrototype
         }
         void Update()
         {
+            talkable.canChat=!IsCrew&&city&&city.IsDisrupting&&!(city.blockade&&city.blockade.Busy)&&!(city.actions&&city.actions.Busy);
             if(!animator||!motor)return;
             var carry=GetComponent<PunkCarry>();if(carry&&carry.AnimatingPickup)return;
             if(Attacking){var face=attackTarget.position-transform.position;face.y=0;if(face.sqrMagnitude>.01f)transform.rotation=Quaternion.LookRotation(face);}
@@ -58,7 +59,7 @@ namespace FastFoodPrototype
     public sealed class PoliceCaseInteraction:KitchenStation
     {
         public CityLifeController city;
-        public override string Prompt=>city&&city.day.police.State==PoliceState.Responding?"[E] Nói chuyện với cảnh sát về vụ bảo kê":"Cảnh sát đang di chuyển";
-        public override void Interact(){if(city&&city.day.police.State==PoliceState.Responding)CityDialogueUI.Current.Open(CityDialogueKind.Police);else if(city)city.Tell("Chờ cảnh sát tới vị trí để nói chuyện.");}
+        public override string Prompt=>city&&city.day.police.CanDiscussCase?"[E] Nói chuyện với cảnh sát về vụ bảo kê":"Cảnh sát đang di chuyển";
+        public override void Interact(){if(city&&city.day.police.CanDiscussCase)CityDialogueUI.Current.Open(CityDialogueKind.Police);else if(city)city.Tell("Chờ cảnh sát tới vị trí để nói chuyện.");}
     }
 }

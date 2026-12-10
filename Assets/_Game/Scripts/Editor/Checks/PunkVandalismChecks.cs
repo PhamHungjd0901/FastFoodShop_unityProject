@@ -29,7 +29,7 @@ namespace FastFoodPrototype.Editor
             report=Path.Combine(Application.dataPath,"../Temp/PunkVandalismChecks.txt");File.WriteAllText(report,"Kiểm tra phá đồ, sửa, bỏ và lưu tiến trình\n");
             float began=Time.realtimeSinceStartup;while((!ShopDay.Current||!ShopDay.Current.ready||!CityLifeController.Current||!CityLifeController.Current.Ready)&&Time.realtimeSinceStartup-began<45)yield return null;
             var day=ShopDay.Current;var city=CityLifeController.Current;if(!day||!city||!city.Ready){Check(false,"Scene sẵn sàng");Finish();yield break;}
-            Application.logMessageReceived+=Log;city.enabled=false;day.customers.enabled=false;foreach(var staff in day.tasks.staff){staff.CancelWork();staff.enabled=false;}
+            Application.logMessageReceived+=Log;city.enabled=false;city.crew.enabled=false;day.police.patrol.enabled=false;day.customers.enabled=false;foreach(var staff in day.tasks.staff){staff.CancelWork();staff.enabled=false;}
             city.data.visit=PunkVisitState.Threatening;city.data.refused=true;city.data.escalation=2;city.punk.gameObject.SetActive(true);day.customers.EnsureNavigation();
             Check(city.punk.motor.Place(day.customers.queues[0]),"Đặt Punk trong quán");
             Time.timeScale=3;PunkDamage.Install();var targets=Object.FindObjectsByType<PunkDamage>(FindObjectsSortMode.None);
@@ -39,7 +39,7 @@ namespace FastFoodPrototype.Editor
                 if(!target){Check(false,"Có mục tiêu "+kind);continue;}
                 int hits=city.actions.Hits,kicks=city.actions.Kicks;
                 Check(city.actions.Smash(target),"Bắt đầu phá "+target.Title);
-                float attackStart=Time.realtimeSinceStartup;while(city.actions.Busy&&Time.realtimeSinceStartup-attackStart<35)yield return null;
+                float attackStart=Time.realtimeSinceStartup;if(kind==PunkDamageKind.Table){while(!city.punk.Attacking&&city.actions.Busy&&Time.realtimeSinceStartup-attackStart<30)yield return null;yield return new WaitForSeconds(.35f);typeof(PunkCarryRunner).GetMethod("TakePicture",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic).Invoke(null,new object[]{city.punk.transform.position,"PunkAttack"});}while(city.actions.Busy&&Time.realtimeSinceStartup-attackStart<35)yield return null;
                 Check(target.Broken,"Phá hỏng "+target.Title+" / "+city.punk.motor.BlockedReason);
                 Check(city.actions.Hits>hits&&city.actions.Kicks>kicks,"Đã đánh và đá "+target.Title);
                 if(kind==PunkDamageKind.Door){target.GetComponent<InteractiveDoor>().SetOpen(true);Check(!target.GetComponent<InteractiveDoor>().IsOpen,"Cửa hỏng không dùng được");}

@@ -6,7 +6,7 @@ namespace FastFoodPrototype
 {
     public sealed class PunkActions:MonoBehaviour
     {
-        public CityLifeController city;public bool Busy {get;private set;}public int Hits {get;private set;}public int Kicks {get;private set;}
+        public CityLifeController city;public PunkActor actor;PunkActor Actor=>actor?actor:city?city.punk:null;public bool Busy {get;private set;}public int Hits {get;private set;}public int Kicks {get;private set;}
         Coroutine routine;CustomerActor threatened;bool wasStopped;
         public string WarningLine {get;private set;}
         public static bool Approach(PunkActor punk,Vector3 target,float radius,out Vector3 point)
@@ -24,13 +24,13 @@ namespace FastFoodPrototype
         public bool Smash(PunkDamage selected=null)
         {
             if(Busy||!city.IsDisrupting||city.blockade&&city.blockade.Busy)return false;PunkDamage.Install();
-            var target=selected?selected:FindObjectsByType<PunkDamage>(FindObjectsSortMode.None).Where(d=>!d.Broken&&!d.Discarded).OrderBy(d=>Vector3.Distance(d.transform.position,city.punk.transform.position)).FirstOrDefault();
+            var target=selected?selected:FindObjectsByType<PunkDamage>(FindObjectsSortMode.None).Where(d=>!d.Broken&&!d.Discarded).OrderBy(d=>Vector3.Distance(d.transform.position,Actor.transform.position)).FirstOrDefault();
             if(!target||target.Broken||target.Discarded)return false;
             routine=StartCoroutine(Attack(target));return true;
         }
         IEnumerator Attack(PunkDamage target)
         {
-            Busy=true;var punk=city.punk;
+            Busy=true;var punk=Actor;
             try
             {
                 var renderers=target.GetComponentsInChildren<Renderer>();var center=renderers.Length>0?renderers[0].bounds.center:target.transform.position;center.y=punk.transform.position.y;
@@ -49,12 +49,12 @@ namespace FastFoodPrototype
         public bool Scare(CustomerActor selected=null)
         {
             if(Busy||!city.IsDisrupting||city.blockade&&city.blockade.Busy)return false;
-            var target=selected?selected:FindObjectsByType<CustomerActor>(FindObjectsSortMode.None).Where(c=>!c.Frightened&&c.Phase!=CustomerPhase.Leaving).OrderBy(c=>Vector3.Distance(c.transform.position,city.punk.transform.position)).FirstOrDefault();
+            var target=selected?selected:FindObjectsByType<CustomerActor>(FindObjectsSortMode.None).Where(c=>!c.Frightened&&c.Phase!=CustomerPhase.Leaving).OrderBy(c=>Vector3.Distance(c.transform.position,Actor.transform.position)).FirstOrDefault();
             if(!target||target.Frightened)return false;routine=StartCoroutine(Warn(target));return true;
         }
         IEnumerator Warn(CustomerActor customer)
         {
-            Busy=true;var punk=city.punk;
+            Busy=true;var punk=Actor;
             try
             {
                 for(int i=0;i<2;i++)
@@ -79,7 +79,7 @@ namespace FastFoodPrototype
             if(threatened&&!threatened.Frightened&&threatened.agent&&threatened.agent.enabled&&threatened.agent.isOnNavMesh)threatened.agent.isStopped=wasStopped;
             threatened=null;
         }
-        public void Cancel(){ReleaseCustomer();if(city&&city.punk)city.punk.StopGesture();if(routine!=null)StopCoroutine(routine);routine=null;Busy=false;if(city&&city.punk){city.punk.StopAttack();city.punk.motor.Halt();}}
+        public void Cancel(){ReleaseCustomer();if(city&&Actor)Actor.StopGesture();if(routine!=null)StopCoroutine(routine);routine=null;Busy=false;if(city&&Actor){Actor.StopAttack();Actor.motor.Halt();}}
         void OnDisable(){Cancel();}
     }
 }

@@ -37,7 +37,7 @@ namespace FastFoodPrototype.Editor
             var carry=punk.GetComponent<PunkCarry>();var item=GameObject.CreatePrimitive(PrimitiveType.Cube);item.transform.position=punk.transform.position+punk.transform.forward*.7f;
             var body=item.AddComponent<Rigidbody>();body.isKinematic=true;var col=item.GetComponent<Collider>();
             yield return carry.PickUp(item.transform);
-            bool picked=carry.Held==item.transform&&!col.enabled;
+            bool picked=carry.Held==item.transform&&!col.enabled;TakePicture(punk.transform.position,"PunkCarry");
             var origin=punk.transform.position;var target=origin+punk.transform.forward*1.5f;
             yield return punk.motor.WalkTo(target);
             bool walked=punk.motor.Arrived&&Vector3.Distance(origin,punk.transform.position)>.4f&&carry.Held==item.transform&&!col.enabled;
@@ -47,7 +47,7 @@ namespace FastFoodPrototype.Editor
             if(picked&&walked&&placed&&day.saves.SavePath==Path.Combine(Path.GetTempPath(),"FastFoodPunkCarryFixture.json"))Debug.Log("KIỂM TRA PUNK: ĐẠT");
             else Debug.LogError("Kiểm tra Punk thất bại: nhặt="+picked+", đi="+walked+", đặt="+placed);
             Destroy(item);
-            city.enabled=false;city.data.visit=PunkVisitState.Threatening;Time.timeScale=3;
+            city.enabled=false;city.crew.enabled=false;day.police.patrol.enabled=false;city.data.visit=PunkVisitState.Threatening;Time.timeScale=3;
             city.RefuseProtection();float start=Time.realtimeSinceStartup;
             while(city.blockade.Busy&&Time.realtimeSinceStartup-start<90)yield return null;
             TakePicture(city.blockade.Gate,"PunkBlockade");

@@ -66,7 +66,7 @@ namespace FastFoodPrototype
             int wages = tasks ? tasks.TotalDailyWages : 0, owed = fixedDailyCost + wages;
             int paid = Math.Min(shop.Money, owed); shop.Spend(paid); unpaid += owed - paid; fixedExpenses += owed;
             lastReport = $"KẾT CA NGÀY {day}\nĐã bán {sales} đơn · Khách bỏ đi {missed}\nDoanh thu ${revenue:N0} · Giá vốn ${ingredientCost:N1}\nChi phí quán ${fixedExpenses:N0} · Lãi/lỗ ${Profit:N1}\nLương nhân viên ${wages:N0} · Chi phí cố định ${fixedDailyCost:N0}\nTiền nhập hàng ${purchases:N0} · Mua thiết bị ${equipmentPurchases:N0}\nVật liệu xây và mặt bằng ${buildPurchases:N0}" + (hirePurchases > 0 ? $" · Tuyển nhân viên ${hirePurchases:N0}" : "") + (unpaid > 0 ? $"\nKhoản chi còn thiếu ${unpaid:N0}" : "");
-            if(city&&city.data.lastPaidDay==day)lastReport+="\nTrong chi phí có phí bảo kê $"+city.protectionFee;
+            if(city&&city.data.lastPaidDay==day)lastReport+="\nTrong chi phí có phí bảo kê $"+city.data.paidAmount;
             if (outcome)
             {
                 outcome.Evaluate();
@@ -74,6 +74,7 @@ namespace FastFoodPrototype
                 if (!outcome.Endless) lastReport += "\n" + outcome.Summary;
                 if (!string.IsNullOrEmpty(outcome.Warning)) lastReport += "\n" + outcome.Warning;
             }
+            if(city)city.RecordBusinessDay(day,Profit,sales+missed);
             day++; revenue = purchases = equipmentPurchases = buildPurchases = hirePurchases = sales = missed = fixedExpenses = 0; ingredientCost = 0;
             if(city)city.BeginDay(day);
             lastSaveSucceeded = saves.Save("Tự lưu lúc 06:00"); hud.Notify(lastSaveSucceeded ? "Đã sang ngày " + day + ". Quán đóng; kiểm tra báo cáo trên PC." : lastSave);
