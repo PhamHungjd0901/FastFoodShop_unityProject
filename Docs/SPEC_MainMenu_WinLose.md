@@ -2,7 +2,7 @@
 
 > Historical menu implementation spec. The owner has since approved Han's story campaign: $100,000 principal, first-day profit target $500, increasing $100 per day, and a skippable 60-second introduction. The current rules and editable settings are documented in DISTRICT1_README.md. The $10,000 / day-20 target below is superseded; retain this document as the original implementation context.
 
-Audience: a fresh Claude Code session (or developer) implementing this in the Unity project
+Audience: a developer implementing this in the Unity project
 `G:\CongNgheMoi\PROJECT_CK\FastFoodShop_unityProject_latest`. The project owner speaks Vietnamese:
 **all player-facing text must be Vietnamese**, code comments in Vietnamese like the rest of the codebase,
 and replies to the owner in simple Vietnamese.
@@ -42,8 +42,7 @@ save/load; no console errors; README updated.
   `ControlsMenu.cs` (`BlocksGameplay`), `DISTRICT1_README.md`.
 - Do not touch `Backend/FastFoodAI/*` or the delivery/map files (`HomeDelivery.cs`, `TownRoute.cs`,
   `CityMapUI.cs`) beyond what is strictly needed.
-- Do not commit unless the owner asks. Commit/PR text: no `Co-Authored-By` line and no
-  "Generated with Claude" line; author is `xuanduc24905`.
+- Do not commit unless the owner asks. Commit author is `xuanduc24905`.
 
 ## 3. Relevant existing code (read these first)
 
