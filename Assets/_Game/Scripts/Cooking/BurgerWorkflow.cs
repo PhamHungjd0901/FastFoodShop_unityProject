@@ -59,6 +59,7 @@ namespace FastFoodPrototype
         public Material rawPattyMaterial;
         public Material cookedPattyMaterial;
         private float elapsed;
+        private AudioSource fryingAudio;
         public void StowPrepared(){batchCost=0;SetStep(BurgerStep.Empty);}
         public void EquipPrepared(float cost){batchCost=cost;PlayerOwns=true;SetStep(BurgerStep.CompleteHeld);}
         private Quaternion pattyRotation;
@@ -111,6 +112,12 @@ namespace FastFoodPrototype
 
         private void Update()
         {
+            bool fryingNow = Step == BurgerStep.FirstSide || Step == BurgerStep.SecondSide;
+            if (RestaurantAudio.Current)
+            {
+                if (fryingNow && grillPatty) RestaurantAudio.Current.SetLoop(grillPatty.transform, RestaurantAudio.Current.frying, .2f, ref fryingAudio);
+                else RestaurantAudio.Current.StopLoop(ref fryingAudio);
+            }
             if (Step != BurgerStep.FirstSide && Step != BurgerStep.SecondSide) return;
             elapsed += Time.deltaTime * Mathf.Max(1, speed);
             if (Step == BurgerStep.SecondSide)
@@ -224,6 +231,11 @@ namespace FastFoodPrototype
                     var point=lane?lane.MotionContact(action):station.transform.position;
                     player.PlayAt(action==BurgerAction.Grill?CookingTestAction.Grilling:action==BurgerAction.Lettuce?CookingTestAction.CuttingLoop:action==BurgerAction.Sauce?CookingTestAction.Seasoning:CookingTestAction.Serving,point,action==BurgerAction.Grill?3.2f:3.5f);
                 }
+            }
+            if (action == BurgerAction.Lettuce && RestaurantAudio.Current)
+            {
+                var prepStation = FindObjectsByType<BurgerStation>(FindObjectsSortMode.None).FirstOrDefault(s => s.workflow == this && s.action == action);
+                RestaurantAudio.Current.PlayChopping(prepStation ? prepStation.transform.position : transform.position);
             }
             return true;
         }

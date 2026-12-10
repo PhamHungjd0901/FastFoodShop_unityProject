@@ -12,6 +12,7 @@ namespace FastFoodPrototype
         public StaffMember owner;
         public Transform[] cookingBaskets;
         public KitchenWorkPoint workSite;
+        AudioSource fryingAudio;
         public string saveId;
         public string SaveId => string.IsNullOrEmpty(saveId) ? PersistIdentity.Id(this) : saveId;
         public override bool CanInteractFrom(Vector3 position)
@@ -37,17 +38,29 @@ namespace FastFoodPrototype
             }
         }
         public float Progress=>ready?1:busy?Mathf.Clamp01(elapsed/Mathf.Max(.01f,seconds)):0;
-        void Update(){if(busy&&!ready&&(!owner||!owner.IsPaused)){elapsed+=Time.deltaTime*(owner?owner.WorkSpeed:1);if(elapsed>=seconds)ready=true;}bool showStationFood=!owner||!owner.worker.WorkAnimation.HasValue;if(cookingVisual)cookingVisual.SetActive(busy&&!ready&&showStationFood);if(readyVisual)readyVisual.SetActive(ready&&showStationFood);}
+        void Update()
+        {
+            if (busy && !ready && kind == MealKind.Fries && RestaurantAudio.Current)
+                RestaurantAudio.Current.SetLoop(this, RestaurantAudio.Current.frying, .2f, ref fryingAudio);
+            else if (RestaurantAudio.Current) RestaurantAudio.Current.StopLoop(ref fryingAudio);
+            if(busy&&!ready&&(!owner||!owner.IsPaused)){elapsed+=Time.deltaTime*(owner?owner.WorkSpeed:1);if(elapsed>=seconds)ready=true;}
+            bool showStationFood=!owner||!owner.worker.WorkAnimation.HasValue;
+            if(cookingVisual)cookingVisual.SetActive(busy&&!ready&&showStationFood);
+            if(readyVisual)readyVisual.SetActive(ready&&showStationFood);
+        }
         public bool StartBatch(StaffMember member=null)
         {
             if(busy)return false;var meals=MealService.Current;var missing=meals.MissingIngredients(kind);if(missing!=null){ShopDay.Current.hud.Notify("Thiếu "+missing+" · Bổ sung vào tủ / kệ bếp.");return false;}
             float previous=ShopDay.Current.ingredientCost;
             if(kind==MealKind.Fries)ShopDay.Current.inventory.Consume(IngredientKind.Potato);
             else {ShopDay.Current.inventory.Consume(IngredientKind.Cup);ShopDay.Current.inventory.Consume(IngredientKind.DrinkBase);}
-            cost=ShopDay.Current.ingredientCost-previous;busy=true;ready=false;elapsed=0;owner=member;return true;
+            cost=ShopDay.Current.ingredientCost-previous;busy=true;ready=false;elapsed=0;owner=member;
+            if (kind == MealKind.Drink && RestaurantAudio.Current) RestaurantAudio.Current.PlayPouring(WorkContact);
+            return true;
         }
-        public float Take(){float result=cost;cost=0;busy=ready=false;elapsed=0;owner=null;return result;}
-        public void ReturnReady(float value){busy=ready=true;elapsed=seconds;cost=value;owner=null;}
+        public float Take(){if(RestaurantAudio.Current)RestaurantAudio.Current.StopLoop(ref fryingAudio);float result=cost;cost=0;busy=ready=false;elapsed=0;owner=null;return result;}
+        public void ReturnReady(float value){if(RestaurantAudio.Current)RestaurantAudio.Current.StopLoop(ref fryingAudio);busy=ready=true;elapsed=seconds;cost=value;owner=null;}
+        void OnDisable(){if(RestaurantAudio.Current)RestaurantAudio.Current.StopLoop(ref fryingAudio);}
         public override void Interact()
         {
             if(owner){ShopDay.Current.hud.Notify("Trạm đang bận · Chờ nhân viên làm xong.");return;}

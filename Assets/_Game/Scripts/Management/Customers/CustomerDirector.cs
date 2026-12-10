@@ -90,6 +90,7 @@ namespace FastFoodPrototype
         public CustomerActor Spawn(int desired=-1, GameObject arrivingVisual=null)
         {
             if(!day.shop.IsOpen||!customerMotions||!EnsureNavigation())return null;
+            bool spawnedAtEntrance = !arrivingVisual;
             int slot=desired>=0?desired:System.Array.FindIndex(actors,a=>!a);
             if(slot<0||slot>=actors.Length||actors[slot])return null;
             var go=new GameObject("Khách / Burger / Mâm "+(slot+1));go.layer=2;go.transform.SetParent(transform);go.transform.position=entrance;
@@ -116,7 +117,9 @@ namespace FastFoodPrototype
                 +(actor.OrderAccepted?", đã được nhận order":", chưa ai nhận order")
                 +(actor.IsSeated?", đang ngồi ở bàn":"")
                 +", còn kiên nhẫn khoảng "+Mathf.CeilToInt(actor.patience)+" giây";
-            actors[slot]=actor;actor.Begin();return actor;
+            actors[slot]=actor;actor.Begin();
+            if (spawnedAtEntrance && RestaurantAudio.Current) RestaurantAudio.Current.PlayDoorbell(entrance);
+            return actor;
         }
         public bool TryReserveSeat(CustomerActor actor,out CustomerSeat seat,out Vector3 approach)
         {

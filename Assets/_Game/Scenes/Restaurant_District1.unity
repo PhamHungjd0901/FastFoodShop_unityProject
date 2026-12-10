@@ -112965,6 +112965,7 @@ GameObject:
   - component: {fileID: 815316715}
   - component: {fileID: 815316714}
   - component: {fileID: 815316713}
+  - component: {fileID: 815316720}
   m_Layer: 0
   m_Name: STAGE 4 / Daily business and saves
   m_TagString: Untagged
@@ -113132,6 +113133,29 @@ MonoBehaviour:
   lastSave: "Ch\u01B0a c\xF3 b\u1EA3n l\u01B0u"
   lastSaveSucceeded: 1
   sun: {fileID: 705507994}
+--- !u!114 &815316720
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 815316712}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 60ebc8b24acb4a34a8f976a3cef8d5cd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  carHorn: {fileID: 8300000, guid: 1a519715ed9944444a6bfff967b0775b, type: 3}
+  door: {fileID: 8300000, guid: fdda028e5bc5f5745a1c2e289d91e20b, type: 3}
+  doorbell: {fileID: 8300000, guid: eebd66c658a489d4fb157b3a1e7dcb60, type: 3}
+  footstep: {fileID: 8300000, guid: 5c32bedfeecb8aa4eb1441aad4a3ce00, type: 3}
+  pouring: {fileID: 8300000, guid: fc19646b4a337a54e98d320a4e363593, type: 3}
+  frying: {fileID: 8300000, guid: d748a608d0e0a264db0b70a77c082ff3, type: 3}
+  chopping: {fileID: 8300000, guid: a1081d256a3f4794ea63279734e13e66, type: 3}
+  music: {fileID: 8300000, guid: 5224e311537d86d44883d13a0d977ddb, type: 3}
+  defaultMusicVolume: 0.14
+  musicZoneCenter: {x: -3.5, y: 2, z: 8}
+  musicZoneSize: {x: 12, y: 5, z: 17}
 --- !u!4 &815316719
 Transform:
   m_ObjectHideFlags: 0
@@ -162635,6 +162659,7 @@ GameObject:
   - component: {fileID: 1169133572}
   - component: {fileID: 1169133571}
   - component: {fileID: 1169133570}
+  - component: {fileID: 1169133574}
   m_Layer: 2
   m_Name: "T\u01B0\u1EDDng bi\xEAn v\xF4 h\xECnh"
   m_TagString: Untagged
@@ -162741,6 +162766,18 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1, y: 8, z: 172}
   m_Center: {x: -66.75, y: 4, z: -38.75}
+--- !u!114 &1169133574
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1169133568}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d843e808c7f04995917e75d0e4fe9096, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!1 &1171450874
 GameObject:
   m_ObjectHideFlags: 0

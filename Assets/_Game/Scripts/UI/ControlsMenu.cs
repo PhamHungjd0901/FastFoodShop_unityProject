@@ -20,6 +20,8 @@ namespace FastFoodPrototype
         GameObject panel;
         GameObject settingsLauncher;
         TMP_Text status;
+        TMP_Text musicLabel, musicMuteLabel;
+        Button musicMuteButton;
         readonly Dictionary<GameAction, TMP_Text> buttons = new Dictionary<GameAction, TMP_Text>();
         Dictionary<GameAction, GameBinding> draft;
         GameAction? listening;
@@ -79,7 +81,7 @@ namespace FastFoodPrototype
             foreach (var voice in FindObjectsByType<VietnameseVoice>(FindObjectsSortMode.None)) if (voice.IsRecording) voice.FinishRecording();
             if (player) player.CanControl = false;
             Time.timeScale = 0; Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
-            panel.SetActive(true); RefreshRows();
+            panel.SetActive(true); RefreshRows(); RefreshMusicControls();
             if (EventSystem.current) EventSystem.current.SetSelectedGameObject(null);
             status.text = "Bấm ô phím rồi nhấn phím mới. Giữ Ctrl / Shift / Alt để gán tổ hợp.";
         }
@@ -127,6 +129,22 @@ namespace FastFoodPrototype
         void RefreshRows()
         {
             foreach(var pair in buttons) pair.Value.text = listening == pair.Key ? "Nhấn phím mới…" : draft[pair.Key].ToString();
+        }
+        void AdjustMusic(float amount)
+        {
+            if (RestaurantAudio.Current) RestaurantAudio.Current.SetMusicVolume(RestaurantAudio.Current.MusicVolume + amount);
+            RefreshMusicControls();
+        }
+        void ToggleMusic()
+        {
+            if (RestaurantAudio.Current) RestaurantAudio.Current.ToggleMusicMute();
+            RefreshMusicControls();
+        }
+        void RefreshMusicControls()
+        {
+            var audio = RestaurantAudio.Current;
+            if (musicLabel) musicLabel.text = audio ? "NHẠC QUÁN · " + Mathf.RoundToInt(audio.MusicVolume * 100) + "%" : "NHẠC QUÁN";
+            if (musicMuteLabel) musicMuteLabel.text = audio && audio.MusicMuted ? "BẬT" : "TẮT";
         }
         RectTransform Rect(string name, Transform parent, Vector2 min, Vector2 max, Vector2 offsetMin, Vector2 offsetMax)
         {
@@ -184,6 +202,11 @@ namespace FastFoodPrototype
             var statusRect=Rect("Status",box,Vector2.zero,new Vector2(1,0),new Vector2(18,68),new Vector2(-18,124));status=Text("Message",statusRect,"",16);
             var resetRect=Rect("Defaults",box,Vector2.zero,Vector2.zero,new Vector2(24,18),new Vector2(230,58));Button("Reset",resetRect,"KHÔI PHỤC MẶC ĐỊNH",RestoreDefaults);
             var saveRect=Rect("Save",box,new Vector2(1,0),new Vector2(1,0),new Vector2(-190,18),new Vector2(-24,58));Button("Save",saveRect,"LƯU",SaveChanges);
+            var audioRect=Rect("Restaurant music controls",box,new Vector2(.26f,0),new Vector2(.75f,0),new Vector2(0,18),new Vector2(0,58));
+            var musicName=Rect("Music volume",audioRect,Vector2.zero,new Vector2(.42f,1),Vector2.zero,Vector2.zero);musicLabel=Text("Music label",musicName,"NHẠC QUÁN",14,TextAlignmentOptions.Center);
+            var lower=Rect("Lower music",audioRect,new Vector2(.43f,0),new Vector2(.58f,1),Vector2.zero,Vector2.zero);Button("Music minus",lower,"−",()=>AdjustMusic(-.05f));
+            var raise=Rect("Raise music",audioRect,new Vector2(.59f,0),new Vector2(.74f,1),Vector2.zero,Vector2.zero);Button("Music plus",raise,"+",()=>AdjustMusic(.05f));
+            var mute=Rect("Mute music",audioRect,new Vector2(.76f,0),Vector2.one,Vector2.zero,Vector2.zero);musicMuteButton=Button("Music mute",mute,"TẮT",ToggleMusic);musicMuteLabel=musicMuteButton.GetComponentInChildren<TMP_Text>();
             panel.SetActive(false);
         }
     }
