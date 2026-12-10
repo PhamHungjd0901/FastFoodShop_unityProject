@@ -26,6 +26,9 @@ namespace FastFoodPrototype
         public List<OrderTicket> tickets=new List<OrderTicket>();
         public TMPro.TMP_FontAsset font;
         public int maxStaff=8,lowStockPortions=2;
+        // Tuyển dụng: phí tuyển trả một lần; lương mỗi người trả cuối ngày cùng chi phí cố định (ShopDay.EndDay)
+        public int hireCost=150,dailyWagePerStaff=15;
+        public int TotalDailyWages=>staff.Count(s=>s)*dailyWagePerStaff;
         public int nextTicket=1;
         float dirtyClock;
         // Làm chung một phiếu: mỗi người phụ đứng cạnh người nấu cộng thêm assistBonus tốc độ (tối đa maxAssistants người)
@@ -164,6 +167,23 @@ namespace FastFoodPrototype
         {
             if(staff.Count>=maxStaff){day.hud.Notify("Bản thử giới hạn "+maxStaff+" nhân viên.");return null;}
             var go=Instantiate(employeePrefab,transform);var member=go.GetComponent<StaffMember>();member.id=Guid.NewGuid().ToString("N");member.displayName="NV "+(staff.Count+1);Configure(member);go.transform.position=new Vector3(-5+(staff.Count%4)*1.8f,.15f,11+(staff.Count/4));go.SetActive(true);staff.Add(member);day.customers.EnsureNavigation();member.worker.motor.Place(go.transform.position);return member;
+        }
+        // Người chơi tuyển: trừ phí rồi mới tạo. AddEmployee() vẫn miễn phí vì Restore() dùng nó để dựng lại nhân viên đã có.
+        public StaffMember TryHire()
+        {
+            if(staff.Count>=maxStaff){day.hud.Notify("Bản thử giới hạn "+maxStaff+" nhân viên.");return null;}
+            if(!day.shop.Spend(hireCost)){day.hud.Notify("Không đủ tiền để tuyển: cần $"+hireCost+".");return null;}
+            day.hirePurchases+=hireCost;var member=AddEmployee();
+            for(int n=staff.Count+1;staff.Any(s=>s!=member&&s.displayName==member.displayName);n++)member.worker.displayName=member.displayName="NV "+n; // tránh trùng tên sau khi sa thải
+            day.hud.Notify("Đã tuyển "+member.displayName+" · -$"+hireCost+". Lương $"+dailyWagePerStaff+"/ngày.");return member;
+        }
+        // Sa thải: giữ lại ít nhất 1 người, không hoàn phí tuyển. Dọn giống lúc Restore() bớt người.
+        public bool Fire(StaffMember member)
+        {
+            if(!member||!staff.Contains(member))return false;
+            if(staff.Count<=1){day.hud.Notify("Quán cần ít nhất 1 nhân viên.");return false;}
+            member.CancelWork(true);staff.Remove(member); // true: phiếu đang nấu dở trả lại khay cho người khác làmmember.gameObject.SetActive(false);Destroy(member.gameObject);
+            day.hud.Notify("Đã sa thải "+member.displayName+". Lương mỗi ngày còn $"+TotalDailyWages+".");return true;
         }
         public void Configure(StaffMember member)
         {if(!string.IsNullOrEmpty(member.fixedDisplayName))member.displayName=member.fixedDisplayName;member.tasks=this;member.worker.day=day;member.worker.workflow=day.burger;member.worker.displayName=member.displayName;member.worker.lane=null;}

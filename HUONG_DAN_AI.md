@@ -1608,7 +1608,7 @@ Cửa sổ backend in từng câu hỏi và câu AI trả lời. Thấy dòng `[
 | Game giật khi bật backend | GPU đầy. Xem mục *Tuỳ chọn* |
 | Không thấy ô nhập | Ô này chỉ có ở scene `Restaurant_District1` |
 
-Gửi Claude dòng đỏ trong Console hoặc log trong cửa sổ backend để được sửa giúp.
+Chép dòng đỏ trong Console hoặc log trong cửa sổ backend để tìm nguyên nhân và sửa.
 
 ## (Tuỳ chọn) Đổi cấu hình bằng file `.env`
 

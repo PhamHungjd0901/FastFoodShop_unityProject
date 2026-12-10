@@ -28,7 +28,7 @@ namespace FastFoodPrototype
         public int TargetMoney => targetMoney;
         public int DailyTargetFor(int number)=>firstDayTarget+Mathf.Max(0,number-1)*dailyTargetIncrease;
         public int DailyTarget=>DailyTargetFor(day.day);
-        public float DailyProfit=>day.Profit-day.fixedDailyCost;
+        public float DailyProfit=>day.Profit-day.fixedDailyCost-(day.tasks?day.tasks.TotalDailyWages:0); // dự trù cả phí cố định lẫn lương nhân viên trả lúc cuối ngày
         public bool DailyTargetMet=>DailyProfit>=DailyTarget;
         public int RemainingDebt {get;private set;}=100000;
         public int TotalRepaid {get;private set;}

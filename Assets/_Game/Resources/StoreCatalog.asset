@@ -1,0 +1,145 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fa617ca94a0f0be40babfbf6b8b65779, type: 3}
+  m_Name: StoreCatalog
+  m_EditorClassIdentifier: 
+  items:
+  - id: plates
+    title: "D\u0129a ph\u1EE5c v\u1EE5 (6 c\xE1i)"
+    note: "X\u1EBFp ch\u1ED3ng tr\xEAn k\u1EC7 g\u1ED7 \u0111i k\xE8m"
+    kind: 0
+    price: 15
+    prefab: {fileID: 6981037562058695331, guid: b6d9e26087c61114485b9b1554439ad8, type: 3}
+    scale: 1
+    count: 6
+    stand: 1
+    speed: 0
+    fastSpeed: 0
+    bagSlots: 0
+    moveBonus: 0
+  - id: trays
+    title: "Khay \u0111\u1EF1ng m\xF3n (4 c\xE1i)"
+    note: "X\u1EBFp ch\u1ED3ng tr\xEAn k\u1EC7 g\u1ED7 \u0111i k\xE8m"
+    kind: 0
+    price: 20
+    prefab: {fileID: 6174100585796624561, guid: 1e24d8121e313f340a583729a7ee93e7, type: 3}
+    scale: 0.55
+    count: 4
+    stand: 1
+    speed: 0
+    fastSpeed: 0
+    bagSlots: 0
+    moveBonus: 0
+  - id: knives
+    title: "Dao b\u1EBFp"
+    note: "\u0110\u1EB7t tr\xEAn k\u1EC7 g\u1ED7 \u0111i k\xE8m"
+    kind: 0
+    price: 35
+    prefab: {fileID: 7020125767345049779, guid: 7faf413ddded778418c6fe63a2586002, type: 3}
+    scale: 1
+    count: 1
+    stand: 1
+    speed: 0
+    fastSpeed: 0
+    bagSlots: 0
+    moveBonus: 0
+  - id: stool
+    title: "Gh\u1EBF \u0111\u1EA9u"
+    note: "B\xE0n gh\u1EBF trang tr\xED khu \u0103n"
+    kind: 0
+    price: 40
+    prefab: {fileID: 2633217101154489012, guid: 4ada60c29a249cd4682acbb07b830ca1, type: 3}
+    scale: 1
+    count: 1
+    stand: 0
+    speed: 0
+    fastSpeed: 0
+    bagSlots: 0
+    moveBonus: 0
+  - id: chair
+    title: "Gh\u1EBF \u0103n"
+    note: "B\xE0n gh\u1EBF trang tr\xED khu \u0103n"
+    kind: 0
+    price: 55
+    prefab: {fileID: 881939544334838205, guid: bc65cd5b9c7ae234d8fc13b5b8eecd3c, type: 3}
+    scale: 1
+    count: 1
+    stand: 0
+    speed: 0
+    fastSpeed: 0
+    bagSlots: 0
+    moveBonus: 0
+  - id: table
+    title: "B\xE0n \u0103n"
+    note: "B\xE0n gh\u1EBF trang tr\xED khu \u0103n"
+    kind: 0
+    price: 110
+    prefab: {fileID: 5839060369782139840, guid: 5ff9f985590cd094795d262c89e14e46, type: 3}
+    scale: 1
+    count: 1
+    stand: 0
+    speed: 0
+    fastSpeed: 0
+    bagSlots: 0
+    moveBonus: 0
+  - id: bike
+    title: "Xe \u0111\u1EA1p giao h\xE0ng"
+    note: "T\u1ED1c \u0111\u1ED9 nh\u01B0 xe c\u1EE7a qu\xE1n"
+    kind: 1
+    price: 800
+    prefab: {fileID: 6375217365460029193, guid: ed2d1c92aa7db7c4596efc3df1953ea9, type: 3}
+    scale: 1
+    count: 1
+    stand: 0
+    speed: 5.5
+    fastSpeed: 8
+    bagSlots: 0
+    moveBonus: 0
+  - id: sportbike
+    title: "Xe \u0111\u1EA1p th\u1EC3 thao"
+    note: "Nhanh h\u01A1n ~30%, giao k\u1ECBp gi\u1EDD h\u01A1n"
+    kind: 1
+    price: 1200
+    prefab: {fileID: 6375217365460029193, guid: ed2d1c92aa7db7c4596efc3df1953ea9, type: 3}
+    scale: 1
+    count: 1
+    stand: 0
+    speed: 7
+    fastSpeed: 10.5
+    bagSlots: 0
+    moveBonus: 0
+  - id: shoes
+    title: "Gi\xE0y ch\u1EA1y b\u1ED9"
+    note: "\u0110i v\xE0 ch\u1EA1y nhanh h\u01A1n 15%"
+    kind: 2
+    price: 90
+    prefab: {fileID: 0}
+    scale: 1
+    count: 1
+    stand: 0
+    speed: 0
+    fastSpeed: 0
+    bagSlots: 0
+    moveBonus: 0.15
+  - id: backpack
+    title: "Ba l\xF4 l\u1EDBn"
+    note: "T\xFAi \u0111\u1ED3 th\xEAm 4 \xF4"
+    kind: 2
+    price: 120
+    prefab: {fileID: 0}
+    scale: 1
+    count: 1
+    stand: 0
+    speed: 0
+    fastSpeed: 0
+    bagSlots: 4
+    moveBonus: 0

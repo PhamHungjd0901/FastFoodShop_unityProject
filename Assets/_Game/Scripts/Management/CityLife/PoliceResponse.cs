@@ -16,7 +16,39 @@ namespace FastFoodPrototype
         public bool IsResponding => State!=PoliceState.Idle&&State!=PoliceState.Cooldown;
         public void SetCaseStatus(string text){Status=text;}
         Coroutine routine;
-        void Awake(){car.SetActive(false);officer.SetActive(false);CreateSiren();}
+        // Hoạt ảnh: model SWAT là Humanoid nhưng chưa có Animator. Gắn Animator dùng controller đi bộ của người đi đường
+        // (StarterAssets: Idle / Walk theo Speed) + avatar SWAT; lúc bắt Punk thay clip Idle bằng clip khống chế (như PunkActor đổi clip đe doạ).
+        Animator officerAnimator,driverAnimator;RuntimeAnimatorController walkController;AnimatorOverrideController arrestController;float arrestUntil;Transform arrestTarget;
+        public bool IsArresting=>Time.time<arrestUntil;
+        void Awake(){car.SetActive(false);officer.SetActive(false);CreateSiren();SetupAnimation();}
+        void SetupAnimation()
+        {
+            var config=Resources.Load<CityLifeConfig>("CityLifeConfig");if(!config||!config.walkingController||!config.policeAvatar)return;
+            walkController=config.walkingController;
+            if(config.arrestClip)
+            {
+                arrestController=new AnimatorOverrideController(walkController);var clips=new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<AnimationClip,AnimationClip>>();arrestController.GetOverrides(clips);
+                for(int i=0;i<clips.Count;i++)if(clips[i].Key.name.ToLowerInvariant().Contains("idle"))clips[i]=new System.Collections.Generic.KeyValuePair<AnimationClip,AnimationClip>(clips[i].Key,config.arrestClip);
+                arrestController.ApplyOverrides(clips);
+            }
+            Animator Rig(GameObject owner)
+            {
+                // Gốc model là transform có xương "Root" bên dưới (officer: model con; driver: chính nó)
+                var root=owner.transform.Find("Root")?owner.transform:null;
+                foreach(Transform child in owner.transform)if(!root&&child.Find("Root"))root=child;
+                if(!root)return null;var a=root.GetComponent<Animator>();if(!a)a=root.gameObject.AddComponent<Animator>();
+                a.avatar=config.policeAvatar;a.runtimeAnimatorController=walkController;a.applyRootMotion=false;a.cullingMode=AnimatorCullingMode.AlwaysAnimate;return a;
+            }
+            officerAnimator=Rig(officer);driverAnimator=Rig(driver);
+        }
+        // Cảnh sát khống chế đối tượng: quay mặt về phía người bị bắt và chạy clip khống chế trong vài giây
+        public void PlayArrest(Transform target,float seconds){arrestTarget=target;arrestUntil=Time.time+seconds;}
+        void Animate(Animator a,bool moving,float speed,bool arresting)
+        {
+            if(!a||!a.isActiveAndEnabled)return;
+            var c=arresting&&arrestController?arrestController:walkController;if(a.runtimeAnimatorController!=c)a.runtimeAnimatorController=c;
+            a.SetFloat("Speed",moving&&!arresting?speed:0);a.SetFloat("MotionSpeed",1);a.SetBool("Grounded",true);
+        }
         void CreateSiren()
         {
             const int rate=22050;var audio=new float[rate*2];float phase=0;
@@ -27,6 +59,9 @@ namespace FastFoodPrototype
         {
             bool flash=car.activeSelf&&IsResponding;redLight.enabled=flash&&Mathf.Sin(Time.time*12)>0;blueLight.enabled=flash&&!redLight.enabled;
             if(officer.activeSelf)motor.label.text=Status;
+            bool arresting=IsArresting&&officer.activeInHierarchy&&!motor.IsMoving; // đang đi thì luôn chạy clip đi bộ, không trượt
+            if(arresting&&arrestTarget){var face=arrestTarget.position-officer.transform.position;face.y=0;if(face.sqrMagnitude>.01f)officer.transform.rotation=Quaternion.Slerp(officer.transform.rotation,Quaternion.LookRotation(face),Time.deltaTime*8);}
+            Animate(officerAnimator,motor.IsMoving,motor.IsMoving?motor.agent.velocity.magnitude:0,arresting);Animate(driverAnimator,false,0,false);
         }
         public bool RequestHelp()
         {
@@ -72,7 +107,7 @@ namespace FastFoodPrototype
         }
         public void ResetResponse()
         {
-            if(routine!=null)StopCoroutine(routine);routine=null;motor.Halt();motor.agent.enabled=false;officer.SetActive(false);car.SetActive(false);siren.Stop();State=PoliceState.Idle;Status="Cảnh sát: đang tuần tra khu phố";
+            if(routine!=null)StopCoroutine(routine);routine=null;motor.Halt();motor.agent.enabled=false;officer.SetActive(false);car.SetActive(false);siren.Stop();arrestUntil=0;arrestTarget=null;State=PoliceState.Idle;Status="Cảnh sát: đang tuần tra khu phố";
         }
         void OnDestroy(){if(siren&&siren.clip)Destroy(siren.clip);}
     }
