@@ -76,22 +76,22 @@ namespace FastFoodPrototype.Editor
                         Keys();
                         Vector3 delta = player.transform.position - before;
                         Check(new Vector2(delta.x, delta.z).magnitude > .05f, "WASD moves player horizontally");
-                        Keys(Key.Tab);
+                        Keys(Key.F3);
                         break;
                     case 2:
                         Keys();
-                        Check(modes.IsBuildMode && !player.CanControl && modes.buildCamera.isActiveAndEnabled && !modes.fpsCamera.gameObject.activeSelf, "Tab switches to overview and disables FPS");
+                        Check(modes.IsBuildMode && !player.CanControl && modes.buildCamera.isActiveAndEnabled && !modes.fpsCamera.gameObject.activeSelf, "F3 switches to overview and disables FPS");
                         Check(Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None).Length == 1, "one active AudioListener in overview");
                         before = player.transform.position; Keys(Key.W);
                         break;
                     case 3:
                         Keys();
                         Check(Vector3.Distance(before, player.transform.position) < .001f, "WASD cannot move FPS player in overview");
-                        Keys(Key.Tab);
+                        Keys(Key.F3);
                         break;
                     case 4:
                         Keys();
-                        Check(!modes.IsBuildMode && player.CanControl && modes.fpsCamera.isActiveAndEnabled, "Tab returns to FPS");
+                        Check(!modes.IsBuildMode && player.CanControl && modes.fpsCamera.isActiveAndEnabled, "F3 returns to FPS");
                         Check(Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None).Length == 1, "one active AudioListener in FPS");
                         before = player.transform.eulerAngles;
                         InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(40, -20));
@@ -103,9 +103,16 @@ namespace FastFoodPrototype.Editor
                     case 6:
                         Keys();
                         Check(Cursor.lockState == CursorLockMode.None, "Esc releases cursor");
-                        InputSystem.QueueStateEvent(mouse, new MouseState().WithButton(MouseButton.Left));
+                        before = player.transform.position;
+                        Keys(Key.W);
                         break;
                     case 7:
+                        Keys();
+                        Check(new Vector2(player.transform.position.x-before.x, player.transform.position.z-before.z).magnitude > .05f,
+                            "WASD still moves while the cursor is unlocked");
+                        InputSystem.QueueStateEvent(mouse, new MouseState().WithButton(MouseButton.Left));
+                        break;
+                    case 8:
                         InputSystem.QueueStateEvent(mouse, new MouseState());
                         Check(Cursor.lockState == CursorLockMode.Locked, "left click locks cursor again");
                         RestoreSpawn();
@@ -117,7 +124,7 @@ namespace FastFoodPrototype.Editor
                         Check(interaction.Target == grill, "raycast resolves grill and ignores player capsule");
                         Keys(Key.E);
                         break;
-                    case 8:
+                    case 9:
                         Keys();
                         Check(grill.State == CookingStation.CookingState.Cooking, "E starts burger cooking");
                         grill.Interact();
@@ -125,23 +132,23 @@ namespace FastFoodPrototype.Editor
                         cookingStarted = Time.time - grill.Progress * grill.cookingTime;
                         ScreenCapture.CaptureScreenshot("PrototypePreview/FPS.png");
                         break;
-                    case 9:
+                    case 10:
                         if (grill.State != CookingStation.CookingState.Ready) return;
                         Check(Time.time - cookingStarted >= 4.9f, "cooking takes five game seconds");
                         Check(grill.cookedFood.activeSelf && !grill.rawFood.activeSelf, "finished burger replaces raw patty");
                         ScreenCapture.CaptureScreenshot("PrototypePreview/BurgerReady.png");
                         break;
-                    case 10:
+                    case 11:
                         // Let the ready screenshot render before collecting the burger.
                         Keys(Key.E);
                         break;
-                    case 11:
+                    case 12:
                         Keys();
                         Check(grill.State == CookingStation.CookingState.Idle && grill.CompletedBatches == 1, "E collects burger and resets grill for another batch");
                         modes.SetBuildMode(true);
                         ScreenCapture.CaptureScreenshot("PrototypePreview/Overview.png");
                         break;
-                    case 12:
+                    case 13:
                         modes.SetBuildMode(false);
                         Finish("PASS: all Play mode checks completed.");
                         return;

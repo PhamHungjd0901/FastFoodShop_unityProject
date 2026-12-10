@@ -322,13 +322,13 @@ namespace FastFoodPrototype
             addButton = Button("Add prototype employee", br, new Vector2(520, -735), new Vector2(315, 48), "Thêm nhân viên thử", out _);
             pauseButton = Button("Pause resume", br, new Vector2(850, -735), new Vector2(295, 48), "Dừng / tiếp tục", out _);
             clearButton = Button("Clear assignment", br, new Vector2(1160, -735), new Vector2(395, 48), "Bỏ phân công người đang chọn", out _);
-            Text("Footer hint", br, new Vector2(40, -810), new Vector2(1400, 50), "Chọn nhân viên bên phải rồi bấm vị trí bên trái. Shift + V hoặc Esc để đóng.\nMỗi nhân viên nhận một vị trí; có thể xử lý nhiều việc lần lượt.", 18);
+            Text("Footer hint", br, new Vector2(40, -810), new Vector2(1400, 50), "Chọn nhân viên bên phải rồi bấm vị trí bên trái. Tab hoặc Esc để đóng.\nMỗi nhân viên nhận một vị trí; có thể xử lý nhiều việc lần lượt.", 18);
             closeBoard = Button("Close board", br, new Vector2(1450, -25), new Vector2(105, 45), "Đóng", out _);
             var dr = Panel("Employee conversation", transform, Vector2.zero, new Vector2(1600, 900), new Color(.025f, .045f, .065f, 1)); dr.anchorMin = new Vector2(0, 0); dr.anchorMax = new Vector2(1, 1); dr.offsetMin = dr.offsetMax = Vector2.zero; dialog = dr.gameObject;
             dialogTitle = Text("Talk title", dr, new Vector2(120, -80), new Vector2(1300, 70), "", 34);
             dialogBody = Text("Conversation response", dr, new Vector2(120, -180), new Vector2(530, 500), "", 24);
             optionTexts = new TMP_Text[7]; optionButtons = new UnityEngine.UI.Button[7]; for (int i = 0; i < 7; i++) optionButtons[i] = Button("Conversation option " + i, dr, new Vector2(740, -175 - i * 76), new Vector2(730, 60), "", out optionTexts[i]);
-            Text("Talk hint", dr, new Vector2(120, -810), new Vector2(1300, 40), "Hội thoại theo lựa chọn · Esc để kết thúc · Shift + V mở bảng khi đã đóng hội thoại", 18);
+            Text("Talk hint", dr, new Vector2(120, -810), new Vector2(1300, 40), "Hội thoại theo lựa chọn · Esc để kết thúc · Tab mở bảng khi đã đóng hội thoại", 18);
             board.SetActive(false); dialog.SetActive(false);
         }
     }

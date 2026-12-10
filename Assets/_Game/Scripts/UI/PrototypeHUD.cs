@@ -45,11 +45,11 @@ namespace FastFoodPrototype
         {
             bool build = modes.IsBuildMode;
             bool locked = Cursor.lockState == CursorLockMode.Locked;
-            if (managementText && shop) managementText.text = $"{(shop.IsOpen ? "MỞ QUÁN" : "ĐÓNG QUÁN")}   ·   ${shop.Money:N0}\nO đổi trạng thái · Giữ F {(placement ? placement.holdSeconds : 2):0}s để dời đồ";
-            modeText.text = build ? "02 / TỔNG QUAN QUÁN\nTAB  Quay về góc nhìn thứ nhất" : "01 / GÓC NHÌN THỨ NHẤT\nTAB  Xem quán từ trên xuống";
+            if (managementText && shop) managementText.text = $"{(shop.IsOpen ? "MỞ QUÁN" : "ĐÓNG QUÁN")}   ·   ${shop.Money:N0}\nO đổi trạng thái · Giữ {GameBindings.Label(GameAction.ContextAction)} {(placement ? placement.holdSeconds : 2):0}s để dời đồ";
+            modeText.text = build ? "02 / TỔNG QUAN QUÁN\nF3  Quay về góc nhìn thứ nhất" : "01 / GÓC NHÌN THỨ NHẤT\nF3  Xem quán từ trên xuống";
             crosshair.SetActive(!build && locked);
             var third = interaction ? interaction.GetComponent<IUHThirdPerson>() : null;
-            if (third) modeText.text = build ? "02 / TỔNG QUAN QUÁN\nTAB  Quay về nhân vật" : "01 / GÓC NHÌN THỨ BA\nTAB  Xem quán từ trên xuống";
+            if (third) modeText.text = build ? "02 / TỔNG QUAN QUÁN\nF3  Quay về nhân vật" : "01 / GÓC NHÌN THỨ BA\nF3  Xem quán từ trên xuống";
             if (burgerWorkflow)
             {
                 objectiveText.text = burgerWorkflow.Objective;

@@ -1,13 +1,37 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 namespace FastFoodPrototype
 {
     // The interaction target exists only while an item is on the ground.
     public sealed class DroppedItem : KitchenStation
     {
+        // Keep proximity UI queries bounded to live dropped items instead of finding every
+        // component in the scene on every frame.
+        static readonly HashSet<DroppedItem> activeItems = new HashSet<DroppedItem>();
+        public static IEnumerable<DroppedItem> ActiveItems => activeItems;
+        public static int RegistryVersion { get; private set; }
+
         public StockItem stock;
         public MealKind meal;
         public float mealCost;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetRegistry()
+        {
+            activeItems.Clear();
+            RegistryVersion = 0;
+        }
+
+        void OnEnable()
+        {
+            if (activeItems.Add(this)) RegistryVersion++;
+        }
+
+        void OnDisable()
+        {
+            if (activeItems.Remove(this)) RegistryVersion++;
+        }
 
         public override string Prompt => "[E] Nhặt " + (stock ? stock.Status : meal == MealKind.Fries ? "khoai chiên" : meal == MealKind.Burger ? "burger" : "nước uống");
 

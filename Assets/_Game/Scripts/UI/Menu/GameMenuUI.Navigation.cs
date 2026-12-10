@@ -1,6 +1,7 @@
 using System.IO;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 
 namespace FastFoodPrototype
@@ -12,13 +13,14 @@ namespace FastFoodPrototype
         public static bool IsOpen => Current && Current.panel && Current.panel.gameObject.activeSelf;
         public static bool skipMainMenu;
         static bool skipOnce, shownThisSession;
+        static bool introOnNextLoad;
         ShopDay day;
         GameOutcome rules;
         FPSController player;
         float previousScale;
         bool previousControl, previousVisible;
         CursorLockMode previousLock;
-        enum Page { Main, Pause, NewGame, Leave, End }
+        enum Page { Main, Pause, NewGame, Leave, End, Intro }
         Page page, returnPage;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -26,6 +28,7 @@ namespace FastFoodPrototype
         {
             Current = null;
             skipOnce = shownThisSession = false;
+            introOnNextLoad=false;
 #if UNITY_EDITOR
             skipMainMenu = UnityEditor.SessionState.GetBool("FastFood.SkipMenuOnce", false);
             UnityEditor.SessionState.EraseBool("FastFood.SkipMenuOnce");
@@ -50,6 +53,7 @@ namespace FastFoodPrototype
 
         public void Begin()
         {
+            if(introOnNextLoad){introOnNextLoad=false;skipOnce=false;StartStoryIntro(false);return;}
             if (skipOnce || skipMainMenu || shownThisSession && rules.Outcome == OutcomeState.None)
             {
                 skipOnce = false;
@@ -62,6 +66,7 @@ namespace FastFoodPrototype
 
         void Update()
         {
+            if(page==Page.Intro)return;
             if (ControlsMenu.IsOpen || Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame) return;
             if (IsOpen)
             {
@@ -124,11 +129,16 @@ namespace FastFoodPrototype
         {
             Show(Page.Main);
             Label(content, "FAST FOOD QUẬN 1", 38, 60);
-            Label(content, rules.Summary, 18, 52);
+            Label(content, rules.Summary, 18, 80);
             var resume = Choice(content, "Tiếp tục", () => { Resume(); player.CanControl = true; player.LockCursor(); });
             resume.interactable = CanContinue();
             Label(content, SaveHint(), 16, 28);
-            Choice(content, "Chơi mới", AskNew);
+            var newGame = Choice(content, "Chơi mới", AskNew);
+            // The initial menu pauses simulation. Give keyboard/gamepad users a focused
+            // action so Submit works immediately instead of appearing to be ignored.
+            if (EventSystem.current)
+                EventSystem.current.SetSelectedGameObject(resume.interactable ? resume.gameObject : newGame.gameObject);
+            Choice(content,"Giới thiệu · Câu chuyện của Hân",()=>StartStoryIntro(true));
             SettingsAndQuit();
         }
 
@@ -239,6 +249,7 @@ namespace FastFoodPrototype
             try { foreach (var suffix in new[] { ".tmp", ".bak", "" }) File.Delete(path + suffix); }
             catch (DirectoryNotFoundException) { }
             catch (System.Exception) { Label(content, "Không thể xóa bản lưu.", 17, 32); return; }
+            introOnNextLoad=true;
             Reload(true);
         }
 

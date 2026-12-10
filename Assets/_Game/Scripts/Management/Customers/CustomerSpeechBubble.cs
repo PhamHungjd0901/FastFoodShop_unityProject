@@ -65,7 +65,7 @@ namespace FastFoodPrototype
             timer.gameObject.SetActive(countdown);
             if (!countdown) return;
             int seconds = Mathf.Max(0, Mathf.CeilToInt(remaining));
-            timer.text = $"{seconds / 60:00}:{seconds % 60:00}  ·  MÂM {owner.slot + 1}";
+            timer.text = $"{seconds / 60:00}:{seconds % 60:00} · Hài lòng {Mathf.RoundToInt(owner.ServiceRating*100)}%";
             timerFill.fillAmount = Mathf.Clamp01(remaining / Mathf.Max(1, total));
             timerFill.color = remaining <= 15 ? new Color(.88f, .21f, .13f) : new Color(.10f, .65f, .45f);
             timer.color = remaining <= 15 ? timerFill.color : Ink;

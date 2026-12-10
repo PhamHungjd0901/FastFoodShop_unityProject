@@ -93,8 +93,12 @@ namespace FastFoodPrototype.Editor
             Press(UnityEngine.InputSystem.Key.G);yield return .2f;Press();yield return .1f;
             var body=original.GetComponent<Rigidbody>();
             Check(!carry.Held&&!meat.item&&!meat.reserved&&!original.transform.parent&&body&&!body.isKinematic&&body.useGravity,"G releases ingredient with gravity");
-            original.GetComponent<DroppedItem>().Interact();
-            Check(carry.Held==original&&carry.Place(meat),"Dropped ingredient can be picked up and shelved");
+            var pickupList=player.GetComponent<DroppedItemProximityUI>();pickupList.RefreshNearby();
+            Check(pickupList.Nearby.Contains(original.GetComponent<DroppedItem>()),"Nearby dropped-item list includes released ingredient");
+            Press(UnityEngine.InputSystem.Key.F);yield return .2f;Press();yield return .1f;
+            Check(PlayerInventory.Current.Contains(original)&&!original.gameObject.activeSelf&&!pickupList.Nearby.Contains(original.GetComponent<DroppedItem>()),"F routes the prioritized dropped item into inventory and refreshes list");
+            int bagIndex=PlayerInventory.Current.items.IndexOf(original);
+            Check(bagIndex>=0&&PlayerInventory.Current.Equip(bagIndex)&&carry.Held==original&&carry.Place(meat),"Quick-picked ingredient can be equipped and shelved");
             foreach(var process in new[]{KitchenProcess.Heat,KitchenProcess.Fry,KitchenProcess.Cut,KitchenProcess.Wash})
             {
                 var source=slots.First(s=>s.item&&(process==KitchenProcess.Heat?s.item.displayName=="Thịt sống":process==KitchenProcess.Fry?s.item.displayName=="Khoai tây":process==KitchenProcess.Cut?s.item.displayName=="Cà chua":s.item.displayName=="Đĩa"));

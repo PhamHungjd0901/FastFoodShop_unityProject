@@ -70,6 +70,7 @@ namespace FastFoodPrototype
             if (outcome)
             {
                 outcome.Evaluate();
+                lastReport+=$"\nMục tiêu lãi ${outcome.LastTarget:N0}: "+(outcome.LastTargetMet?"ĐẠT":"CHƯA ĐẠT")+$"\nTrả nợ ${outcome.LastRepayment:N0} · Còn nợ ${outcome.RemainingDebt:N0}";
                 if (!outcome.Endless) lastReport += "\n" + outcome.Summary;
                 if (!string.IsNullOrEmpty(outcome.Warning)) lastReport += "\n" + outcome.Warning;
             }
@@ -81,6 +82,9 @@ namespace FastFoodPrototype
         }
         public bool Sleep()
         {
+            var dailyGoal=GetComponent<GameOutcome>();
+            if(dailyGoal&&!dailyGoal.Endless&&!dailyGoal.DailyTargetMet)
+            {hud.Notify($"Chưa xong mục tiêu ngày {day}: cần lãi ${dailyGoal.DailyTarget:N0}, hiện ${Mathf.FloorToInt(dailyGoal.DailyProfit):N0} (đã dự trù phí cuối ngày)." );return false;}
             if (sleeping || shop.IsOpen || customers.ActiveCount > 0 || placement.IsPlacing || !burger.carry.HandsFree)
             { hud.Notify("Đóng quán, chờ khách rời đi và đặt đồ đang cầm xuống trước khi ngủ."); return false; }
             if (computer.IsVisible) computer.Close();

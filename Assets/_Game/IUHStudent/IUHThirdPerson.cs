@@ -38,18 +38,18 @@ namespace FastFoodPrototype
         {
             get
             {
-                if (equippedFlashlight) return "ĐÈN PIN · " + (equippedFlashlight.IsOn ? "ĐANG BẬT" : "ĐANG TẮT") + "\nChuột trái bật / tắt · Chuột phải đặt xuống";
-                if (equippedPickaxe) return "ĐANG CẦM CUỐC\nChuột trái cuốc · Chuột phải đặt xuống";
-                if (ladder) return "W leo lên · S leo xuống · Thả phím để dừng";
-                if (passage) return "Giữ Alt + phím hướng để lách qua khe";
+                if (equippedFlashlight) return "ĐÈN PIN · " + (equippedFlashlight.IsOn ? "ĐANG BẬT" : "ĐANG TẮT") + "\nChuột trái bật / tắt · " + GameBindings.Label(GameAction.DropItem) + " thả";
+                if (equippedPickaxe) return "ĐANG CẦM CUỐC\nChuột trái cuốc · " + GameBindings.Label(GameAction.DropItem) + " thả";
+                if (ladder) return "Giữ Shift + W leo lên · Shift + S xuống thang";
+                if (passage) return "Giữ Shift + phím hướng để lách qua khe";
                 if (Physics.Raycast(transform.position + Vector3.up * .75f, transform.forward, out var hit, 1.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && hit.collider.GetComponentInParent<IUHPushable>())
                     return "Đến sát thùng · Giữ Shift + W + chuột trái để đẩy";
                 foreach (var nearby in Physics.OverlapSphere(transform.position + Vector3.up * .8f, 1, ~0, QueryTriggerInteraction.Collide))
                 {
                     var zone = nearby.GetComponentInParent<IUHNarrowPassage>();
-                    if (zone && zone.Near(transform.position)) return "KHE HẸP · Alt + phím hướng để lách qua";
+                    if (zone && zone.Near(transform.position)) return "KHE HẸP · Shift + phím hướng để lách qua";
                     var stair = nearby.GetComponentInParent<IUHLadder>();
-                    if (stair && stair.CanEnter(transform)) return "THANG · Giữ W để leo";
+                    if (stair && stair.CanEnter(transform)) return "THANG · Giữ Shift + W để leo";
                 }
                 return null;
             }
@@ -86,7 +86,7 @@ namespace FastFoodPrototype
         }
         void Update()
         {
-            if (CanMouseInteract && HasHandTool && GameBindings.Pressed(GameAction.Secondary))
+            if (CanMouseInteract && HasHandTool && GameBindings.Pressed(GameAction.DropItem))
             {
                 Transform tool = equippedPickaxe ? equippedPickaxe.transform : equippedFlashlight.transform;
                 if (equippedFlashlight && equippedFlashlight.IsOn) equippedFlashlight.Toggle();
@@ -117,9 +117,9 @@ namespace FastFoodPrototype
             IsPushing = false;
             bool ctrl = keyboard != null && GameBindings.Held(GameAction.Crawl);
             bool shift = keyboard != null && GameBindings.Held(GameAction.Run);
-            bool alt = keyboard != null && GameBindings.Held(GameAction.Narrow);
+            bool traversal = keyboard != null && GameBindings.Held(GameAction.Narrow);
             if (passage && !passage.Inside(transform.position)) passage = null;
-            if (!ctrl && !ladder && alt && input.sqrMagnitude > .01f && !passage)
+            if (!ctrl && !ladder && traversal && input.sqrMagnitude > .01f && !passage)
                 foreach (var hit in Physics.OverlapSphere(transform.position + Vector3.up * .8f, 1, ~0, QueryTriggerInteraction.Collide))
                 {
                     var zone = hit.GetComponentInParent<IUHNarrowPassage>();
@@ -128,7 +128,7 @@ namespace FastFoodPrototype
             if (passage)
             {
                 capsule.radius = .18f;
-                float along = alt ? Vector3.Dot(direction, passage.transform.forward) : 0;
+                float along = traversal ? Vector3.Dot(direction, passage.transform.forward) : 0;
                 direction = passage.transform.forward * Mathf.Sign(along);
                 if (Mathf.Abs(along) < .1f) direction = Vector3.zero;
                 speed = .75f;
@@ -143,7 +143,7 @@ namespace FastFoodPrototype
                 if (!Physics.CheckCapsule(bottom, top, fullRadius * .98f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) capsule.radius = fullRadius;
             }
             var carry = GetComponent<KitchenCarry>();
-            if (!ctrl && !alt && !ladder && !HasHandTool && (!carry || carry.HandsFree) && GameBindings.Held(GameAction.Push))
+            if (!ctrl && !traversal && !ladder && !HasHandTool && (!carry || carry.HandsFree) && GameBindings.Held(GameAction.Push))
             {
                 if (Physics.Raycast(transform.position + Vector3.up * .75f, transform.forward, out var contact, capsule.radius + .5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 {
@@ -157,7 +157,7 @@ namespace FastFoodPrototype
                     }
                 }
             }
-            if (!ctrl && !ladder && input.y > .1f)
+            if (!ctrl && shift && !ladder && input.y > .1f)
             {
                 foreach (var hit in Physics.OverlapSphere(transform.position + Vector3.up, 1.3f, ~0, QueryTriggerInteraction.Collide))
                 {
@@ -167,9 +167,10 @@ namespace FastFoodPrototype
             }
             if (ladder)
             {
+                float climbInput = shift ? input.y : 0;
                 capsule.height = fullHeight; capsule.center = fullCenter;
                 var local = ladder.transform.InverseTransformPoint(transform.position);
-                bool leave = input.y < 0 && local.y <= .12f;
+                bool leave = shift && input.y < 0 && local.y <= .12f;
                 if (local.y >= ladder.height - .05f) { capsule.Move(-ladder.transform.forward * .9f + Vector3.up * .15f); leave = true; }
                 if (!leave)
                 {
@@ -177,8 +178,8 @@ namespace FastFoodPrototype
                     visual.localRotation = Quaternion.identity;
                     var aligned = ladder.transform.TransformPoint(new Vector3(0, local.y, .42f));
                     capsule.Move(Vector3.ProjectOnPlane(aligned - transform.position, Vector3.up));
-                    direction = Vector3.up * input.y; speed = 1.25f;
-                    Play("Ladder_Up_Loop"); animator.speed = Mathf.Abs(input.y) > .1f ? Mathf.Sign(input.y) : 0;
+                    direction = Vector3.up * climbInput; speed = 1.25f;
+                    Play("Ladder_Up_Loop"); animator.speed = Mathf.Abs(climbInput) > .1f ? Mathf.Sign(climbInput) : 0;
                     return;
                 }
                 ladder = null;
@@ -228,7 +229,8 @@ namespace FastFoodPrototype
         public void AnimateInteraction(KitchenStation target)
         {
             if (target is InteractiveDoor || target is KitchenFridge) PlayAction("LockerSingleKnob_100cm_Open_R");
-            else if (target is StockSlot || target is StorageStation || target is BurgerStation || target is SideDishStation)
+            else if (target is OrderCounterStation) PlayAction("ItemPickup_fromIdle_RH_100cm");
+            else if (target is DroppedItem || target is StockSlot || target is StorageStation || target is BurgerStation || target is SideDishStation)
                 PlayAction(target.transform.position.y < transform.position.y + .55f ? "Lift_Light_PickUp_0cm_02_R" : "ItemPickup_fromIdle_RH_100cm");
         }
         public void Equip(IUHPickaxe tool)

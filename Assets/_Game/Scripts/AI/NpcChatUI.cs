@@ -9,7 +9,7 @@ using UnityEngine.UI;
 
 namespace FastFoodPrototype
 {
-    // Nói chuyện với người đi đường / khách (bấm F khi đứng gần) + phát hiện người chơi va vào nhân vật.
+    // Nói chuyện với người đi đường / khách (phím hành động ngữ cảnh khi đứng gần) + phát hiện va chạm.
     // Tự gắn vào người chơi khi mở scene Restaurant_District1 -> không cần sửa scene hay builder.
     public sealed class NpcChatUI : MonoBehaviour
     {
@@ -68,7 +68,7 @@ namespace FastFoodPrototype
         }
         void OnDestroy() { if (Current == this) { Current = null; IsOpen = false; } }
 
-        // ================= 2) MỖI FRAME: dò người gần nhất, bấm F để mở =================
+        // ================= 2) MỖI FRAME: dò người gần nhất và nhận phím hành động ngữ cảnh =================
         void Update()
         {
             if (Time.time >= nextStaffScan) { nextStaffScan = Time.time + 1; GiveStaffBodies(); }
@@ -159,7 +159,7 @@ namespace FastFoodPrototype
 
         IEnumerator FocusInput()
         {
-            yield return null; // đợi qua frame bấm F, nếu không chữ "f" có thể lọt vào ô nhập
+            yield return null; // đợi qua frame nhấn phím hành động để chữ phím không lọt vào ô nhập
             if (IsOpen) input.ActivateInputField();
         }
 

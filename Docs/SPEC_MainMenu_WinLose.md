@@ -1,5 +1,7 @@
 # Spec: Main Menu and Win / Lose Conditions (District 1)
 
+> Historical menu implementation spec. The owner has since approved Han's story campaign: $100,000 principal, first-day profit target $500, increasing $100 per day, and a skippable 60-second introduction. The current rules and editable settings are documented in DISTRICT1_README.md. The $10,000 / day-20 target below is superseded; retain this document as the original implementation context.
+
 Audience: a fresh Claude Code session (or developer) implementing this in the Unity project
 `G:\CongNgheMoi\PROJECT_CK\FastFoodShop_unityProject_latest`. The project owner speaks Vietnamese:
 **all player-facing text must be Vietnamese**, code comments in Vietnamese like the rest of the codebase,

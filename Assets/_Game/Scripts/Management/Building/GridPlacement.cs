@@ -40,8 +40,8 @@ namespace FastFoodPrototype
         private Material lastCellMaterial;
         private readonly List<Renderer> previewRenderers = new List<Renderer>();
         int beganFrame;
-        public string Hint => IsPlacing ? (IsValid ? "XANH · F đặt thiết bị" : "ĐỎ · " + Reason) + "\nR / T xoay 90 độ · Esc hủy"
-            : Target ? shop.IsOpen ? "Đóng quán (O) để dời " + Target.displayName : $"Giữ F {holdSeconds:0} giây để dời " + Target.displayName + (heldTime > 0 ? $"  {HoldProgress:P0}" : "") : "";
+        public string Hint => IsPlacing ? (IsValid ? "XANH · " + GameBindings.Label(GameAction.ContextAction) + " đặt thiết bị" : "ĐỎ · " + Reason) + "\nR / T xoay 90 độ · Esc hủy"
+            : Target ? shop.IsOpen ? "Đóng quán (O) để dời " + Target.displayName : $"Giữ {GameBindings.Label(GameAction.ContextAction)} {holdSeconds:0} giây để dời " + Target.displayName + (heldTime > 0 ? $"  {HoldProgress:P0}" : "") : "";
 
         private void Update()
         {

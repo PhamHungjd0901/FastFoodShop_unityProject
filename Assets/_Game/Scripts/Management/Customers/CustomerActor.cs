@@ -26,6 +26,8 @@ namespace FastFoodPrototype
         public bool IsSeated { get; private set; }
         public CustomerSeat Seat { get; private set; }
         public bool TimerRunning { get; private set; }
+        public float ServiceRating=>CustomerReputation.RatingForWait(waited,InitialPatience);
+        public string ReviewText { get; private set; }
         Coroutine routine;
         bool reached, mealReady, saleRecorded;
         bool reviewed;float waited,cleanlinessSum,cleanlinessTime;
@@ -44,11 +46,11 @@ namespace FastFoodPrototype
             {
                 var reputation=director?director.day.GetComponent<CustomerReputation>():null;
                 if(reputation){cleanlinessSum+=reputation.Cleanliness*Time.deltaTime;cleanlinessTime+=Time.deltaTime;}
-                if(TimerRunning)waited+=Time.deltaTime;
             }
             if (!TimerRunning || leaving) return;
             // A complete meal meeting its deadline wins before the timer advances.
             if (HasMealReady()) { mealReady = true; TimerRunning = false; return; }
+            waited+=Mathf.Min(Time.deltaTime,patience);
             patience = Mathf.Max(0, patience - Time.deltaTime);
             if (patience <= 0) Expire();
         }
@@ -103,7 +105,7 @@ namespace FastFoodPrototype
             director.day.RecordSale(MealService.Current ? order.Price : MenuPrices.Burger);
             if (RestaurantTasks.Current) RestaurantTasks.Current.Paid(this);
             leaving = true;
-            bubble.Set(CustomerSpeechBubble.Mood.Happy, "Cảm ơn! Đã nhận món và thanh toán.", 0, 1, false);
+            bubble.Set(CustomerSpeechBubble.Mood.Happy, "Đã thanh toán · "+ReviewText, 0, 1, false);
             Notify("Cảm ơn! Đã thanh toán.");
             if(director.cookingMotions)
             {
@@ -222,8 +224,8 @@ namespace FastFoodPrototype
         {
             Phase = CustomerPhase.Angry;
             StopAgent();
-            bubble.Set(CustomerSpeechBubble.Mood.Angry, "Chờ lâu quá! Tôi đi đây.", 0, 1, false);
-            Notify("Khách mâm " + (slot + 1) + " hết kiên nhẫn và rời quán.");
+            bubble.Set(CustomerSpeechBubble.Mood.Angry, "Làm lâu quá! Đánh giá 0%.", 0, 1, false);
+            Notify("Khách mâm " + (slot + 1) + " bỏ đi: làm lâu · đánh giá 0%, uy tín quán giảm.");
             var clip = IsSeated ? animationDriver.motions.tableTap : animationDriver.motions.angryStanding;
             animationDriver.Play(clip);
             yield return new WaitForSeconds(clip.length);
@@ -259,8 +261,10 @@ namespace FastFoodPrototype
         void Review(bool served)
         {
             if(reviewed)return;reviewed=true;var reputation=director.day.GetComponent<CustomerReputation>();
+            ReviewText=served?"Hài lòng "+Mathf.RoundToInt(ServiceRating*100)+"%":"Làm lâu · hài lòng 0%";
             if(reputation)reputation.Review(waited,Mathf.Max(InitialPatience,patience),cleanlinessTime>0?cleanlinessSum/cleanlinessTime:reputation.Cleanliness,served);
         }
+        public void RecordUnservedReview(){if(!saleRecorded)Review(false);}
         void OnDestroy() { ReleaseSeat(); }
     }
 }
