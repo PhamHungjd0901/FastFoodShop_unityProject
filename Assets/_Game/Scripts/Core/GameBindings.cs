@@ -15,7 +15,7 @@ namespace FastFoodPrototype
         BuildView, BuildMenu, RotateCW, RotateCCW, RotateHalf,
         StaffBoard, Sleep, Voice, GainUp, GainDown, ToggleShop, Demolish, Undo, Cancel,
         Shape1, Shape2, Shape3, Shape4, Shape5, Shape6, Shape7, Shape8, Shape9,
-        UseBicycle, Inventory, StowItem, Drink, StockOverview, DropItem, Map, PickupNearby
+        UseBicycle, Inventory, StowItem, Drink, StockOverview, DropItem, Map, PickupNearby, ToggleCursor
     }
 
     [Serializable]
@@ -90,6 +90,7 @@ namespace FastFoodPrototype
             {GameAction.PickupNearby,"Nhặt vật phẩm gần nhất vào túi"},
             {GameAction.StockOverview,"Xem nguyên liệu và số lượng trong quán"},{GameAction.DropItem,"Thả vật phẩm đang cầm"},
             {GameAction.Map,"Mở / đóng bản đồ khu phố"},
+            {GameAction.ToggleCursor,"Hiện / ẩn chuột để bấm nút trên màn hình"},
             {GameAction.Forward,"Đi tới / leo lên thang / đạp xe"},{GameAction.Backward,"Đi lùi / xuống thang / phanh xe"},
             {GameAction.Left,"Đi trái / rẽ xe trái"},{GameAction.Right,"Đi phải / rẽ xe phải"},{GameAction.Run,"Chạy / đạp nhanh (giữ + hướng)"},
             {GameAction.Crawl,"Bò thấp (giữ + hướng)"},{GameAction.Narrow,"Lách khe hẹp (giữ + hướng)"},
@@ -112,6 +113,7 @@ namespace FastFoodPrototype
             {GameAction.PickupNearby,new GameBinding(Key.F)},
             {GameAction.Inventory,new GameBinding(Key.B)}, {GameAction.StowItem,new GameBinding(Key.Q)}, {GameAction.Drink,new GameBinding(Key.U)},
             {GameAction.StockOverview,new GameBinding(Key.K)}, {GameAction.DropItem,new GameBinding(Key.G)}, {GameAction.Map,new GameBinding(Key.M)},
+            {GameAction.ToggleCursor,new GameBinding(Key.LeftAlt)},
             {GameAction.Forward,new GameBinding(Key.W)}, {GameAction.Backward,new GameBinding(Key.S)},
             {GameAction.Left,new GameBinding(Key.A)}, {GameAction.Right,new GameBinding(Key.D)},
             {GameAction.Run,new GameBinding(Key.LeftShift)}, {GameAction.Crawl,new GameBinding(Key.C)},

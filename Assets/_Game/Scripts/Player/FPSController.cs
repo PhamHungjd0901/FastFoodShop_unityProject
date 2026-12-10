@@ -31,6 +31,11 @@ namespace FastFoodPrototype
             { if (RestaurantAudio.Current) RestaurantAudio.Current.UpdateFootsteps(false, transform.position); return; }
             var keyboard = Keyboard.current;
             var mouse = Mouse.current;
+            if (GameBindings.Pressed(GameAction.ToggleCursor))
+            {
+                if (Cursor.lockState == CursorLockMode.Locked) UnlockCursor(); else LockCursor();
+                return;
+            }
             if (keyboard != null && GameBindings.Pressed(GameAction.Cancel))
             {
                 if (RestaurantAudio.Current) RestaurantAudio.Current.UpdateFootsteps(false, transform.position);

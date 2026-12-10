@@ -3,6 +3,7 @@ using UnityEngine.InputSystem;
 namespace FastFoodPrototype
 {
     public enum CityDialogueKind {Business,Punk,Police}
+    [DefaultExecutionOrder(-900)]
     public sealed class CityDialogueUI:MonoBehaviour
     {
         public static CityDialogueUI Current {get;private set;}
@@ -21,7 +22,17 @@ namespace FastFoodPrototype
             open=true;player.CanControl=false;player.UnlockCursor();Time.timeScale=0;
         }
         public void Close(){if(!open)return;open=false;Time.timeScale=oldScale;if(player)player.CanControl=oldControl;Cursor.visible=oldCursor;Cursor.lockState=oldLock;}
-        void Update(){if(open&&Keyboard.current!=null&&Keyboard.current.escapeKey.wasPressedThisFrame)Close();}
+        bool CanShowButtons=>city&&city.Ready&&!ControlsMenu.BlocksGameplay&&!StaffTaskUI.IsModal&&!BicycleRide.Active;
+        Rect BusinessRect=>new Rect(Screen.width-188,78,172,32);
+        Rect PoliceRect=>new Rect(Screen.width-188,116,172,32);
+        void Update()
+        {
+            if(open){if(Keyboard.current!=null&&Keyboard.current.escapeKey.wasPressedThisFrame)Close();return;}
+            if(!CanShowButtons||Mouse.current==null||Cursor.lockState==CursorLockMode.Locked)return;
+            var pointer=Mouse.current.position.ReadValue();pointer.y=Screen.height-pointer.y;
+            // Nút giao diện nhận cú bấm trước khi FPSController khóa chuột trở lại.
+            if(BusinessRect.Contains(pointer)||city.data.refused&&!city.data.arrested&&PoliceRect.Contains(pointer))GameBindings.Consume(GameAction.Primary);
+        }
         bool Choice(string text)=>GUILayout.Button(text,button,GUILayout.Height(42));
         void OnGUI()
         {
@@ -29,9 +40,10 @@ namespace FastFoodPrototype
             if(body==null){body=new GUIStyle(GUI.skin.label){fontSize=17,wordWrap=true};title=new GUIStyle(body){fontSize=23,fontStyle=FontStyle.Bold};button=new GUIStyle(GUI.skin.button){fontSize=16,wordWrap=true};}
             if(!open)
             {
-                if(ControlsMenu.BlocksGameplay||StaffTaskUI.IsModal||BicycleRide.Active)return;
-                if(GUI.Button(new Rect(Screen.width-188,78,172,32),"Quán & khách",button))Open(CityDialogueKind.Business);
-                if(city.data.refused&&!city.data.arrested&&GUI.Button(new Rect(Screen.width-188,116,172,32),"Gọi cảnh sát",button))city.ContactPolice();
+                if(!CanShowButtons)return;
+                if(GUI.Button(BusinessRect,"Quán & khách",button))Open(CityDialogueKind.Business);
+                if(city.data.refused&&!city.data.arrested&&GUI.Button(PoliceRect,"Gọi cảnh sát",button))city.ContactPolice();
+                GUI.Label(new Rect(Screen.width-260,Screen.height-30,244,26),GameBindings.Label(GameAction.ToggleCursor)+(Cursor.lockState==CursorLockMode.Locked?": hiện chuột":": ẩn chuột"),body);
                 return;
             }
             float width=Mathf.Min(690,Screen.width-32),height=Mathf.Min(610,Screen.height-32);

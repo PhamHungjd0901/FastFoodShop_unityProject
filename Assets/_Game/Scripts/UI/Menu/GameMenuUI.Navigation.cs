@@ -76,7 +76,7 @@ namespace FastFoodPrototype
                 else if (page == Page.Leave) PausePage();
                 else if (page == Page.NewGame) Previous();
             }
-            else if (Cursor.lockState == CursorLockMode.Locked) Pause();
+            else Pause();
         }
 
         void LateUpdate()
