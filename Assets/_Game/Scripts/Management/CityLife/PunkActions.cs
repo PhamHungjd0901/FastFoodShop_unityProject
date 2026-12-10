@@ -24,8 +24,8 @@ namespace FastFoodPrototype
         public bool Smash(PunkDamage selected=null)
         {
             if(Busy||!city.IsDisrupting||city.blockade&&city.blockade.Busy)return false;PunkDamage.Install();
-            var target=selected?selected:FindObjectsByType<PunkDamage>(FindObjectsSortMode.None).Where(d=>!d.Broken&&!d.Discarded).OrderBy(d=>Vector3.Distance(d.transform.position,Actor.transform.position)).FirstOrDefault();
-            if(!target||target.Broken||target.Discarded)return false;
+            var target=selected?selected:FindObjectsByType<PunkDamage>(FindObjectsSortMode.None).Where(d=>d.kind!=PunkDamageKind.Door&&!d.Broken&&!d.Discarded).OrderBy(d=>Vector3.Distance(d.transform.position,Actor.transform.position)).FirstOrDefault();
+            if(!target||target.kind==PunkDamageKind.Door||target.Broken||target.Discarded)return false;
             routine=StartCoroutine(Attack(target));return true;
         }
         IEnumerator Attack(PunkDamage target)

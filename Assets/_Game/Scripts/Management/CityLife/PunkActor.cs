@@ -6,7 +6,8 @@ namespace FastFoodPrototype
     public sealed class PunkActor:KitchenStation
     {
         public CityLifeController city;public NpcMotor motor;public NpcTalkable talkable;public bool IsCrew;
-        Animator animator;RuntimeAnimatorController normalController;AnimatorOverrideController threatController;float gestureUntil,attackUntil;Transform attackTarget;bool kicking;
+        Animator animator;RuntimeAnimatorController normalController;AnimatorOverrideController threatController,pushController;float gestureUntil,attackUntil;Transform attackTarget;bool kicking;
+        public bool Pushing {get;private set;}
         public bool Attacking=>attackTarget&&Time.time<attackUntil;
         public void Initialize(CityLifeController owner)
         {
@@ -23,6 +24,13 @@ namespace FastFoodPrototype
                 threatController.ApplyOverrides(clips);
             }
             animator.applyRootMotion=false;animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
+            var player=city.day.burger.carry.GetComponent<IUHThirdPerson>();
+            var pushClip=player&&player.animator?System.Array.Find(player.animator.runtimeAnimatorController.animationClips,c=>c.name=="Push_Heavy_01_Loop"):null;
+            if(pushClip&&normalController)
+            {
+                pushController=new AnimatorOverrideController(normalController);var clips=new List<KeyValuePair<AnimationClip,AnimationClip>>();pushController.GetOverrides(clips);
+                for(int i=0;i<clips.Count;i++)clips[i]=new KeyValuePair<AnimationClip,AnimationClip>(clips[i].Key,pushClip);pushController.ApplyOverrides(clips);
+            }
             var carry=GetComponent<PunkCarry>();if(!carry)carry=gameObject.AddComponent<PunkCarry>();carry.Initialize(this,animator,normalController,city.config?city.config.pickupClip:null);
         }
         public override string Prompt=>IsCrew?"Đồng bọn Punk đang gây rối":city&&city.data.arrested?"Punk đang bị cảnh sát xử lý":city&&city.IsDisrupting?"[E] Nói chuyện với Punk":"Punk đang di chuyển";
@@ -35,6 +43,8 @@ namespace FastFoodPrototype
             animator.runtimeAnimatorController=kick?normalController:threatController?threatController:normalController;animator.Play("Idle Walk Run Blend",0,0);
         }
         public void StopAttack(){attackUntil=0;attackTarget=null;}
+        public void StartPush(){StopAttack();motor.Halt();Pushing=true;}
+        public void StopPush(){Pushing=false;if(animator)animator.speed=1;}
         void LateUpdate()
         {
             if(!Attacking||!kicking||!animator.isHuman)return;
@@ -49,12 +59,13 @@ namespace FastFoodPrototype
             talkable.canChat=!IsCrew&&city&&city.IsDisrupting&&!(city.blockade&&city.blockade.Busy)&&!(city.actions&&city.actions.Busy);
             if(!animator||!motor)return;
             var carry=GetComponent<PunkCarry>();if(carry&&carry.AnimatingPickup)return;
+            if(Pushing&&pushController){animator.runtimeAnimatorController=pushController;animator.SetFloat("Speed",0);animator.SetFloat("MotionSpeed",1);animator.SetBool("Grounded",true);return;}
             if(Attacking){var face=attackTarget.position-transform.position;face.y=0;if(face.sqrMagnitude>.01f)transform.rotation=Quaternion.LookRotation(face);}
             var controller=Attacking?(kicking?normalController:threatController?threatController:normalController):Time.time<gestureUntil&&threatController?threatController:normalController;
             if(animator.runtimeAnimatorController!=controller)animator.runtimeAnimatorController=controller;
             animator.SetFloat("Speed",motor.IsMoving?motor.agent.velocity.magnitude:0);animator.SetFloat("MotionSpeed",1);animator.SetBool("Grounded",true);
         }
-        void OnDestroy(){if(threatController)Destroy(threatController);}
+        void OnDestroy(){if(threatController)Destroy(threatController);if(pushController)Destroy(pushController);}
     }
     public sealed class PoliceCaseInteraction:KitchenStation
     {

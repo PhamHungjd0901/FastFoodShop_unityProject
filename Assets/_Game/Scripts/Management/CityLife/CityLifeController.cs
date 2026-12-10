@@ -93,7 +93,7 @@ namespace FastFoodPrototype
             if(!Ready||!day.ready)return;
             if(processedDay!=day.day)BeginDay(day.day);
             if(data.arrested)return;
-            if(IsDisrupting&&CanWitness&&punk.Attacking){WitnessThreat();return;}
+            if(IsDisrupting&&CanWitness&&(punk.Attacking||punk.Pushing)){WitnessThreat();return;}
             if(punk&&punk.talkable&&punk.talkable.InConversation||blockade&&blockade.Busy)return;
             if(IsDisrupting)
             {
@@ -177,6 +177,7 @@ namespace FastFoodPrototype
         public void Vandalize()
         {
             if(!IsDisrupting||!data.refused||data.escalation<2||blockade&&blockade.Busy||!actions)return;
+            if(!actions.Busy&&blockade&&blockade.OrderCrate())return;
             if(data.actionCursor++%2==0&&actions.Scare())return;actions.Smash();
         }
         public void LeaveVisit(){if(data.visit==PunkVisitState.Arresting||data.arrested)return;if(blockade)blockade.Cancel();if(actions)actions.Cancel();if(crew)crew.Clear();if(visitRoutine!=null)StopCoroutine(visitRoutine);visitRoutine=StartCoroutine(Depart());}

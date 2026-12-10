@@ -39,7 +39,6 @@ namespace FastFoodPrototype
                 foreach (var m in BuildSystem.Current.catalog.materials) { var mat = m; Add($"{m.title} · {m.packUnits} {m.unit}", null, m.packPrice, null, () => { BuildSystem.Current.BuyMaterial(mat, out var r); return r; }); }
             if (tab == Tab.Equipment)
             {
-                Add("Cửa quán thay thế","Lắp tại ô cửa cũ sau khi bỏ cửa hỏng",1500,()=>PunkDamage.HasDiscardedDoor?null:"Chưa có cửa quán cần thay.",()=>PunkDamage.BuyDoor(1500));
                 for (int i = 0; i < products.Length; i++) if (products[i].IsEquipment) { int n = i; Add(products[i].title, "Thiết bị bếp dùng được ngay · giao ra sân sau", products[i].price, NoBay, () => BuyProduct(n)); }
                 foreach (var it in Items(StoreCatalog.Kind.Decor)) Add(it.title, it.note, it.price, NoBay, () => BuyDecor(it));
             }

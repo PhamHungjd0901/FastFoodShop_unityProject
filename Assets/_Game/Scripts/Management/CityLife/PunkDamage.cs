@@ -34,14 +34,6 @@ namespace FastFoodPrototype
                 if(door)Ensure(door.gameObject,PunkDamageKind.Door);
             }
         }
-        public static bool HasDiscardedDoor=>FindObjectsByType<PunkDamage>(FindObjectsInactive.Include,FindObjectsSortMode.None).Any(d=>d.kind==PunkDamageKind.Door&&d.Discarded);
-        public static string BuyDoor(int price)
-        {
-            var door=FindObjectsByType<PunkDamage>(FindObjectsInactive.Include,FindObjectsSortMode.None).FirstOrDefault(d=>d.kind==PunkDamageKind.Door&&d.Discarded);
-            var day=ShopDay.Current;if(!door||!day)return "Chưa có cửa cần thay.";
-            if(!day.shop.Spend(price))return "Không đủ tiền mua cửa mới.";
-            day.RecordPurchase(0,price);door.ResetDamage();door.gameObject.SetActive(true);door.GetComponent<InteractiveDoor>().SnapOpen(false);day.customers.InvalidateNavigation();Physics.SyncTransforms();return "Đã lắp cửa mới tại ô cửa cũ · -$"+price;
-        }
         public static void Purchased(GameObject root,string id)
         {
             if(id!="chair"&&id!="table")return;
@@ -66,7 +58,7 @@ namespace FastFoodPrototype
         }
         public void Break()
         {
-            if(Broken||Discarded)return;Remember();Broken=true;
+            if(kind==PunkDamageKind.Door||Broken||Discarded)return;Remember();Broken=true;
             var door=GetComponent<InteractiveDoor>();if(door){door.SnapOpen(false);door.enabled=false;}
             for(int i=0;i<meshes.Length;i++)if(meshes[i])
             {
@@ -96,6 +88,8 @@ namespace FastFoodPrototype
         public PunkDamageSave Capture()=>new PunkDamageSave{id=PersistIdentity.Id(this),broken=Broken,discarded=Discarded};
         public void Restore(PunkDamageSave save)
         {
+            // Bản lưu cũ có cửa hỏng hoặc bị bỏ được khôi phục miễn phí.
+            if(kind==PunkDamageKind.Door){ResetDamage();gameObject.SetActive(true);return;}
             ResetDamage();if(save!=null&&save.broken)Break();Discarded=save!=null&&save.discarded;if(Discarded)gameObject.SetActive(false);
         }
         public static PunkDamageSave[] CaptureAll()=>FindObjectsByType<PunkDamage>(FindObjectsInactive.Include,FindObjectsSortMode.None).Where(d=>!string.IsNullOrEmpty(PersistIdentity.Id(d))).Select(d=>d.Capture()).ToArray();
