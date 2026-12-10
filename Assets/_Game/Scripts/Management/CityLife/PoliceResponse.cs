@@ -93,6 +93,8 @@ namespace FastFoodPrototype
             {
                 Vector3 goal=day.burger.carry.transform.position;
                 if(goal.z>16||goal.z<1)goal=new Vector3(-2.5f,.1f,12);
+                var city=CityLifeController.Current; // Punk đang gây rối: đi thẳng tới chỗ hắn để chứng kiến, kể cả ở ngoài vỉa hè
+                if(city&&city.IsDisrupting)goal=city.punk.transform.position+(motor.transform.position-city.punk.transform.position).normalized*1.5f;
                 yield return motor.WalkTo(goal);
                 Status=motor.Arrived?"Cảnh sát Minh: Chúng tôi đã nhận cuộc gọi. Có chuyện gì?":"Cảnh sát Minh: Tôi đang ở cửa quán. Lối đi bên trong bị chặn.";
             }

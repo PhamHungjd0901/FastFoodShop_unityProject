@@ -47,26 +47,6 @@ namespace FastFoodPrototype.Editor
             if(picked&&walked&&placed&&day.saves.SavePath==Path.Combine(Path.GetTempPath(),"FastFoodPunkCarryFixture.json"))Debug.Log("KIỂM TRA PUNK: ĐẠT");
             else Debug.LogError("Kiểm tra Punk thất bại: nhặt="+picked+", đi="+walked+", đặt="+placed);
             Destroy(item);
-            city.enabled=false;city.crew.enabled=false;day.police.patrol.enabled=false;city.data.visit=PunkVisitState.Threatening;Time.timeScale=3;
-            city.RefuseProtection();float start=Time.realtimeSinceStartup;
-            while(city.blockade.Busy&&Time.realtimeSinceStartup-start<90)yield return null;
-            TakePicture(city.blockade.Gate,"PunkBlockade");
-            bool blocked=city.blockade.IsBlocking&&city.blockade.data.loads==3&&city.day.tasks.cleaning.Contains(city.blockade.spot)&&!day.customers.EnsureNavigation();
-            string route="chuyến="+city.blockade.data.loads+" lý do="+punk.motor.BlockedReason+" vị trí="+punk.transform.position;
-            bool called=city.ContactPolice();day.police.ResetResponse();
-            var local=city.blockade.spot.approach;bool moved=punk.motor.Place(local);
-            if(moved){yield return punk.motor.WalkTo(local+Vector3.forward*.65f);moved=punk.motor.Arrived;}
-            bool saved=day.saves.Save("Kiểm tra gạch chặn cổng");city.blockade.spot.Clean();yield return null;
-            bool cleared=!city.blockade.IsBlocking;bool loaded=day.saves.Load();
-            bool restored=city.blockade.IsBlocking&&city.blockade.spot.IsDirty;
-            foreach(var clean in day.tasks.cleaning)if(clean!=city.blockade.spot)clean.Clean();
-            var cleaner=day.tasks.staff[0];cleaner.worker.motor.Place(city.blockade.spot.approach+Vector3.forward*1.5f);cleaner.enabled=true;cleaner.SetRole(StaffRole.Cleaning);
-            float cleaningStart=Time.realtimeSinceStartup;while(city.blockade.IsBlocking&&Time.realtimeSinceStartup-cleaningStart<30)yield return null;
-            bool staffCleared=!city.blockade.IsBlocking;cleaner.CancelWork();cleaner.enabled=false;
-            bool passed=called&&moved&&staffCleared&&picked&&walked&&placed&&blocked&&saved&&cleared&&loaded&&restored;
-            System.IO.File.WriteAllText(System.IO.Path.Combine(Application.dataPath,"../Temp/PunkCarryChecks.txt"),
-                route+"; Nhặt="+picked+"; đi="+walked+"; đặt="+placed+"; chặn="+blocked+"; gọi cảnh sát="+called+"; Punk đi cục bộ="+moved+"; lưu="+saved+"; dọn="+cleared+"; tải="+loaded+"; phục hồi="+restored+"; nhân viên dọn="+staffCleared);
-            if(passed)Debug.Log("KIỂM TRA GẠCH CHẶN CỔNG: ĐẠT");else Debug.LogError("KIỂM TRA GẠCH CHẶN CỔNG: KHÔNG ĐẠT");
             Time.timeScale=1;EditorApplication.isPlaying=false;
         }
     }

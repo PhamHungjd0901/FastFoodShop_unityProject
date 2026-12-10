@@ -64,7 +64,7 @@ namespace FastFoodPrototype.Editor
             city.data.protection=false;city.data.policeReported=false;city.data.escalation=0;city.RecordBusinessDay(5,2000,10);day.day=6;city.BeginDay(6);city.StartVisit();yield return Until(()=>city.IsDisrupting,35);
             yield return Reply(city,"Tôi không trả tiền bảo kê. Xin anh rời quán.","refuse");
             Check(city.data.escalation==1&&!city.data.protection,"Từ chối lịch sự dẫn tới cảnh cáo");
-            yield return Until(()=>!city.blockade.Busy,90);Check(city.blockade.IsBlocking,"Cảnh cáo dẫn tới mang gạch chặn cổng");Check(city.ContactPolice(),"Cảnh sát nhận cuộc gọi cả khi cổng bị gạch chặn");day.police.ResetResponse();city.blockade.spot.Clean();yield return null;
+            yield return Until(()=>!city.blockade.Busy,90);Check(city.blockade.IsBlocking,"Cảnh cáo dẫn tới đẩy thùng chặn cổng");Check(city.ContactPolice(),"Cảnh sát nhận cuộc gọi cả khi cổng bị chặn");day.police.ResetResponse();yield return null;
             yield return Reply(city,"Đồ ngu, cút khỏi quán của tôi!","insult");
             Check(city.data.escalation==2&&city.data.mood=="threatening","Xúc phạm dẫn tới đe dọa nghiêm trọng");
             city.crew.Spawn();Check(city.crew.actors.Count==2,"Punk gọi hai đồng bọn có hoạt hình");city.crew.Clear();

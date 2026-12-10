@@ -84,9 +84,7 @@ Bấm **Quán & khách** dưới ô ngày/tiền để xem mức hài lòng, v�
 
 ## Punk và hai hướng giải quyết
 
-Punk có thể nhặt gạch đỏ ở ngoài đường, mang từng chuyến và đặt trước cổng chính sau khi chủ quán từ chối bảo kê. Gạch chặn lối đi thật; nhấn E để dọn trong 5 giây hoặc phân nhân viên Dọn dẹp. Đống gạch được lưu cùng tiến trình quán và được khôi phục khi tải lại.
-
-Từ chối lần đầu tạo mức cảnh cáo; tiếp tục từ chối nâng lên mức nghiêm trọng. Ở mức nghiêm trọng, Punk đẩy thùng lớn có sẵn ngoài quán ra chặn lối vào; người chơi đến sát bên thùng, giữ Shift + W + chuột trái để đẩy ra. Vị trí thùng được lưu cùng tiến trình. Punk vẫn đánh, đá phá bàn và ghế; không phá cửa. Cửa hỏng hoặc bị bỏ trong bản lưu cũ được khôi phục miễn phí, máy tính không còn bán cửa thay thế. Bàn, ghế hỏng có ngoại hình lệch, sẫm màu và không dùng được. Khi nhìn đồ hỏng, X bỏ đồ và Y sửa: bàn $300, ghế $200. Hai phím vẫn theo thiết lập phím của người chơi. Đồ hỏng và đồ đã bỏ được lưu cùng SceneSave.
+Từ chối lần đầu tạo mức cảnh cáo; tiếp tục từ chối nâng lên mức nghiêm trọng. Ngay từ mức cảnh cáo (khi chưa trình báo), Punk đẩy thùng lớn có sẵn ngoài quán ra chặn lối vào; người chơi đến sát bên thùng, giữ Shift + W + chuột trái để đẩy ra. Vị trí thùng được lưu cùng tiến trình. Punk vẫn đánh, đá phá bàn và ghế; không phá cửa. Cửa hỏng hoặc bị bỏ trong bản lưu cũ được khôi phục miễn phí, máy tính không còn bán cửa thay thế. Bàn, ghế hỏng có ngoại hình lệch, sẫm màu và không dùng được. Khi nhìn đồ hỏng, X bỏ đồ và Y sửa: bàn $300, ghế $200. Hai phím vẫn theo thiết lập phím của người chơi. Đồ hỏng và đồ đã bỏ được lưu cùng SceneSave.
 
 Ở mức nghiêm trọng, Punk luân phiên phá đồ và đi tới khách để cảnh cáo: “Muốn yên thân thì ra khỏi quán ngay!”. Lời nói hiện trên đầu Punk trước khi khách bỏ đi. Khách đang ngồi sẽ đứng dậy, trả ghế và ra cổng. Đơn chưa thanh toán bị hủy, tính một đơn bỏ lỡ và một đánh giá 0%; không tính lặp khi cùng khách bị yêu cầu rời quán lần nữa.
 

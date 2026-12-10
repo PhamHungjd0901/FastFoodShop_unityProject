@@ -41,7 +41,7 @@ namespace FastFoodPrototype
                 if(!day.police||!day.police.CanDiscussCase||!day.police.officer.activeInHierarchy||!punk||Vector3.Distance(day.police.officer.transform.position,punk.transform.position)>=12)return false;
                 var from=day.police.officer.transform.position+Vector3.up*1.5f;var delta=punk.transform.position+Vector3.up*1.3f-from;
                 foreach(var hit in Physics.RaycastAll(from,delta.normalized,delta.magnitude,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
-                    if(!hit.collider.GetComponentInParent<NpcMotor>()&&!hit.collider.GetComponentInParent<FPSController>())return false;
+                    if(!hit.collider.GetComponentInParent<NpcMotor>()&&!hit.collider.GetComponentInParent<FPSController>()&&!(day.police.car&&hit.transform.IsChildOf(day.police.car.transform)))return false; // xe của chính cảnh sát không che tầm nhìn
                 return true;
             }
         }
@@ -141,7 +141,7 @@ namespace FastFoodPrototype
         public void RefuseProtection(bool insult=false)
         {
             data.escalation=insult?2:Mathf.Min(2,data.escalation+1);data.refused=true;data.protection=false;data.threatElapsed=0;
-            if(IsDisrupting&&blockade&&data.escalation==1&&!data.policeReported)blockade.Order();
+            if(IsDisrupting&&blockade&&data.escalation==1&&!data.policeReported)blockade.OrderCrate();
             Tell(data.escalation==1?"Punk cảnh cáo và đem gạch chặn cổng. Hãy trình báo cảnh sát.":"Punk nổi giận, sẽ đuổi khách và phá đồ. Hãy gọi cảnh sát tới quán.");
         }
         public string ApplyPunkReply(string decision,string mood,string reply)
