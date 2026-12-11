@@ -121,10 +121,13 @@ namespace FastFoodPrototype
             if (spawnedAtEntrance && RestaurantAudio.Current) RestaurantAudio.Current.PlayDoorbell(entrance);
             return actor;
         }
-        public bool TryReserveSeat(CustomerActor actor,out CustomerSeat seat,out Vector3 approach)
+        public bool TryReserveSeat(CustomerActor actor,out CustomerSeat seat,out Vector3 approach, bool needsSpaceForTray = false)
         {
             foreach(var candidate in seats.Where(s=>s&&s.table).OrderBy(s=>Vector3.Distance(s.transform.position,actor.transform.position)))
+            {
+                if (needsSpaceForTray && !ServingSurface.TryDiningPlace(candidate, out _, out _)) continue;
                 if(candidate.TryReserve(actor,out approach)){seat=candidate;return true;}
+            }
             seat=null;approach=default;return false;
         }
         public void EndService()

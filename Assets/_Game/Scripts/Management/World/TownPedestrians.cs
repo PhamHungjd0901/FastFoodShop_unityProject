@@ -18,7 +18,7 @@ namespace FastFoodPrototype
         sealed class Walker
         {
             public Transform body; public Animator animator; public NpcTalkable talk;
-            public int from, to, previous = -1; public float along, speed, side; public bool toShop; public readonly Queue<int> route = new Queue<int>();
+            public int from, to, previous = -1; public float along, speed, side, avoidOffset; public bool toShop; public readonly Queue<int> route = new Queue<int>();
         }
         readonly List<Vector3> nodes = new List<Vector3>();
         readonly List<List<int>> links = new List<List<int>>();
@@ -183,20 +183,67 @@ namespace FastFoodPrototype
                     continue;
                 }
                 Vector3 a = nodes[w.from], b = nodes[w.to]; float length = Vector3.Distance(a, b);
-                w.along += w.speed * Time.deltaTime;
-                if (w.along >= length)
-                {
-                    w.along -= length; w.previous = w.from; w.from = w.to;
-                    if (w.from == shopDoor) { Arrive(w); Remove(i); continue; }
-                    w.to = Next(w); if (w.to < 0) { Remove(i); continue; }
-                    a = nodes[w.from]; b = nodes[w.to]; length = Vector3.Distance(a, b);
-                }
                 Vector3 heading = Flat(b - a), right = Vector3.Cross(Vector3.up, heading);
                 bool crossing = crossings.Contains(w.from * 4096 + w.to) || w.from == shopFront || w.to == shopDoor || w.from == shopDoor || w.to == shopFront;
-                w.body.position = Vector3.Lerp(a, b, length > 0 ? w.along / length : 1) + (crossing ? Vector3.zero : right * w.side);
+                float nextAlong = Mathf.Min(length, w.along + w.speed * Time.deltaTime);
+                Vector3 basePosition = Vector3.Lerp(a, b, length > 0 ? nextAlong / length : 1) + (crossing ? Vector3.zero : right * w.side);
+                float targetOffset = DetourAroundVehicle(basePosition, heading, w.avoidOffset);
+                w.avoidOffset = Mathf.MoveTowards(w.avoidOffset, targetOffset, w.speed * 2f * Time.deltaTime);
+                Vector3 candidate = basePosition + right * w.avoidOffset;
+                if (VehicleBlocks(candidate, .3f) || Mathf.Abs(w.avoidOffset) > .05f && DetourHitsScenery(w.body.position, candidate))
+                {
+                    // Move sideways first. Never advance the route through a solid vehicle body.
+                    Vector3 oldBase = Vector3.Lerp(a, b, length > 0 ? w.along / length : 1) + (crossing ? Vector3.zero : right * w.side);
+                    Vector3 sideways = oldBase + right * w.avoidOffset;
+                    bool canSidestep = !VehicleBlocks(sideways, .3f) && !DetourHitsScenery(w.body.position, sideways);
+                    if (canSidestep) w.body.position = sideways;
+                    if (w.animator && w.animator.runtimeAnimatorController) w.animator.SetFloat(Speed, canSidestep ? 1.8f : 0);
+                    continue;
+                }
+                w.along = nextAlong;
+                w.body.position = candidate;
                 w.body.rotation = Quaternion.RotateTowards(w.body.rotation, Quaternion.LookRotation(heading), 360 * Time.deltaTime);
                 if (w.animator && w.animator.runtimeAnimatorController) { w.animator.SetFloat(Speed, 1.8f); w.animator.SetFloat(MotionSpeed, 1); w.animator.SetBool(Grounded, true); }
+                if (w.along < length - .001f) continue;
+                w.previous = w.from; w.from = w.to; w.along = 0;
+                if (w.from == shopDoor) { Arrive(w); Remove(i); continue; }
+                w.to = Next(w); if (w.to < 0) { Remove(i); continue; }
             }
+        }
+
+        static bool VehicleBlocks(Vector3 position, float padding)
+        {
+            foreach (var vehicle in TownVehicleBody.Active)
+                if (vehicle && vehicle.Contains(position, padding)) return true;
+            return false;
+        }
+
+        static float DetourAroundVehicle(Vector3 baseline, Vector3 heading, float current)
+        {
+            Vector3 right = Vector3.Cross(Vector3.up, heading);
+            if (!VehicleBlocks(baseline, .7f) && !VehicleBlocks(baseline + heading * 1.2f, .7f)) return 0;
+            float preferred = Mathf.Abs(current) > .1f ? Mathf.Sign(current) : 1f;
+            for (int side = 0; side < 2; side++)
+            {
+                float direction = side == 0 ? preferred : -preferred;
+                for (float distance = .7f; distance <= 4.2f; distance += .35f)
+                {
+                    Vector3 candidate = baseline + right * direction * distance;
+                    Vector3 start = baseline + right * current;
+                    if (!VehicleBlocks(candidate, .4f) && !VehicleBlocks(candidate + heading * .9f, .4f) &&
+                        !DetourHitsScenery(start, candidate) && !DetourHitsScenery(candidate, candidate + heading * .9f))
+                        return direction * distance;
+                }
+            }
+            return current;
+        }
+
+        static bool DetourHitsScenery(Vector3 from, Vector3 to)
+        {
+            var delta = to - from;
+            float distance = delta.magnitude;
+            return distance > .001f && Physics.CapsuleCast(from + Vector3.up * .55f, from + Vector3.up * 1.25f,
+                .26f, delta / distance, distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
         }
 
         void Arrive(Walker w)

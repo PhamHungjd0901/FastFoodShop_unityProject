@@ -20,7 +20,8 @@ namespace FastFoodPrototype
         float previousScale;
         bool previousControl, previousVisible;
         CursorLockMode previousLock;
-        enum Page { Main, Pause, NewGame, Leave, End, Intro }
+        enum Page { Main, Pause, NewGame, Leave, End, Intro, Stages, StageDetail }
+        Page stagesReturn;
         Page page, returnPage;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -53,6 +54,13 @@ namespace FastFoodPrototype
 
         public void Begin()
         {
+            if (day.saves.DaySelectionFailed)
+            {
+                skipOnce = false;
+                shownThisSession = true;
+                StageList();
+                return;
+            }
             if(introOnNextLoad){introOnNextLoad=false;skipOnce=false;StartStoryIntro(false);return;}
             if (skipOnce || skipMainMenu || shownThisSession && rules.Outcome == OutcomeState.None)
             {
@@ -75,6 +83,8 @@ namespace FastFoodPrototype
                 if (page == Page.Pause) Resume();
                 else if (page == Page.Leave) PausePage();
                 else if (page == Page.NewGame) Previous();
+                else if (page == Page.StageDetail) StageList();
+                else if (page == Page.Stages) BackFromStages();
             }
             else if (Cursor.lockState == CursorLockMode.Locked) Pause();
         }
@@ -136,6 +146,7 @@ namespace FastFoodPrototype
             resume.interactable = CanContinue();
             Label(content, SaveHint(), 16, 28);
             var newGame = Choice(content, "Chơi mới", AskNew);
+            if (rules.UsesCampaign) Choice(content, "Chọn màn chơi", OpenStages);
             // The initial menu pauses simulation. Give keyboard/gamepad users a focused
             // action so Submit works immediately instead of appearing to be ignored.
             if (EventSystem.current)
@@ -147,6 +158,77 @@ namespace FastFoodPrototype
         bool CanContinue() => day.saves.LoadedOnStart && !Finished();
         bool Finished() => rules.Outcome != OutcomeState.None;
         string SaveHint() => Finished() ? "Ván trước đã kết thúc" : day.saves.LoadedOnStart ? $"Ngày {day.day} · ${day.shop.Money:N0}" : "Chưa có bản lưu để tiếp tục";
+
+        void OpenStages()
+        {
+            stagesReturn = page;
+            StageList();
+        }
+
+        void StageList()
+        {
+            Show(Page.Stages);
+            Label(content, "CHỌN MÀN CHƠI", 34, 58);
+            UnityEngine.UI.Button first = null;
+            for (int i = 1; i <= CampaignDays.Count; i++)
+            {
+                int number = i;
+                string title = $"Ngày {number} · {CampaignDays.Title(number)} · {GameOutcome.Money(CampaignDays.Target(number))}";
+                if (!day.saves.CanSelectDay(number)) title += " · Khóa";
+                var button = Choice(content, title, () => StageDetail(number));
+                button.GetComponent<RectTransform>().sizeDelta = new Vector2(490, 46);
+                if (!first) first = button;
+            }
+            Choice(content, "Quay lại", BackFromStages);
+            if (EventSystem.current && first) EventSystem.current.SetSelectedGameObject(first.gameObject);
+        }
+
+        void StageDetail(int number)
+        {
+            Show(Page.StageDetail);
+            bool saved = day.saves.HasDaySave(number);
+            bool available = day.saves.CanSelectDay(number);
+            Label(content, $"NGÀY {number} · {CampaignDays.Title(number)}", 30, 58);
+            Label(content, CampaignDays.Description(number), 21, 58);
+            string target = CampaignDays.Goal(number);
+            if (number == CampaignDays.Count) target += $"\nCần thêm điều kiện quỹ còn đủ {GameOutcome.Money(rules.TargetMoney)} sau chi phí để trả nợ.";
+            int multiple = CampaignDays.SaleMultiplier(number);
+            if (multiple > 1) target += $"\nTiền thực nhận mỗi đơn ×{multiple} trong màn này.";
+            Label(content, target, 20, 105);
+            var back = Choice(content, "Quay lại danh sách", StageList);
+            if (!available)
+            {
+                Label(content, $"Đạt mốc ngày {number-1} rồi đóng quán và ngủ để mở ngày {number}.", 18, 58);
+                if (EventSystem.current) EventSystem.current.SetSelectedGameObject(back.gameObject);
+                return;
+            }
+            var play = Choice(content, saved ? "Tiếp tục màn này" : "Vào màn", () => PlayStage(number, false));
+            if (day.saves.HasDayStart(number)) Choice(content, "Chơi lại từ đầu ngày", () => AskRestartStage(number));
+            back.transform.SetAsLastSibling();
+            if (EventSystem.current) EventSystem.current.SetSelectedGameObject(play.gameObject);
+        }
+
+        void AskRestartStage(int number)
+        {
+            Show(Page.StageDetail);
+            Label(content, $"Bắt đầu lại ngày {number}? Tiến độ giữa ngày sẽ được thay bằng mốc đầu ngày.", 21, 78);
+            Choice(content, "Chơi lại ngày này", () => PlayStage(number, true));
+            var cancel = Choice(content, "Hủy", () => StageDetail(number));
+            if (EventSystem.current) EventSystem.current.SetSelectedGameObject(cancel.gameObject);
+        }
+
+        void PlayStage(int number, bool restart)
+        {
+            if (!day.saves.CanSelectDay(number) || restart && !day.saves.HasDayStart(number)) return;
+            SceneSave.SelectDay(number, restart);
+            Reload(true);
+        }
+
+        void BackFromStages()
+        {
+            if (stagesReturn == Page.End) EndPage();
+            else Main();
+        }
 
         void PausePage()
         {
@@ -206,8 +288,9 @@ namespace FastFoodPrototype
             Label(content, rules.OutcomeReason, 21, 54);
             var city = GetComponent<CityLifeController>();
             string punk = city.data.arrested ? "Đã bắt kẻ bảo kê" : city.data.protection ? "Đang trả phí bảo kê" : "Chưa trả phí bảo kê";
-            Label(content, $"Đã chơi {day.day - 1} ngày · {GameOutcome.Money(day.shop.Money)}\nĐã bán {day.totalSales} đơn · Hài lòng {city.reputation.satisfaction:P0}\n{punk}", 19, 100);
+            Label(content, $"Đã chơi {rules.LastEvaluatedDay} ngày · {GameOutcome.Money(day.shop.Money)}\nĐã bán {day.totalSales} đơn · Hài lòng {city.reputation.satisfaction:P0}\n{punk}", 19, 100);
             if (won) Choice(content, "Chơi tiếp (không giới hạn)", ContinueEndless);
+            if (rules.UsesCampaign) Choice(content, "Chọn màn chơi", OpenStages);
             Choice(content, "Chơi mới", AskNew);
             if (!won && EligibleBackup()) Choice(content, "Tải lại bản lưu trước", RestoreBackup);
             Choice(content, "Về menu chính", () => Reload(false));

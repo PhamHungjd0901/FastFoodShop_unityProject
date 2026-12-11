@@ -16,17 +16,66 @@ namespace FastFoodPrototype
         [System.NonSerialized] public bool reserved;
         public bool IsAccessible => !fridge || fridge.IsOpen;
         bool ReservedForPlayer=>reserved&&carry&&carry.Held&&carry.Origin==this;
-        public bool Fits(StockItem candidate)=>candidate&&(allowedIngredients.Length>0?System.Array.IndexOf(allowedIngredients,candidate.ingredient)>=0:storage==SlotStorage.Worktop||storage==SlotStorage.DryShelf&&candidate.storage==FoodStorage.Dry||storage==SlotStorage.Refrigerator&&candidate.storage==FoodStorage.Chilled||storage==SlotStorage.Freezer&&candidate.storage==FoodStorage.Frozen||storage==SlotStorage.Utensils&&candidate.storage==FoodStorage.Utensil);
-        public bool CanStack(StockItem candidate)=>maxUnits>0&&item&&candidate&&item!=candidate&&Fits(candidate)&&item.ingredient==candidate.ingredient&&item.washed==candidate.washed&&item.processed==candidate.processed&&item.visualState==candidate.visualState&&Mathf.Approximately(item.portionCost,candidate.portionCost)&&item.units+candidate.units<=maxUnits;
-        public bool HasRoomFor(StockItem candidate)=>Fits(candidate)&&(!item?(maxUnits<=0||candidate.units<=maxUnits):CanStack(candidate));
+        bool IsReceiving => ShopDay.Current && ShopDay.Current.delivery && ShopDay.Current.delivery.IsReceivingSlot(this);
+        public bool Fits(StockItem candidate)
+        {
+            if (!candidate) return false;
+            var package = candidate.GetComponent<DeliveryPackage>();
+            var kind = candidate.ingredient;
+            var foodStorage = candidate.storage;
+            if (package && package.sealedBox)
+            {
+                if (IsReceiving) return true;
+                if (package.IsEquipment) return StockArea.IsWarehouse(this) && storage == SlotStorage.Worktop;
+                if (package.storeItem != null) foodStorage = FoodStorage.Utensil;
+                else if (package.Product?.ingredient)
+                {
+                    kind = package.Product.ingredient.ingredient;
+                    foodStorage = package.Product.ingredient.storage;
+                }
+            }
+            if (allowedIngredients.Length > 0) return System.Array.IndexOf(allowedIngredients, kind) >= 0;
+            return storage == SlotStorage.Worktop ||
+                storage == SlotStorage.DryShelf && (foodStorage == FoodStorage.Dry || foodStorage == FoodStorage.Utensil) ||
+                storage == SlotStorage.Refrigerator && foodStorage == FoodStorage.Chilled ||
+                storage == SlotStorage.Freezer && foodStorage == FoodStorage.Frozen ||
+                storage == SlotStorage.Utensils && foodStorage == FoodStorage.Utensil;
+        }
+        public bool CanStack(StockItem candidate)
+        {
+            if (maxUnits <= 0 || !item || !candidate || item == candidate || !Fits(candidate) || item.ingredient == IngredientKind.None) return false;
+            var package = candidate.GetComponent<DeliveryPackage>();
+            var source = package && package.sealedBox ? package.Product?.ingredient : candidate;
+            return source && item.ingredient == source.ingredient && item.washed == source.washed &&
+                item.processed == source.processed && item.visualState == source.visualState &&
+                Mathf.Approximately(item.portionCost, source.portionCost) && item.units + source.units <= maxUnits;
+        }
+        public bool HasRoomFor(StockItem candidate)
+        {
+            if (!Fits(candidate)) return false;
+            if (item) return CanStack(candidate);
+            var package = candidate.GetComponent<DeliveryPackage>();
+            int quantity = package && package.sealedBox && !IsReceiving && package.Product?.ingredient ?
+                package.Product.ingredient.units : candidate.units;
+            return maxUnits <= 0 || quantity <= maxUnits;
+        }
         public override string Prompt
         {
             get
             {
                 if(reserved&&!ReservedForPlayer)return "Ô đang được nhân viên sử dụng · Chọn ô khác";
                 if(!IsAccessible)return "Mở cửa tủ trước để lấy / đặt đồ";
-                if(carry.Held)return CanStack(carry.Held)?"[E] Xếp thêm "+carry.Held.displayName+" · "+item.units+"/"+maxUnits:item?"Ô đã có đồ hoặc đầy · Chọn ô phù hợp":!HasRoomFor(carry.Held)?"Không đúng loại hàng hoặc quá sức chứa của ngăn":"[E] Đặt "+carry.Held.displayName+" vào ô này";
+                if (carry.Held)
+                {
+                    if (CanStack(carry.Held)) return "[E] Xếp thêm " + carry.Held.displayName + " · " + item.units + "/" + maxUnits;
+                    if (item) return "Ô đã có đồ hoặc đầy · Chọn ô phù hợp";
+                    if (!HasRoomFor(carry.Held)) return "Không đúng loại hàng hoặc quá sức chứa của ngăn";
+                    var heldPackage = carry.Held.GetComponent<DeliveryPackage>();
+                    return "[E] Đặt " + carry.Held.displayName + (heldPackage && heldPackage.sealedBox && !IsReceiving ? " · Mở thùng" : "");
+                }
                 if(!carry.HandsFree)return "Tay đang bận · Đặt món xuống trước";
+                var package=item?item.GetComponent<DeliveryPackage>():null;
+                if(package&&package.sealedBox)return "[E] Lấy thùng "+package.ContentName+" · Mang vào kho / bếp rồi đặt để mở";
                 return item?"[E] Lấy "+(dispenseOne?"1 phần · ":"")+item.Status:"Ô trống · Cầm nguyên liệu rồi đặt vào đây";
             }
         }
@@ -38,10 +87,13 @@ namespace FastFoodPrototype
             if (!valid) carry.Tell("Ngăn này không nhận loại hàng đó, khác mức sơ chế / giá vốn hoặc đã đầy.");
             return valid;
         }
-        public void Put(StockItem value)
+        public void Put(StockItem value, bool revealContents = true)
         {
+            var package=value.GetComponent<DeliveryPackage>();
+            bool open = package && package.sealedBox && revealContents && !IsReceiving;
             if(CanStack(value))
             {
+                if (open) package.Unpack();
                 item.units+=value.units;value.gameObject.SetActive(false);Destroy(value.gameObject);reserved=false;return;
             }
             item = value; reserved = false;
@@ -49,7 +101,8 @@ namespace FastFoodPrototype
             var dropped=value.GetComponent<DroppedItem>();if(dropped){dropped.enabled=false;Destroy(dropped);}
             value.transform.SetParent(anchor ? anchor : transform, false);
             value.transform.localPosition = Vector3.zero; value.transform.localRotation = Quaternion.identity;
-            var package=value.GetComponent<DeliveryPackage>();if(package&&package.sealedBox&&StockArea.IsWarehouse(this))package.Unpack();
+            if (open) package.Unpack();
+            else if (package && package.sealedBox && value.TryGetComponent<BoxCollider>(out var box)) box.enabled = true;
         }
         public StockItem TakeOne()
         {

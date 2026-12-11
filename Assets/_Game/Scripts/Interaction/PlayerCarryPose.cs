@@ -30,7 +30,7 @@ namespace FastFoodPrototype
             if(animator.runtimeAnimatorController && System.Array.Exists(animator.parameters,p=>p.nameHash==Holding))animator.SetBool(Holding,holding);
             if(!third.player.enabled||action&&action.IsWorking)return;
             var animation=GetComponent<CookingNpcAnimation>();var contact=animation?animation.props:null;if(!contact)return;
-            if(platePoseActive && (!holding || holdingStock && !carry.Held.GetComponentInChildren<FoodPlate>())){contact.ReleaseServingPlate();platePoseActive=false;}
+            if(platePoseActive && (!holding || holdingStock && !carry.Held.IsServingWare && !carry.Held.GetComponentInChildren<FoodPlate>())){contact.ReleaseServingPlate();platePoseActive=false;}
             var hips=animator.GetBoneTransform(HumanBodyBones.Hips);if(!hips)return;
             // The visible rig can yaw relative to the controller root while walking.
             // Build world-space IK targets from the rendered body's facing so carried
@@ -44,6 +44,13 @@ namespace FastFoodPrototype
                 var bones=new Transform[ArmBones.Length];var before=new Quaternion[ArmBones.Length];
                 for(int i=0;i<bones.Length;i++){bones[i]=animator.GetBoneTransform(ArmBones[i]);if(bones[i])before[i]=bones[i].localRotation;}
                 item.rotation=rotation;
+                if (carry.Held.IsServingWare)
+                {
+                    var dishCenter = hips.position + rotation * plateOffset;
+                    contact.HoldServingPlate(item, dishCenter, rotation);
+                    platePoseActive = true;
+                    return;
+                }
                 var foodPlate=item.GetComponentInChildren<FoodPlate>();
                 if(foodPlate)
                 {

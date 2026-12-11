@@ -33,7 +33,15 @@ namespace FastFoodPrototype
             if (activeItems.Remove(this)) RegistryVersion++;
         }
 
-        public override string Prompt => "[E] Nhặt " + (stock ? stock.Status : meal == MealKind.Fries ? "khoai chiên" : meal == MealKind.Burger ? "burger" : "nước uống");
+        public override string Prompt
+        {
+            get
+            {
+                var package = stock ? stock.GetComponent<DeliveryPackage>() : null;
+                if (package && package.sealedBox) return "[E] Nhặt thùng " + package.ContentName + " · Đặt vào bếp hoặc kho để mở";
+                return "[E] Nhặt " + (stock ? stock.Status : meal == MealKind.Fries ? "khoai chiên" : meal == MealKind.Burger ? "burger" : "nước uống");
+            }
+        }
 
         public override void Interact()
         {

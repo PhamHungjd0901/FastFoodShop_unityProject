@@ -191,6 +191,26 @@ namespace FastFoodPrototype
             cachedSocket.position = Vector3.Lerp(cachedSocket.position, targetPosition, blend);
             // Keep cartons, trays and drinks upright even as wrist bones rotate in the animation.
             cachedSocket.rotation = rotation;
+            var cooking = worker.GetComponent<CookingNpcAnimation>();
+            if (!cooking || !cooking.props || cooking.IsActive) return;
+            Transform dish = worker.Held && worker.Held.IsServingWare ? worker.Held.transform : null;
+            if (!dish && staff && staff.sideVisual && staff.sideKind == MealKind.Fries)
+            {
+                var plate = staff.sideVisual.GetComponentInChildren<FoodPlate>();
+                if (plate)
+                {
+                    var food = staff.sideVisual.transform;
+                    plate.Seat(food, rotation);
+                    Vector3 center = cooking.Bone(HumanBodyBones.Hips).position + rotation * new Vector3(0, .24f, .40f);
+                    food.position += center - plate.transform.position;
+                    var localPosition = plate.transform.localPosition;
+                    var localRotation = plate.transform.localRotation;
+                    cooking.props.HoldServingPlate(plate.transform, center, rotation);
+                    plate.transform.SetLocalPositionAndRotation(localPosition, localRotation);
+                }
+            }
+            else if (dish && cooking.Bone(HumanBodyBones.Hips))
+                cooking.props.HoldServingPlate(dish, cooking.Bone(HumanBodyBones.Hips).position + rotation * new Vector3(0, .24f, .40f), rotation);
         }
 
         void RestoreSocket()

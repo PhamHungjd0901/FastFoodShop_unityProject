@@ -143,10 +143,10 @@ Khi vào Quận 1, chọn **Chơi mới** hoặc **Tiếp tục**. Bấm **Esc**
 
 Chọn **Chơi mới** để xem intro 60 giây về **Hân** và khoản nợ **$100.000**. Intro có cảnh quán, nấu ăn, phục vụ và Punk; dùng phụ đề tiếng Việt, nhạc nền và hiệu ứng âm thanh được tạo trong game, chưa có lồng tiếng. Bấm **Bỏ qua [Esc]** để vào chơi. **Giới thiệu · Câu chuyện của Hân** ở menu chính cho xem lại; xem lại hoặc bỏ qua không thay đổi tiền và vị trí nhân vật. Các actor, camera và dụng cụ trong intro là bản sao tạm, được dọn khi kết thúc.
 
-Quán xét kết quả lúc 06:00 kết thúc mỗi ngày, kể cả khi ngủ. Quán thanh toán khoản chi vận hành còn thiếu và phí ngày hiện tại trước, rồi dùng lợi nhuận dương để trả khoản vay của Hân, giữ lại ít nhất $500 vốn vận hành. Khoản vay cốt truyện được lưu riêng với tiền phí vận hành quá hạn.
+Chiến dịch Quận 1 có 5 ngày liên tiếp. Từ 18:00, đóng quán, chờ khách rời đi và ngủ để chốt ca. Game trừ các khoản phí và lương, kiểm tra mục tiêu rồi lưu quỹ, hàng tồn, nhân viên và đồ đạc ở đầu ngày tiếp theo. Đồng hồ dừng lúc 23:59 nếu chưa ngủ. Mục **Chọn màn chơi** cho xem mục tiêu từng ngày và mở lại các ngày đã có bản lưu.
 
-- **Mục tiêu lợi nhuận mỗi ngày**: ngày 1 **$500**, ngày 2 **$600**, ngày 3 **$700**; mỗi ngày tăng **$100**. HUD dự trù phí cuối ngày khi tính tiến độ. Đạt mục tiêu mới được ngủ để kết ngày sớm. Đồng hồ vẫn sang ngày bình thường; nếu chưa đạt sẽ ghi cảnh báo và kết quả vào báo cáo.
-- **Thắng** khi trả hết khoản vay **$100.000**, hài lòng từ **60%** và không thiếu phí vận hành. Không còn hạn 20 ngày của luật cũ. Trả nợ không trừ hai lần khi xử lý lại cùng một ngày.
+- **Ngày 1:** lãi ròng ít nhất **$500**. **Ngày 2–4:** quỹ sau chi phí lần lượt đạt **$10.000**, **$30.000** và **$50.000**. Từ 22:00, ngủ khi thiếu mốc sẽ kết thúc lượt chơi và cho phép chọn lại ngày đã lưu.
+- **Ngày 5:** doanh thu riêng ngày đó đạt **$60.000** và quỹ sau chi phí còn ít nhất **$100.000**. Sau khi ngủ, game dùng quỹ để trả khoản nợ còn lại một lần và hoàn thành chiến dịch.
 - **Phá sản** khi thiếu phí vận hành **3** cuối ngày liên tiếp. **Mất uy tín** khi hài lòng dưới **20%** trong **2** cuối ngày liên tiếp. Chuỗi được đặt lại khi quán phục hồi. Sau khi thắng có thể **Chơi tiếp (không giới hạn)**.
 
 Chỉnh số nợ, target ngày đầu, mức tăng target và vốn giữ lại tại **Assets/_Game/Story/Resources/HanStorySettings.asset** trong Inspector, ngoài Play Mode để lưu cấu hình cho các ván sau. Logic ở `Scripts/Management/Shop/GameOutcome.cs`; intro và menu ở `Scripts/UI/Menu`. Chạy **Fast Food Prototype → Checks → Han Intro and Story Targets** để kiểm thử bằng save riêng.
@@ -155,7 +155,7 @@ Game tự lưu cuối ngày và cho lưu giữa ngày ở menu tạm dừng. Fil
 
 ## Nhân viên, cảnh sát, giá bán và cửa hàng trên máy tính
 
-- **Tuyển và lương:** tuyển một nhân viên mất **$150**, mỗi người được trả **$15/ngày** lúc 06:00 cùng chi phí cố định (thiếu tiền thì thành nợ). Bảng phân công có nút **Sa thải** (bấm 2 lần để xác nhận, quán luôn giữ ít nhất 1 người). Số nhân viên và lương được lưu cùng bản lưu.
+- **Tuyển và lương:** tuyển một nhân viên mất **$150**, mỗi người được trả **$15/ngày** khi ngủ kết ca cùng chi phí cố định (thiếu tiền thì thành nợ). Bảng phân công có nút **Sa thải** (bấm 2 lần để xác nhận, quán luôn giữ ít nhất 1 người). Số nhân viên và lương được lưu cùng bản lưu.
 - **Cảnh sát:** sĩ quan và tài xế dùng rig SWAT với hoạt ảnh đứng / đi bộ; khi bắt Punk thì sĩ quan quay về phía Punk và chơi động tác khống chế (`CityLifeConfig.arrestClip`).
 - **Bảng giá món** (nút **BẢNG GIÁ MÓN** trên máy tính): chỉnh giá burger / khoai / nước (mặc định $42 / $18 / $12, từ $1 đến $150). Chỉ áp dụng khi quán **đóng** và không còn khách. Bán đắt thì ít khách hơn, bán rẻ thì đông hơn. Giá mới dùng cho tính tiền, giao tận nơi, phiếu order và được lưu.
 - **Cửa hàng nhiều tab** trên máy tính quán (`ComputerStore.cs`, danh mục `Resources/StoreCatalog.asset`), mỗi món có tên, giá và nút **MUA**. Bấm mua là trừ tiền quán ngay, thiếu tiền thì nút bị khoá:

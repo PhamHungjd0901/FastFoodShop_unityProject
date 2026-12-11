@@ -14,6 +14,7 @@ namespace FastFoodPrototype
         sealed class Car
         {
             public Transform body;
+            public TownVehicleBody collision;
             public float at, speed, cruise;
             public float lastPlayerDistance = float.PositiveInfinity;
             public bool approachedPlayer, honkedAtStop;
@@ -32,20 +33,21 @@ namespace FastFoodPrototype
             for (int i = 0; i < cars; i++)
             {
                 var car = new Car { body = Clone(models[i % models.Length]), at = ring.Length * i / cars, cruise = Random.Range(minSpeed, maxSpeed) };
-                car.speed = car.cruise; traffic.Add(car); Place(car);
+                car.collision = car.body.GetComponent<TownVehicleBody>();
+                car.speed = car.cruise; car.collision.speed = car.speed; traffic.Add(car); Place(car);
             }
         }
 
         static Transform Clone(Transform template)
         {
-            var root = new GameObject("Xe lưu thông / " + template.name).transform; root.SetParent(null);
+            var root = new GameObject("Xe lưu thông / " + template.name).transform;
             var model = Instantiate(template.gameObject, root); model.SetActive(true); model.transform.localRotation = Quaternion.identity;
-            foreach (var c in model.GetComponentsInChildren<Collider>(true)) Destroy(c);
             foreach (var l in model.GetComponentsInChildren<Light>(true)) Destroy(l);
             foreach (var a in model.GetComponentsInChildren<AudioSource>(true)) Destroy(a);
             // Centre the model on the root so it sits on the road by its footprint, not by the template's own pivot.
             var renderers = model.GetComponentsInChildren<Renderer>(); var b = renderers[0].bounds; foreach (var r in renderers) b.Encapsulate(r.bounds);
             model.transform.position += root.position - new Vector3(b.center.x, b.min.y, b.center.z);
+            TownVehicleBody.Attach(root, 1.5f, 3f);
             return root;
         }
 
@@ -70,12 +72,15 @@ namespace FastFoodPrototype
                 // Stop with a car-length of clearance (bumper to bumper) and ease up as the gap opens.
                 float target = Mathf.Min(car.cruise, Mathf.Max(0, (gap - followGap) * .8f));
                 if (gap > followGap * 3) target = car.cruise; else target = Mathf.Min(target, Mathf.Max(ahead, 0) + 1f);
+                float pedestrianGap = car.collision.PedestrianClearance(Mathf.Max(8, car.speed * 1.5f + 3));
+                if (!float.IsPositiveInfinity(pedestrianGap)) target = Mathf.Min(target, Mathf.Clamp((pedestrianGap - 1f) * 1.5f, 0, car.cruise));
                 float distanceBeforeMove = player ? Vector3.Distance(car.body.position, player.transform.position) : float.PositiveInfinity;
                 if (car.honkedAtStop && Time.time < car.resumeAfterHorn) target = 0;
                 else if (!car.honkedAtStop && car.approachedPlayer && distanceBeforeMove <= 11f) target = 0;
                 float previousSpeed = car.speed;
                 car.speed = Mathf.MoveTowards(car.speed, target, (target < car.speed ? 10 : 3) * Time.deltaTime);
-                car.at = Mathf.Repeat(car.at + car.speed * Time.deltaTime, ring.Length);
+                car.collision.speed = car.speed;
+                car.at = Mathf.Repeat(car.at + Mathf.Min(car.speed * Time.deltaTime, pedestrianGap), ring.Length);
                 Place(car);
 
                 if (!player) continue;

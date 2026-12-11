@@ -31,7 +31,7 @@ namespace FastFoodPrototype
                 var flow = carry.PlayerBurger;
                 bool platedMeal = MealService.Current && MealService.Current.Held == MealKind.Fries && MealService.Current.HeldVisual;
                 bool burgerPlate = flow && (flow.Step == BurgerStep.TrayHeld || flow.Step == BurgerStep.CompleteHeld);
-                return carry.Held || platedMeal || burgerPlate;
+                return carry.Held || carry.HeldTray || platedMeal || burgerPlate;
             }
         }
         public string ContextHint

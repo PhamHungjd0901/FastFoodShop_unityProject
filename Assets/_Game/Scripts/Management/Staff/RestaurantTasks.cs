@@ -39,7 +39,7 @@ namespace FastFoodPrototype
         public bool AnyBusy=>staff.Any(s=>s&&s.IsBusy);
         public int UnrecordedCount=>day.customers.actors.Count(c=>c&&c.IsWaiting&&!c.OrderAccepted);
         public int KitchenWork=>tickets.Count(t=>t&&(t.state==TicketState.Printed||t.state==TicketState.Cooking));
-        public int DirtyCount=>cleaning.Count(c=>c&&c.IsDirty);
+        public int DirtyCount=>cleaning.Count(c=>c&&c.IsDirty)+(OrderTrayService.Current?OrderTrayService.Current.DirtyCount:0);
         void Awake(){Current=this;}
         void OnDestroy(){if(Current==this)Current=null;}
         void Update()
@@ -122,7 +122,10 @@ namespace FastFoodPrototype
         public void Paid(CustomerActor customer)
         {
             var ticket=customer.ticket;if(ticket){ticket.state=TicketState.Paid;RemoveTicket(ticket);}
-            var table=cleaning.Where(c=>c.kind==CleaningKind.Table).OrderBy(c=>c.dirt).FirstOrDefault();if(table)table.Mark();
+            if (!customer.DiningTray)
+            {
+                var table=cleaning.Where(c=>c.kind==CleaningKind.Table).OrderBy(c=>c.dirt).FirstOrDefault();if(table)table.Mark();
+            }
             var floor=cleaning.FirstOrDefault(c=>c.kind==CleaningKind.Sweep);if(floor)floor.Mark(.6f);
         }
         void RemoveTicket(OrderTicket ticket){tickets.Remove(ticket);if(ticket)Destroy(ticket.gameObject);}

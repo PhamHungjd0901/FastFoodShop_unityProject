@@ -40,7 +40,12 @@ namespace FastFoodPrototype
             if (tab == Tab.Equipment)
             {
                 for (int i = 0; i < products.Length; i++) if (products[i].IsEquipment) { int n = i; Add(products[i].title, "Thiết bị bếp dùng được ngay · giao ra sân sau", products[i].price, NoBay, () => BuyProduct(n)); }
-                foreach (var it in Items(StoreCatalog.Kind.Decor)) Add(it.title, it.note, it.price, NoBay, () => BuyDecor(it));
+                foreach (var it in Items(StoreCatalog.Kind.Decor))
+                {
+                    if (IsBoxedDecor(it) && CargoDelivery.Current)
+                        Add(it.title, "Giao trong thùng · mở khi đặt vào bếp hoặc kho", it.price, NoReceivingSlot, () => BuyBoxedDecor(it));
+                    else Add(it.title, it.note, it.price, NoBay, () => BuyDecor(it));
+                }
             }
             if (tab == Tab.Vehicles) foreach (var it in Items(StoreCatalog.Kind.Vehicle)) Add(it.title, it.note, it.price, () => FreeParking() == null ? "Trước quán hết chỗ đậu xe." : null, () => BuyBike(it));
             if (tab == Tab.Character) foreach (var it in Items(StoreCatalog.Kind.Character)) Add(it.title, it.note, it.price, () => Owned.Contains(it.id) ? "Đã có" : null, () => BuyCharacter(it));
@@ -67,6 +72,22 @@ namespace FastFoodPrototype
         }
         string BuyDecor(StoreCatalog.Item it)
         { var bay = FreeBay(); if (!bay || !Pay(it.price)) return "Chưa mua được."; BuildDecor(it).transform.position = bay.position; return Delivered(it.title, it.price); }
+        static bool IsBoxedDecor(StoreCatalog.Item it) => it != null && (it.id == "plates" || it.id == "trays");
+        StockSlot FreeReceivingSlot() => computer.delivery.receivingSlots.FirstOrDefault(s => s && !s.item && !s.reserved);
+        string NoReceivingSlot() => FreeReceivingSlot() ? null : "Hết ô nhận thùng ở sân sau.";
+        string BuyBoxedDecor(StoreCatalog.Item it)
+        {
+            var slot = FreeReceivingSlot();
+            if (!slot || !Pay(it.price)) return "Chưa mua được.";
+            slot.Put(CargoDelivery.Current.CreateStorePackage(it, true).stock, false);
+            return $"Đã mua {it.title} · -${it.price:N0}. Lấy thùng ở sân sau rồi đặt vào bếp hoặc kho.";
+        }
+        internal static StoreCatalog.Item FindBoxedDecor(string productId)
+        {
+            if (string.IsNullOrEmpty(productId) || !productId.StartsWith(DecorPrefix) || !Catalog) return null;
+            var item = Catalog.Find(productId.Substring(DecorPrefix.Length));
+            return IsBoxedDecor(item) && item.prefab ? item : null;
+        }
         string BuyBike(StoreCatalog.Item it)
         {
             var at = FreeParking(); if (at == null || !Pay(it.price)) return "Chưa mua được.";
@@ -82,12 +103,52 @@ namespace FastFoodPrototype
         static readonly Dictionary<Material, Material> urp = new Dictionary<Material, Material>();
         static Material Urp(Material source)
         {
-            if (!source || !source.shader.name.StartsWith("Standard")) return source; if (urp.TryGetValue(source, out var done) && done) return done;
+            if (source && source.shader && source.shader.isSupported &&
+                !source.shader.name.StartsWith("Standard") && !source.shader.name.StartsWith("Legacy Shaders/") &&
+                source.shader.name != "Hidden/InternalErrorShader") return source;
+            if (source && urp.TryGetValue(source, out var done) && done) return done;
             var lit = Shader.Find("Universal Render Pipeline/Lit"); if (!lit) return source;
-            var m = new Material(lit) { name = source.name + " (URP)" }; m.SetTexture("_BaseMap", source.mainTexture); m.SetColor("_BaseColor", source.color);
+            if (!source) return fallbackMaterial ? fallbackMaterial : fallbackMaterial = new Material(lit);
+            var m = new Material(lit) { name = source.name + " (URP)" };
+            if (source.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", source.GetTexture("_BaseMap"));
+            else if (source.HasProperty("_MainTex")) m.SetTexture("_BaseMap", source.GetTexture("_MainTex"));
+            if (source.HasProperty("_BaseColor")) m.SetColor("_BaseColor", source.GetColor("_BaseColor"));
+            else if (source.HasProperty("_Color")) m.SetColor("_BaseColor", source.GetColor("_Color"));
             if (source.HasProperty("_BumpMap") && source.GetTexture("_BumpMap")) { m.SetTexture("_BumpMap", source.GetTexture("_BumpMap")); m.EnableKeyword("_NORMALMAP"); }
             if (source.HasProperty("_Metallic")) m.SetFloat("_Metallic", source.GetFloat("_Metallic")); if (source.HasProperty("_Glossiness")) m.SetFloat("_Smoothness", source.GetFloat("_Glossiness"));
             return urp[source] = m;
+        }
+        static Material fallbackMaterial;
+        internal static void RepairMaterials(GameObject root)
+        {
+            if (!root || !UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline) return;
+            foreach (var renderer in root.GetComponentsInChildren<Renderer>(true))
+            {
+                var materials = renderer.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < materials.Length; i++)
+                {
+                    var repaired = Urp(materials[i]);
+                    if (repaired == materials[i]) continue;
+                    materials[i] = repaired;
+                    changed = true;
+                }
+                if (changed) renderer.sharedMaterials = materials;
+            }
+        }
+        internal static GameObject BuildUtensilStack(StoreCatalog.Item item)
+        {
+            var root = new GameObject(item.title);
+            float y = 0;
+            for (int i = 0; i < Mathf.Max(1, item.count); i++)
+            {
+                var model = Instantiate(item.prefab, root.transform, false);
+                model.transform.localScale *= item.scale;
+                var bounds = BoundsOf(model);
+                model.transform.position += new Vector3(-bounds.center.x, y - bounds.min.y, -bounds.center.z);
+                y += bounds.size.y;
+            }
+            return root;
         }
         public static GameObject BuildDecor(StoreCatalog.Item it)
         {
@@ -96,7 +157,7 @@ namespace FastFoodPrototype
             for (int n = 0; n < Mathf.Max(1, it.count); n++) // xếp chồng: dĩa, khay
             {
                 var m = Instantiate(it.prefab, root.transform, false); m.transform.localScale *= it.scale; foreach (var rb in m.GetComponentsInChildren<Rigidbody>()) rb.isKinematic = true;
-                foreach (var r in m.GetComponentsInChildren<Renderer>()) r.sharedMaterials = r.sharedMaterials.Select(Urp).ToArray();
+                RepairMaterials(m);
                 var b = BoundsOf(m); m.transform.position += new Vector3(-b.center.x, y - b.min.y, -b.center.z); y += b.size.y;
             }
             var all = BoundsOf(root); var equipment = root.AddComponent<MovableEquipment>(); equipment.displayName = it.title; equipment.localCenter = all.center; equipment.size = all.size;
@@ -161,7 +222,7 @@ namespace FastFoodPrototype
             nextRefresh = Time.unscaledTime + .25f; if (!page) return;
             int pages = Mathf.Max(1, (entries.Count + Rows - 1) / Rows); pageIndex = Mathf.Clamp(pageIndex, 0, pages - 1);
             title.text = tabNames[(int)tab] + $"   <size=70%>Quỹ quán ${computer.shop.Money:N0}</size>";
-            info.text = tab == Tab.Materials ? "Vật liệu vào túi xây dựng, dùng khi xây nhà / mở rộng quán." : tab == Tab.Equipment ? "Thiết bị giao ngay ra ô nhận hàng ở sân sau. Đóng quán rồi giữ F để mang vào và đặt trong quán."
+            info.text = tab == Tab.Materials ? "Vật liệu vào túi xây dựng, dùng khi xây nhà / mở rộng quán." : tab == Tab.Equipment ? "Khay và dĩa giao theo thùng. Với thiết bị khác, đóng quán rồi giữ F để dời."
                 : tab == Tab.Vehicles ? "Xe đậu ngay trước cửa quán. Lại gần bấm E để lên xe, dùng đi giao hàng tận nơi." : "Đồ dùng cho nhân vật, có tác dụng ngay và giữ nguyên khi tải lại.";
             for (int i = 0; i < Rows; i++)
             {

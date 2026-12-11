@@ -117,12 +117,14 @@ namespace FastFoodPrototype
             if (State != HomeDeliveryState.Carrying) return;
             bool onTime = SecondsLeft >= 0;
             int paid = MealPrice + shippingFee + (onTime ? onTimeTip : 0);
-            day.RecordSale(paid); Completed++;
+            int bonus = day.RecordSale(paid) - paid;
+            Completed++;
             State = HomeDeliveryState.None; Courier = null; drop.Hide(); pickup.Refresh();
             waited = 0; gap = Random.Range(minGapSeconds, maxGapSeconds);
             string who = by == null ? "" : by + " ";
-            Notify(onTime ? $"{who}Giao đúng giờ tới {PlaceName}! Nhận ${paid} (gồm phí ship ${shippingFee} và tiền boa ${onTimeTip})."
-                          : $"{who}Đã giao tới {PlaceName} nhưng trễ giờ. Nhận ${paid}, khách không boa.");
+            string payout = onTime ? $"{who}Giao đúng giờ tới {PlaceName}! Nhận ${paid} (gồm phí ship ${shippingFee} và tiền boa ${onTimeTip})."
+                : $"{who}Đã giao tới {PlaceName} nhưng trễ giờ. Nhận ${paid}, khách không boa.";
+            Notify(payout + (bonus > 0 ? $" Thưởng doanh thu màn này +${bonus:N0}." : ""));
         }
 
         // ---------- Nhân viên giao hàng ----------

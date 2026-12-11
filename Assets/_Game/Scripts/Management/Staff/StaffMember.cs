@@ -42,6 +42,10 @@ namespace FastFoodPrototype
         Transform progressRoot,progressFill;Renderer progressFillRenderer;
         CustomerActor receiving;
         CleaningSpot spot;
+        ServingTray clearingTray;
+        Transform trayTable;
+        Vector3 trayPosition;
+        Quaternion trayRotation;
         StockSlot stockSource,stockTarget;
         Coroutine routine;
         float retry;
@@ -106,10 +110,69 @@ namespace FastFoodPrototype
             else if(role==StaffRole.Order&&tasks.day.shop.IsOpen)
             {receiving=tasks.NextUnrecorded();if(receiving){receiving.orderReceiver=this;BeginJob(Receive());return;}}
             else if(role==StaffRole.Cleaning)
-            {spot=tasks.cleaning.FirstOrDefault(c=>c.IsDirty&&!c.assigned&&!c.playerCleaning);if(spot){spot.assigned=this;BeginJob(Clean());return;}}
+            {
+                if (TryClearServingTray()) return;
+                spot=tasks.cleaning.FirstOrDefault(c=>c.IsDirty&&!c.assigned&&!c.playerCleaning);
+                if(spot){spot.assigned=this;BeginJob(Clean());return;}
+            }
             else if(role==StaffRole.Stock&&tasks.FindStockJob(out stockSource,out stockTarget,true)){BeginJob(Stock());return;}
             else if(role==StaffRole.Delivery&&tasks.day.shop.IsOpen&&HomeDelivery.Current&&HomeDelivery.Current.ClaimCourier(this)){BeginJob(DeliverHome());return;}
+            if (role != StaffRole.None && !tasks.staff.Any(s => s && s.role == StaffRole.Cleaning && !s.IsPaused) && TryClearServingTray()) return;
             ReportToWork();
+        }
+
+        bool TryClearServingTray()
+        {
+            clearingTray = OrderTrayService.Current ? OrderTrayService.Current.ClaimDirty(this) : null;
+            if (!clearingTray) return false;
+            BeginJob(ClearServingTray());
+            return true;
+        }
+
+        IEnumerator ClearServingTray()
+        {
+            var tray = clearingTray;
+            try
+            {
+                if (!tray || !tasks.day.customers.EnsureNavigation()) yield break;
+                var agent = worker.motor.agent;
+                if ((!agent.enabled || !agent.isOnNavMesh) && !worker.motor.Place(transform.position)) yield break;
+                if (!OrderTrayService.TryApproach(tray.transform.position, agent, out var approach))
+                {
+                    activity = "Chưa có lối tới mâm đã dùng";
+                    retry = Time.time + 4;
+                    yield break;
+                }
+                yield return Walk(approach, "Tới bàn lấy mâm đã dùng");
+                if (!arrived || !tray || tray.cleaner != this) yield break;
+                trayTable = tray.surface;
+                trayPosition = tray.transform.position;
+                trayRotation = tray.transform.rotation;
+                yield return worker.PerformCooking(CookingTestAction.SelfServing, .7f, trayPosition);
+                tray.Carry(transform);
+                var wash = FindObjectsByType<KitchenAppliance>(FindObjectsSortMode.None)
+                    .Where(a => a.process == KitchenProcess.Wash && a.workPoint)
+                    .OrderBy(a => (a.transform.position - transform.position).sqrMagnitude).FirstOrDefault();
+                bool reachesSink = wash && OrderTrayService.TryApproach(wash.workPoint.position, agent, out _);
+                Vector3 drop = new Vector3(tasks.day.customers.queues[0].x, .15f, 18.65f);
+                if (reachesSink) OrderTrayService.TryApproach(wash.workPoint.position, agent, out drop);
+                yield return Walk(drop, "Mang mâm về khu rửa");
+                if (!arrived) yield break;
+                if (reachesSink) yield return worker.PerformCooking(CookingTestAction.WashingLoop, 1.2f, wash.workPoint.position);
+                if (OrderTrayService.Current) OrderTrayService.Current.ClearWashedTray(tray);
+                clearingTray = null;
+                activity = "Đã dọn mâm trên bàn";
+            }
+            finally { ReleaseServingTray(); }
+        }
+
+        void ReleaseServingTray()
+        {
+            if (!clearingTray) return;
+            if (clearingTray.carrier == transform) clearingTray.SetDown(trayTable, trayPosition, trayRotation);
+            clearingTray.cleaner = null;
+            clearingTray = null;
+            trayTable = null;
         }
         void BeginJob(IEnumerator job)
         {
@@ -473,6 +536,7 @@ namespace FastFoodPrototype
             var cleaningMotion=GetComponent<CleaningMotion>();if(cleaningMotion)cleaningMotion.Stop();
             reporting=false;
             if(routine!=null)StopCoroutine(routine);routine=null;
+            ReleaseServingTray();
             worker.EndShift();
             if(MealService.Current)MealService.Current.CancelSide(this);
             if(currentLane)currentLane.cook=null;

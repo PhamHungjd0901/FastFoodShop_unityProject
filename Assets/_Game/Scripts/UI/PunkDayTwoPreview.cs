@@ -52,6 +52,14 @@ namespace FastFoodPrototype
             var reputation=city.reputation.Capture();
             city.Restore(new CityLifeSave{punk=new ProtectionCaseSave(),reputation=reputation});
             day.day=2;day.minutes=600;
+            var rules = day.GetComponent<GameOutcome>();
+            if (rules)
+            {
+                var previewOutcome = rules.Capture();
+                previewOutcome.nightsCleared = 1;
+                previewOutcome.lastEvaluatedDay = 1;
+                rules.Restore(previewOutcome);
+            }
             city.BeginDay(2);day.shop.SetOpen(true);
             day.saves.Save("Bản thử Punk ngày 2 · Lưu riêng");
             city.Tell("Đang thử Punk: ngày 2, 10:00, quán mở · Lưu riêng. Tới gần Punk và nhấn E để nói chuyện.");

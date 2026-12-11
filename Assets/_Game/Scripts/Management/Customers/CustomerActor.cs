@@ -25,6 +25,7 @@ namespace FastFoodPrototype
         public bool IsWaiting => arrived && !leaving;
         public bool IsSeated { get; private set; }
         public CustomerSeat Seat { get; private set; }
+        public ServingTray DiningTray { get; internal set; }
         public bool TimerRunning { get; private set; }
         public float ServiceRating=>CustomerReputation.RatingForWait(waited,InitialPatience);
         public string ReviewText { get; private set; }
@@ -92,8 +93,8 @@ namespace FastFoodPrototype
                 yield return null;
             }
             TimerRunning = false;
-            if (IsSeated) yield return Stand();
-            ReleaseSeat();
+            if (IsSeated) yield return Stand(OrderTrayService.Current);
+            if (!OrderTrayService.Current) ReleaseSeat();
             Phase = CustomerPhase.Collecting;
             bubble.Set(CustomerSpeechBubble.Mood.Happy, "Món xong rồi, tôi tới nhận nhé!", 0, 1, false);
             yield return Navigate(director.queues[slot]);
@@ -107,6 +108,13 @@ namespace FastFoodPrototype
             leaving = true;
             bubble.Set(CustomerSpeechBubble.Mood.Happy, "Đã thanh toán · "+ReviewText, 0, 1, false);
             Notify("Cảm ơn! Đã thanh toán.");
+            if (DiningTray)
+            {
+                director.ReleaseCounter(this);
+                yield return DineWithTray();
+                yield return Exit();
+                yield break;
+            }
             if(director.cookingMotions)
             {
                 director.ReleaseCounter(this);
@@ -125,6 +133,52 @@ namespace FastFoodPrototype
                 if(IsSeated)yield return Stand();ReleaseSeat();
             }
             yield return Exit();
+        }
+
+        IEnumerator DineWithTray()
+        {
+            float waitUntil = Time.time + 20;
+            while (DiningTray && Time.time < waitUntil)
+            {
+                if (!Seat && director.TryReserveSeat(this, out var seat, out seatApproach, true)) Seat = seat;
+                if (!Seat)
+                {
+                    Phase = CustomerPhase.Collecting;
+                    StopAgent();
+                    animationDriver.Play(animationDriver.motions.idle);
+                    yield return new WaitForSeconds(1);
+                    continue;
+                }
+                Phase = CustomerPhase.WalkingToSeat;
+                yield return Navigate(seatApproach);
+                if (!reached || !ServingSurface.TryDiningPlace(Seat, out var table, out var point))
+                {
+                    ReleaseSeat();
+                    yield return new WaitForSeconds(.5f);
+                    continue;
+                }
+                var tray = DiningTray;
+                tray.SetDown(table, point, Seat.Facing);
+                yield return Sit();
+                if (order.burger || order.fries)
+                {
+                    Phase = CustomerPhase.Eating;
+                    bubble.Set(CustomerSpeechBubble.Mood.Happy, "Đang dùng bữa", 0, 1, false);
+                    yield return new WaitForSeconds(director.diningSeconds);
+                }
+                if (order.drink)
+                {
+                    Phase = CustomerPhase.Drinking;
+                    yield return new WaitForSeconds(3);
+                }
+                if (IsSeated) yield return Stand();
+                tray.FinishDining();
+                DiningTray = null;
+                ReleaseSeat();
+                yield break;
+            }
+            // If every table is occupied, the guest can leave with their takeaway tray.
+            ReleaseSeat();
         }
 
         bool HasMealReady()
@@ -188,7 +242,7 @@ namespace FastFoodPrototype
             animationDriver.Play(animationDriver.motions.seated);
         }
 
-        IEnumerator Stand()
+        IEnumerator Stand(bool keepSeat = false)
         {
             Phase = CustomerPhase.StandingUp;
             animationDriver.Play(animationDriver.motions.standUp);
@@ -205,7 +259,7 @@ namespace FastFoodPrototype
             agent.enabled = true;
             if (NavMesh.SamplePosition(seatApproach, out var hit, 1, agent.areaMask)) agent.Warp(hit.position);
             IsSeated = false;
-            ReleaseSeat();
+            if (!keepSeat) ReleaseSeat();
         }
 
         public void Expire()
@@ -265,6 +319,12 @@ namespace FastFoodPrototype
             if(reputation)reputation.Review(waited,Mathf.Max(InitialPatience,patience),cleanlinessTime>0?cleanlinessSum/cleanlinessTime:reputation.Cleanliness,served);
         }
         public void RecordUnservedReview(){if(!saleRecorded)Review(false);}
-        void OnDestroy() { ReleaseSeat(); }
+        void OnDestroy()
+        {
+            ReleaseSeat();
+            if (!DiningTray) return;
+            if (DiningTray.IsOnTable) DiningTray.FinishDining();
+            else if (OrderTrayService.Current) OrderTrayService.Current.ClearWashedTray(DiningTray);
+        }
     }
 }

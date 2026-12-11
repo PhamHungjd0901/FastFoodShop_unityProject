@@ -14,10 +14,17 @@ namespace FastFoodPrototype
         public float heldCost;
         GameObject heldVisual;
         public GameObject HeldVisual=>heldVisual;
+        OrderTrayService orderTrays;
         public void StowPlayer(){Held=MealKind.None;heldCost=0;if(heldVisual)Destroy(heldVisual);heldVisual=null;}
         public void EquipPlayer(MealKind kind,float cost){Held=kind;heldCost=cost;heldVisual=Visual(kind,day.burger.carry.hand);}
         int orderNumber;
-        void Awake(){Current=this;}
+        void Awake()
+        {
+            Current = this;
+            if (gameObject.scene.name != "Restaurant_District1") return;
+            orderTrays = gameObject.AddComponent<OrderTrayService>();
+            orderTrays.Bind(this);
+        }
         void OnDestroy(){if(Current==this)Current=null;}
         void Update(){
             if (ControlsMenu.BlocksGameplay) return;
@@ -98,7 +105,10 @@ namespace FastFoodPrototype
         public void AssignOrder(CustomerActor actor){actor.order=MenuOrder.Preset(UnityEngine.Random.Range(0,6));orderNumber++;}
         public bool CanPlace(int slot,MealKind kind)
         {
-            if(slot<0||slot>=3)return false;var customer=day.customers.actors[slot];return customer&&customer.IsWaiting&&customer.OrderAccepted&&customer.order.Wants(kind)&&!Has(slot,kind);
+            if (slot < 0 || slot >= day.customers.actors.Length) return false;
+            var customer = day.customers.actors[slot];
+            return customer && customer.IsWaiting && customer.OrderAccepted && customer.order.Wants(kind) &&
+                !Has(slot,kind) && (!orderTrays || orderTrays.EnsureCounterTray(slot));
         }
         public bool Has(int slot,MealKind kind)=>kind==MealKind.Burger?day.burger.orderBurgers[slot].activeSelf:kind==MealKind.Fries?friesTrays[slot].activeSelf:kind==MealKind.Drink&&drinkTrays[slot].activeSelf;
         public bool PutSide(int slot,MealKind kind)
@@ -106,6 +116,7 @@ namespace FastFoodPrototype
         public bool Collect(CustomerActor actor)
         {
             var o=actor.order;int slot=actor.slot;if(!actor.OrderAccepted||o.burger&&!Has(slot,MealKind.Burger)||o.fries&&!Has(slot,MealKind.Fries)||o.drink&&!Has(slot,MealKind.Drink))return false;
+            if (orderTrays) return orderTrays.HandOver(actor);
             ClearTray(slot);return true;
         }
         public void ClearTray(int slot){if(day.burger.orderBurgers[slot].activeSelf)day.burger.TakeOrder(slot);friesTrays[slot].SetActive(false);drinkTrays[slot].SetActive(false);}
@@ -126,7 +137,7 @@ namespace FastFoodPrototype
             foreach(var c in go.GetComponentsInChildren<Collider>())c.enabled=false;foreach(var t in go.GetComponentsInChildren<Transform>(true))t.gameObject.layer=2;
             var player=hand.GetComponentInParent<IUHThirdPerson>();
             if(kind==MealKind.Drink&&player)go.AddComponent<PlayerDrinkCarryPose>().Bind(player);
-            if(kind==MealKind.Fries&&player)FoodPlate.Ensure(go);
+            if(kind==MealKind.Fries)FoodPlate.Ensure(go);
             return go;
         }
         public void TakePlayer(SideDishStation station){Held=station.kind;heldCost=station.Take();heldVisual=Visual(Held,day.burger.carry.hand);day.hud.Notify("Đang cầm "+(Held==MealKind.Fries?"khoai chiên":"nước uống")+". E tại đúng mâm để giao.");}
@@ -177,6 +188,8 @@ namespace FastFoodPrototype
             member.sideCost=station.Take();member.sideKind=kind;station.owner=member;member.sideVisual=Visual(kind,member.worker.hand);
             if(!ticket||!ticket.customer||ticket.customer.leaving)yield break;
             yield return member.worker.motor.WalkTo(new Vector3(day.customers.queues[ticket.slot].x,.15f,18.65f));
+            if (member.worker.motor.Arrived && Live(ticket) && orderTrays && orderTrays.CounterContact(ticket.slot, out var servePoint))
+                yield return member.worker.PerformCooking(CookingTestAction.Serving, .8f, servePoint);
             if(member.worker.motor.Arrived&&ticket&&PutSide(ticket.slot,kind))
             {member.sideSucceeded=true;member.sideKind=MealKind.None;member.sideCost=0;Destroy(member.sideVisual);member.sideVisual=null;station.owner=null;member.sideStation=null;}
             }
@@ -185,9 +198,10 @@ namespace FastFoodPrototype
         static bool Live(OrderTicket ticket)=>ticket&&ticket.state!=TicketState.Cancelled&&ticket.state!=TicketState.Paid&&ticket.customer&&!ticket.customer.leaving;
         public void CancelSide(StaffMember member)
         {member.worker.SetCookingMotion(null,Vector3.zero);if(member.worker.Held&&member.worker.Held.ingredient==IngredientKind.Potato)member.worker.ReturnCookingIngredient();if(member.sideStation&&member.sideStation.owner==member){if(member.sideKind!=MealKind.None)member.sideStation.ReturnReady(member.sideCost);member.sideStation.owner=null;}if(member.sideVisual)Destroy(member.sideVisual);member.sideVisual=null;member.sideStation=null;member.sideKind=MealKind.None;member.sideCost=0;}
-        public MealSave Capture()=>new MealSave{held=Held,heldCost=heldCost,dropped=FindObjectsByType<DroppedItem>(FindObjectsSortMode.None).Where(d=>!d.stock&&d.meal!=MealKind.None).Select(d=>new DroppedMealSave{kind=d.meal,cost=d.mealCost,position=d.transform.position,rotation=d.transform.rotation}).ToArray(),stations=FindObjectsByType<SideDishStation>(FindObjectsSortMode.None).Select(s=>new SideStationSave{id=s.SaveId,busy=s.busy,ready=s.ready,elapsed=s.elapsed,cost=s.cost}).ToArray()};
+        public MealSave Capture()=>new MealSave{held=Held,heldCost=heldCost,servingTrays=orderTrays?orderTrays.Capture():null,occupiedCounter=orderTrays?orderTrays.CaptureCounter():null,dropped=FindObjectsByType<DroppedItem>(FindObjectsSortMode.None).Where(d=>!d.stock&&d.meal!=MealKind.None).Select(d=>new DroppedMealSave{kind=d.meal,cost=d.mealCost,position=d.transform.position,rotation=d.transform.rotation}).ToArray(),stations=FindObjectsByType<SideDishStation>(FindObjectsSortMode.None).Select(s=>new SideStationSave{id=s.SaveId,busy=s.busy,ready=s.ready,elapsed=s.elapsed,cost=s.cost}).ToArray()};
         public void Restore(MealSave save)
         {
+            if (orderTrays) orderTrays.Restore(save?.servingTrays, save?.occupiedCounter);
             for(int i=0;i<3;i++)ClearTray(i);if(heldVisual)Destroy(heldVisual);Held=MealKind.None;heldCost=0;
             foreach(var item in FindObjectsByType<DroppedItem>(FindObjectsSortMode.None).Where(d=>!d.stock&&d.meal!=MealKind.None)){item.gameObject.SetActive(false);Destroy(item.gameObject);}
             if(save?.dropped!=null)foreach(var state in save.dropped){if(state.kind!=MealKind.Fries&&state.kind!=MealKind.Drink&&state.kind!=MealKind.Burger)continue;var item=state.kind==MealKind.Burger?CreateDroppedBurger(day.burger.heldBurgerTray):Visual(state.kind,day.burger.carry.hand);item.SetActive(true);FoodPlate.Remove(item);var pose=item.GetComponent<PlayerDrinkCarryPose>();if(pose)pose.enabled=false;item.transform.SetParent(null,true);item.transform.SetPositionAndRotation(state.position,state.rotation);DroppedItem.PreparePhysics(item);var marker=item.AddComponent<DroppedItem>();marker.meal=state.kind;marker.mealCost=state.cost;}

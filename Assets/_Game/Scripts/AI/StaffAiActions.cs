@@ -87,7 +87,12 @@ namespace FastFoodPrototype
                 {
                     if (line == null || !System.Enum.TryParse(line.item, out IngredientKind kind) || kind == IngredientKind.None) continue;
                     int index = ProductOf(kind);
-                    if (index >= 0) cart[index] = Mathf.Clamp(cart[index] + Mathf.Max(1, line.qty), 0, 3);
+                    if (index >= 0)
+                    {
+                        long quantity = (long)cart[index] + Mathf.Max(1, line.qty);
+                        if (quantity > int.MaxValue) return "Số lượng yêu cầu quá lớn.";
+                        cart[index] = (int)quantity;
+                    }
                 }
             }
             else // không nói món nào -> mua 1 thùng mỗi món sắp hết
@@ -99,10 +104,7 @@ namespace FastFoodPrototype
                 if (cart.Sum() == 0) return "Kho còn đủ hàng, chưa cần nhập thêm.";
             }
 
-            // Mỗi chuyến tối đa 8 thùng: dư thì bớt từ món cuối danh sách
-            for (int i = cart.Length - 1; i >= 0 && cart.Sum() > 8; i--)
-                cart[i] = Mathf.Max(0, cart[i] - (cart.Sum() - 8));
-            if (cart.Sum() == 0) return "Không có món nào trong danh mục để đặt.";
+            if (!cart.Any(quantity => quantity > 0)) return "Không có món nào trong danh mục để đặt.";
 
             Debug.Log("[Staff AI] đặt hàng: " + string.Join(", ",
                 cart.Select((n, i) => n > 0 ? products[i].title + " x" + n : null).Where(s => s != null)));

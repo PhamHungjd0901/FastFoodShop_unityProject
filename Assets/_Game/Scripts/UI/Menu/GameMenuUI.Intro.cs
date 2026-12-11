@@ -19,7 +19,7 @@ namespace FastFoodPrototype
                 else
                 {
                     Resume();player.CanControl=true;player.LockCursor();
-                    day.hud.Notify($"NGÀY {day.day} · Hân bắt đầu\nMục tiêu lãi ${rules.DailyTarget:N0} · Nợ ${rules.RemainingDebt:N0}");
+                    day.hud.Notify($"NGÀY {day.day} · Hân bắt đầu\n" + rules.Goal);
                 }
             });
         }

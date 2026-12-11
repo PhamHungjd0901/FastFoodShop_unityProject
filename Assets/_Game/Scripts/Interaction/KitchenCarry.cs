@@ -9,12 +9,13 @@ namespace FastFoodPrototype
         public BurgerWorkflow burger;
         public PrototypeHUD hud;
         public StockItem Held { get; private set; }
+        public ServingTray HeldTray { get; internal set; }
         public StockSlot Origin => origin;
         public void RestoreHeld(StockItem value, StockSlot previous) { Held = value; origin = previous; if (Held) AttachToHand(); }
         private StockSlot origin;
         public BurgerWorkflow PlayerBurger=>System.Linq.Enumerable.FirstOrDefault(FindObjectsByType<BurgerWorkflow>(FindObjectsSortMode.None),b=>b.carry==this&&!b.EmployeeOwns&&(b.Step==BurgerStep.RawHeld||b.Step==BurgerStep.TrayHeld||b.Step==BurgerStep.CompleteHeld));
         public bool BurgerInHands => PlayerBurger;
-        public bool HandsFree => !(GetComponent<IUHThirdPerson>() && GetComponent<IUHThirdPerson>().HasHandTool) && !Held && !BurgerInHands && (!MealService.Current||MealService.Current.Held==MealKind.None) && !(BuildSystem.Current && BuildSystem.Current.IsHolding);
+        public bool HandsFree => !(GetComponent<IUHThirdPerson>() && GetComponent<IUHThirdPerson>().HasHandTool) && !Held && !HeldTray && !BurgerInHands && (!MealService.Current||MealService.Current.Held==MealKind.None) && !(BuildSystem.Current && BuildSystem.Current.IsHolding);
         public void Tell(string text) { if (hud) hud.Notify(text); }
 
         private void Update()

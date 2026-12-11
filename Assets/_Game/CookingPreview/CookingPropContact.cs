@@ -117,7 +117,12 @@ namespace FastFoodPrototype
             bool drink = action == CookingTestAction.Drinking;
             bool basic=(int)action<5;
             bowl.gameObject.SetActive(basic&&!drink); spoon.gameObject.SetActive(basic&&!drink); cup.gameObject.SetActive(drink);
-            if(fingerFood){bowl.gameObject.SetActive(false);spoon.gameObject.SetActive(false);heldMeal.gameObject.SetActive(basic&&!drink);bite.gameObject.SetActive(basic&&!drink);}
+            if(fingerFood)
+            {
+                bowl.gameObject.SetActive(false);spoon.gameObject.SetActive(false);
+                heldMeal.gameObject.SetActive(basic&&!drink&&!(npc&&npc.customer&&npc.customer.DiningTray));
+                bite.gameObject.SetActive(basic&&!drink);
+            }
             bool plating = action == CookingTestAction.Serving || action == CookingTestAction.SelfServing;
             SetCounterHeight(preview&&(action==CookingTestAction.Grilling||action==CookingTestAction.Pan||action==CookingTestAction.Wok)?.20f:0);
             counter.gameObject.SetActive(preview&&(plating||(int)action>=5)); receivingPlate.gameObject.SetActive(plating);

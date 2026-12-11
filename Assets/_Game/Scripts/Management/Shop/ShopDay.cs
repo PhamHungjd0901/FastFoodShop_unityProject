@@ -19,11 +19,15 @@ namespace FastFoodPrototype
         public string lastSave = "Chưa có bản lưu";
         public bool lastSaveSucceeded = true;
         public Light sun;
+        public const int SleepFromHour = 18;
+        public const int LastOrdersHour = 22;
+        const int LastNightMinute = 1439;
+        GameOutcome rules;
         public float Profit => revenue - ingredientCost - fixedExpenses;
         public int Hour => (int)(minutes % 1440) / 60;
         public string Clock => $"NGÀY {day}  ·  {Hour:00}:{(int)minutes % 60:00}";
         void Awake() { Current = this; BuildSystem.Ensure(this); SaleMoneyFeedback.Ensure(this); if(gameObject.scene.name=="Restaurant_District1"&&!GetComponent<CityLifeController>())gameObject.AddComponent<CityLifeController>(); }
-        void Start() { saves.Initialize(); ready = true; GetComponent<GameMenuUI>()?.Begin(); }
+        void Start() { rules = GetComponent<GameOutcome>(); saves.Initialize(); ready = true; GetComponent<GameMenuUI>()?.Begin(); }
         void OnDestroy() { if (Current == this) Current = null; }
         void Update() { if (ready && !sleeping && Time.timeScale > 0) Advance(Time.deltaTime * gameMinutesPerSecond); UpdateLighting(); }
         void UpdateLighting()
@@ -37,6 +41,11 @@ namespace FastFoodPrototype
         public void Advance(double amount)
         {
             if (amount <= 0) return;
+            if (rules && rules.UsesCampaign)
+            {
+                if (rules.Outcome == OutcomeState.None) minutes = Math.Min(LastNightMinute, minutes + amount);
+                return;
+            }
             // Each interval is measured from 06:00, so the rollover fires once per day even across midnight.
             double remaining = amount;
             var outcome = GetComponent<GameOutcome>();
@@ -69,36 +78,67 @@ namespace FastFoodPrototype
             if(city&&city.data.lastPaidDay==day)lastReport+="\nTrong chi phí có phí bảo kê $"+city.protectionFee;
             if (outcome)
             {
+                int closingBalance = shop.Money;
                 outcome.Evaluate();
-                lastReport+=$"\nMục tiêu lãi ${outcome.LastTarget:N0}: "+(outcome.LastTargetMet?"ĐẠT":"CHƯA ĐẠT")+$"\nTrả nợ ${outcome.LastRepayment:N0} · Còn nợ ${outcome.RemainingDebt:N0}";
+                string metric = outcome.UsesDailyRevenue ? $"Doanh thu ngày ${revenue:N0}"
+                    : outcome.UsesBalance ? $"Số dư cuối ca ${closingBalance:N0}" : $"Lãi cuối ca ${Profit:N0}";
+                if (!outcome.Endless) lastReport+=$"\n{metric} / ${outcome.LastTarget:N0} · "+(outcome.LastTargetMet?"ĐẠT":"CHƯA ĐẠT");
+                if (outcome.UsesDailyRevenue) lastReport += $"\nQuỹ trước khi trả nợ ${closingBalance:N0} / ${outcome.TargetMoney:N0}";
+                lastReport+=$"\nTrả nợ ${outcome.LastRepayment:N0} · Còn nợ ${outcome.RemainingDebt:N0}";
                 if (!outcome.Endless) lastReport += "\n" + outcome.Summary;
                 if (!string.IsNullOrEmpty(outcome.Warning)) lastReport += "\n" + outcome.Warning;
             }
-            day++; revenue = purchases = equipmentPurchases = buildPurchases = hirePurchases = sales = missed = fixedExpenses = 0; ingredientCost = 0;
-            if(city)city.BeginDay(day);
-            lastSaveSucceeded = saves.Save("Tự lưu lúc 06:00"); hud.Notify(lastSaveSucceeded ? "Đã sang ngày " + day + ". Quán đóng; kiểm tra báo cáo trên PC." : lastSave);
+            bool finished = outcome && outcome.Outcome != OutcomeState.None;
+            if (!outcome || !outcome.UsesCampaign || outcome.Outcome != OutcomeState.Lost)
+            {
+                day++;
+                minutes = 360;
+                revenue = purchases = equipmentPurchases = buildPurchases = hirePurchases = sales = missed = fixedExpenses = 0;
+                ingredientCost = 0;
+                if (city && !finished) city.BeginDay(day);
+            }
+            lastSaveSucceeded = saves.Save(finished ? "Đã lưu kết quả ca" : "Tự lưu sau khi qua đêm", startOfDay: !finished);
+            hud.Notify(lastSaveSucceeded && !finished ? "Đã sang ngày " + day + ". Quán đóng; kiểm tra báo cáo trên PC." : lastSave);
             if (outcome && outcome.Outcome != OutcomeState.None) GetComponent<GameMenuUI>().ShowEnd();
             else if (outcome && !string.IsNullOrEmpty(outcome.Warning)) hud.Notify(outcome.Warning);
         }
+        public string SleepBlockReason()
+        {
+            if (rules && rules.Outcome != OutcomeState.None) return "Lượt chơi đã kết thúc.";
+            if (sleeping || shop.IsOpen || customers.ActiveCount > 0 || placement.IsPlacing || !burger.carry.HandsFree)
+                return "Đóng quán, chờ khách rời đi và đặt đồ đang cầm xuống trước khi ngủ.";
+            if (rules && rules.UsesCampaign)
+            {
+                if (minutes < SleepFromHour * 60) return $"Chờ trời tối ({SleepFromHour}:00) rồi ngủ qua đêm.";
+                if (!rules.Endless && minutes < LastOrdersHour * 60 && (!rules.DailyTargetMet || !rules.CanSettleDebt))
+                    return "Còn thời gian bán để đạt mục tiêu. " + rules.Goal;
+            }
+            else if (rules && !rules.Endless && !rules.DailyTargetMet)
+                return "Chưa đạt mục tiêu cuối ngày. " + rules.Goal;
+            return null;
+        }
+
         public bool Sleep()
         {
-            var dailyGoal=GetComponent<GameOutcome>();
-            if(dailyGoal&&!dailyGoal.Endless&&!dailyGoal.DailyTargetMet)
-            {hud.Notify($"Chưa xong mục tiêu ngày {day}: cần lãi ${dailyGoal.DailyTarget:N0}, hiện ${Mathf.FloorToInt(dailyGoal.DailyProfit):N0} (đã dự trù phí cuối ngày)." );return false;}
-            if (sleeping || shop.IsOpen || customers.ActiveCount > 0 || placement.IsPlacing || !burger.carry.HandsFree)
-            { hud.Notify("Đóng quán, chờ khách rời đi và đặt đồ đang cầm xuống trước khi ngủ."); return false; }
+            string blocked = SleepBlockReason();
+            if (blocked != null) { hud.Notify(blocked); return false; }
             if (computer.IsVisible) computer.Close();
-            sleeping = true; AdvanceToMorning(); sleeping = false;
+            sleeping = true;
+            if (rules && rules.UsesCampaign) EndDay();
+            else Advance(1800 - minutes);
+            sleeping = false;
             var outcome = GetComponent<GameOutcome>();
             if (outcome && (outcome.Outcome != OutcomeState.None || !string.IsNullOrEmpty(outcome.Warning))) return lastSaveSucceeded;
             hud.Notify(lastSaveSucceeded ? "Đã ngủ tới 06:00 ngày " + day + ". Đã lưu game." : lastSave); return lastSaveSucceeded;
         }
-        void AdvanceToMorning() => Advance(1800 - minutes);
         public void RecordPurchase(int ingredients, int equipment) { purchases += ingredients; equipmentPurchases += equipment; }
-        public void RecordSale(int price)
+        public int RecordSale(int price)
         {
+            var outcome = GetComponent<GameOutcome>();
+            price *= outcome ? outcome.SaleMultiplier : 1;
             shop.Earn(price); revenue += price; sales++; totalSales++;
             if(price>0)SalePaid?.Invoke(price);
+            return price;
         }
     }
 }

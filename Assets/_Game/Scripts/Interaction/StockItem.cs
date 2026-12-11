@@ -7,6 +7,8 @@ namespace FastFoodPrototype
     {
         public string displayName;
         public CarryItemType carryType;
+        public bool IsServingWare => GetComponent<DeliveryPackage>() is DeliveryPackage package &&
+            !package.sealedBox && package.storeItem != null;
         public bool NeedsPlate => carryType == CarryItemType.Food || carryType == CarryItemType.Automatic && processed && ingredient != IngredientKind.None && !(GetComponent<DeliveryPackage>() && GetComponent<DeliveryPackage>().sealedBox);
         public IngredientKind ingredient;
         public int units = 1;
@@ -22,6 +24,8 @@ namespace FastFoodPrototype
         public bool NeedsWashBeforeCut => ingredient == IngredientKind.Lettuce && !washed;
         public bool ReadyForBurger => ingredient != IngredientKind.Lettuce || washed && processed && visualState == 2;
         public bool IsRaw(IngredientKind kind) => ingredient==kind&&units>0&&!processed&&!(GetComponent<DeliveryPackage>()&&GetComponent<DeliveryPackage>().sealedBox);
+
+        void Start() => ComputerStore.RepairMaterials(visual);
 
         public StockItem SplitOne()
         {
@@ -48,6 +52,7 @@ namespace FastFoodPrototype
             visual = Instantiate(prefab, transform);
             visual.transform.localPosition = Vector3.zero;
             visual.transform.localRotation = Quaternion.identity;
+            ComputerStore.RepairMaterials(visual);
             foreach (var c in visual.GetComponentsInChildren<Collider>()) Destroy(c);
             foreach (var t in visual.GetComponentsInChildren<Transform>()) t.gameObject.layer = gameObject.layer;
         }

@@ -27,21 +27,43 @@ namespace FastFoodPrototype
         }
         public DeliveryPackage Create(int product,bool sealedBox=true)
         {
-            var go=new GameObject("Hàng / "+catalogue.products[product].title);var stock=go.AddComponent<StockItem>();var package=go.AddComponent<DeliveryPackage>();package.stock=stock;package.productIndex=product;package.sealedBox=sealedBox;
+            var package = CreatePackage(catalogue.products[product].title, sealedBox);
+            package.productIndex = product;
+            if (!sealedBox) SetContents(package);
+            return package;
+        }
+        internal DeliveryPackage CreateStorePackage(StoreCatalog.Item item, bool sealedBox)
+        {
+            var package = CreatePackage(item.title, sealedBox);
+            package.productIndex = -1;
+            package.storeItem = item;
+            PersistIdentity.Ensure(package.gameObject);
+            var identity = package.GetComponent<PersistIdentity>();
+            identity.spawned = true;
+            identity.productId = "store/" + item.id;
+            if (!sealedBox) SetContents(package);
+            return package;
+        }
+        DeliveryPackage CreatePackage(string title, bool sealedBox)
+        {
+            var go = new GameObject("Hàng / " + title);
+            var stock = go.AddComponent<StockItem>();
+            var package = go.AddComponent<DeliveryPackage>();
+            package.stock = stock;
+            package.sealedBox = sealedBox;
             var box=go.AddComponent<BoxCollider>();box.center=new Vector3(0,.2f,0);box.size=new Vector3(.4f,.4f,.4f);
             if(sealedBox)
             {
-                stock.displayName="Thùng "+catalogue.products[product].title;stock.ingredient=IngredientKind.None;stock.units=1;stock.storage=FoodStorage.Dry;
-                stock.visual=Instantiate(cardboardPrefab,go.transform);Strip(stock.visual);Fit(stock.visual,.42f);
+                stock.displayName="Thùng "+title;stock.ingredient=IngredientKind.None;stock.units=1;stock.storage=FoodStorage.Dry;
+                stock.visual=Instantiate(cardboardPrefab,go.transform);Strip(stock.visual);Fit(stock.visual,.42f);ComputerStore.RepairMaterials(stock.visual);
             }
-            else SetContents(package);
             return package;
         }
         static void Strip(GameObject go)
         {
             foreach(var m in go.GetComponentsInChildren<MonoBehaviour>(true)){m.enabled=false;Destroy(m);}
-            foreach(var c in go.GetComponentsInChildren<Collider>(true))Destroy(c);
-            foreach(var r in go.GetComponentsInChildren<Rigidbody>(true))Destroy(r);
+            foreach(var c in go.GetComponentsInChildren<Collider>(true)){c.enabled=false;Destroy(c);}
+            foreach(var r in go.GetComponentsInChildren<Rigidbody>(true)){r.isKinematic=true;Destroy(r);}
         }
         public static void Fit(GameObject go,float longest)
         {
@@ -51,12 +73,26 @@ namespace FastFoodPrototype
         }
         public void SetContents(DeliveryPackage package)
         {
-            var item=package.stock;var p=catalogue.products[package.productIndex];if(item.visual){item.visual.SetActive(false);Destroy(item.visual);}
+            var item=package.stock;
+            if(item.visual){item.visual.SetActive(false);Destroy(item.visual);}
+            if (package.storeItem != null)
+            {
+                var storeItem = package.storeItem;
+                item.displayName = storeItem.title;
+                item.storage = FoodStorage.Utensil;
+                item.units = Mathf.Max(1, storeItem.count);
+                item.visual = ComputerStore.BuildUtensilStack(storeItem);
+                Strip(item.visual);
+                item.visual.transform.SetParent(item.transform, false);
+                ComputerStore.RepairMaterials(item.visual);
+                return;
+            }
+            var p=catalogue.products[package.productIndex];
             item.displayName=p.title;item.visualState=0;
             if(p.IsEquipment)
             {
                 item.ingredient=IngredientKind.None;item.storage=FoodStorage.Utensil;item.units=1;item.portionCost=0;
-                item.visual=Instantiate(p.equipment.gameObject,item.transform);Strip(item.visual);Fit(item.visual,.42f);
+                item.visual=Instantiate(p.equipment.gameObject,item.transform);Strip(item.visual);Fit(item.visual,.42f);ComputerStore.RepairMaterials(item.visual);
             }
             else
             {
@@ -64,6 +100,7 @@ namespace FastFoodPrototype
                 item.carryType=source.carryType;item.canHeat=source.canHeat;item.canFry=source.canFry;item.canCut=source.canCut;item.canWash=source.canWash;item.rawVisual=source.rawVisual;item.cookedVisual=source.cookedVisual;item.cutVisual=source.cutVisual;
                 item.visual=Instantiate(source.visual,item.transform);item.visual.transform.localPosition=Vector3.zero;item.visual.transform.localRotation=Quaternion.identity;item.visual.transform.localScale=source.visual.transform.localScale;
                 foreach(var c in item.visual.GetComponentsInChildren<Collider>())Destroy(c);
+                ComputerStore.RepairMaterials(item.visual);
             }
         }
     }

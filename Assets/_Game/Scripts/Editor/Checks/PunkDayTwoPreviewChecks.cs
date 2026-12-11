@@ -100,7 +100,12 @@ namespace FastFoodPrototype.Editor
                 Check(day.shop.Money==money&&preview.PreviewSavePath==previewPath,"Replay neither charges protection nor creates another save slot");
                 Check(Object.FindObjectsByType<PunkActor>(FindObjectsInactive.Include,FindObjectsSortMode.None).Length==1,"Replaying reuses the existing Punk instead of duplicating the NPC");
                 yield return Until(()=>city.IsDisrupting,35,"Replayed Punk arrives and can cause trouble again");
-                day.Advance(1800-day.minutes);
+                day.shop.SetOpen(false);
+                day.customers.ClearForLoad();
+                day.shop.RestoreMoney(10000 + day.fixedDailyCost + day.tasks.TotalDailyWages + day.unpaid);
+                day.minutes = 22 * 60;
+                yield return null;
+                Check(day.Sleep(),"Sleeping after closing advances the preview night");
                 Check(day.day==3&&day.saves.SavePath==previewPath&&File.ReadAllText(baseline)==baselineText,"Normal next-day autosave stays isolated during the preview");
                 Check(JsonUtility.FromJson<DaySaveData>(File.ReadAllText(previewPath)).day==3,"Next-day autosave remains functional in the test session");
                 Time.timeScale=1;

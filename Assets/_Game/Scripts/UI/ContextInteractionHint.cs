@@ -27,8 +27,20 @@ namespace FastFoodPrototype
                 ControlsMenu.BlocksGameplay || StaffTaskUI.IsModal || BuildMenuUI.IsOpenNow ||
                 interaction.computer && interaction.computer.IsVisible || interaction.placement && interaction.placement.IsPlacing) return;
             if (BicycleRide.Active && (BicycleRide.Active.IsRiding || BicycleRide.Active.IsNear)) return;
+            if (interaction.TrayPlacementHint != null)
+            {
+                CurrentHint = GameBindings.FormatHint(interaction.TrayPlacementHint.Replace("[E]", "E ·"));
+                return;
+            }
             var third = GetComponent<IUHThirdPerson>();
             if(interaction.Target is PunkActor||interaction.Target is PoliceCaseInteraction){CurrentHint=GameBindings.FormatHint(interaction.Target.Prompt);return;}
+            var stock = interaction.Target is StockSlot slot ? slot.item : interaction.Target is DroppedItem drop ? drop.stock : null;
+            var box = stock ? stock.GetComponent<DeliveryPackage>() : null;
+            if (box && box.sealedBox)
+            {
+                CurrentHint = GameBindings.FormatHint(interaction.Target.Prompt.Replace("[E]", "E ·"));
+                return;
+            }
             if (third && !string.IsNullOrEmpty(third.ContextHint)) { CurrentHint = GameBindings.FormatHint(third.ContextHint); return; }
             if(StaffTaskUI.Current&&StaffTaskUI.Current.Target)
             {

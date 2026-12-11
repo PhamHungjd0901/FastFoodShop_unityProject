@@ -268,7 +268,10 @@ namespace FastFoodPrototype
             yield return Travel(lane?lane.Approach(BurgerAction.Workbench):Prep(-2.6f),"Tới lấy burger hoàn chỉnh");if(failed)yield break;
             yield return WaitReady();if(!Act(BurgerAction.Workbench))yield break;
             yield return Travel(new Vector3(day.customers.queues[slot].x,.1f,18.65f),"Mang burger tới mâm "+(slot+1));if(failed)yield break;
-            yield return WaitReady();Act(BurgerAction.Order,slot);
+            yield return WaitReady();
+            if (OrderTrayService.Current && OrderTrayService.Current.CounterContact(slot, out var contact))
+                yield return PerformCooking(CookingTestAction.Serving, .8f, contact);
+            Act(BurgerAction.Order,slot);
         }
         IEnumerator Fetch()
         {

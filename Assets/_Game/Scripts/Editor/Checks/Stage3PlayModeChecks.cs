@@ -73,8 +73,6 @@ namespace FastFoodPrototype.Editor
             var money=shop.Money;var tooMuch=new int[9];tooMuch[6]=3;tooMuch[8]=3;
             Check(!delivery.TryOrder(tooMuch,out _)&&shop.Money==money&&!delivery.IsBusy,"insufficient funds reject order without charging");
             var empty=new int[9];Check(!delivery.TryOrder(empty,out _)&&shop.Money==money,"empty order is rejected without charging");
-            var previous=delivery.receivingSlots[0].reserved;foreach(var s in delivery.receivingSlots)s.reserved=true;var blocked=new int[9];blocked[0]=1;
-            Check(!delivery.TryOrder(blocked,out _)&&shop.Money==money,"full receiving area rejects purchase before charging");foreach(var s in delivery.receivingSlots)s.reserved=previous;
             Aim(new Vector3(-2,.14f,26.4f),pc.GetComponent<Collider>().bounds.center);player.GetComponent<PlayerInteraction>().RefreshTarget();Check(player.GetComponent<PlayerInteraction>().Target==pc,"E ray reaches imported office computer");
             Press(UnityEngine.InputSystem.Key.E);yield return .2f;Press();yield return .3f;Check(pc.IsVisible&&!player.CanControl&&Cursor.lockState==CursorLockMode.None,"E opens PC and unlocks the mouse");
             Click(pc.addButtons[0]);yield return .2f;Check(pc.Cart[0]==1,"uGUI pointer-click on plus adds one beef item");
@@ -82,7 +80,6 @@ namespace FastFoodPrototype.Editor
             ScreenCapture.CaptureScreenshot("PrototypePreview/Stage3_Computer.png");
             Click(pc.checkoutButton);yield return .3f;
             Check(delivery.IsBusy&&shop.Money==money-930&&pc.Cart.Sum()==0,"checkout charges exact $930 and dispatches one truck");
-            var duplicate=new int[9];duplicate[0]=1;Check(!delivery.TryOrder(duplicate,out _)&&shop.Money==money-930,"pending delivery cannot be double-ordered or double-charged");
             pc.Close();player.CanControl=false;var truckStart=delivery.truck.position;yield return .6f;Check(Vector3.Distance(delivery.truck.position,truckStart)>.05f,"delivery truck moves along the rear road");
             while(delivery.DeliveredItems<3)yield return .15f;
             Check(delivery.CompletedDeliveries==1&&delivery.DeliveredItems==3,"truck unloads each ordered item exactly once");

@@ -14,7 +14,7 @@ namespace FastFoodPrototype
     { public string id, product, owner, employeeId; public bool spawned, active, held, employeeHeld, processed, washed,package,sealedBox,dropped; public int packageIndex,units, visualState; public IngredientKind ingredient; public float cost; public Vector3 position; public Quaternion rotation; }
     [Serializable] public sealed class ApplianceState { public string id,item; public bool ready; public float elapsed; }
     [Serializable] public sealed class DoorState { public string id; public bool open; }
-    [Serializable] public sealed class DeliveryState { public bool busy,unloaded,boxed; public float elapsed; public int delivered,completed; public int[] manifest,equipment; public string[] food; }
+    [Serializable] public sealed class DeliveryState { public bool busy,unloaded,boxed; public float elapsed; public int delivered,completed; public int[] manifest,equipment,pending; public string[] food; }
     [Serializable] public sealed class DaySaveData
     {
         public int version=1; public string scene,report; public int day,money,revenue,purchases,equipmentPurchases,sales,missed,fixedExpenses,unpaid; public double minutes; public float ingredientCost;
@@ -35,17 +35,71 @@ namespace FastFoodPrototype
     {
         public ShopDay day; public bool loadOnStart=true; public string pathOverride;
         public bool LoadedOnStart { get; private set; }
+        public bool DaySelectionFailed { get; private set; }
         public int sceneLayoutRevision=1;
         public string[] revisedSceneLayoutIds=new string[0];
         readonly Dictionary<string,LayoutState> sceneLayout=new Dictionary<string,LayoutState>();
         public string SavePath => string.IsNullOrEmpty(pathOverride) ? Path.Combine(Application.persistentDataPath,"RestaurantStage4","slot1.json") : pathOverride;
+        bool SupportsDays => gameObject.scene.name == "Restaurant_District1";
+        static int selectedDay;
+        static bool restartSelectedDay;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetSelection() { selectedDay = 0; restartSelectedDay = false; }
+
+        public static void SelectDay(int number, bool restart)
+        {
+            selectedDay = CampaignDays.Contains(number) ? number : 0;
+            restartSelectedDay = restart;
+        }
+
+        string DayPath(int number, bool start)
+        {
+            var folder = Path.Combine(Path.GetDirectoryName(SavePath), Path.GetFileNameWithoutExtension(SavePath) + "-days");
+            return Path.Combine(folder, $"day-{number}{(start ? "-start" : "")}.json");
+        }
+
+        public bool HasDaySave(int number) =>
+            SupportsDays && CampaignDays.Contains(number) &&
+            (TryRead(DayPath(number, false), number, out _) || HasDayStart(number));
+
+        public bool HasDayStart(int number) => SupportsDays && CampaignDays.Contains(number) &&
+            TryRead(DayPath(number, true), number, out _);
+
+        public bool CanSelectDay(int number) => SupportsDays && (number == 1 || HasDaySave(number));
         static T[] All<T>() where T:UnityEngine.Object => FindObjectsByType<T>(FindObjectsInactive.Include,FindObjectsSortMode.None);
         Dictionary<string,PersistIdentity> Map() => All<PersistIdentity>().Where(p=>!string.IsNullOrEmpty(p.id)).GroupBy(p=>p.id).ToDictionary(g=>g.Key,g=>g.First());
         public void Initialize()
         {
             RememberSceneLayout();
+            if (SupportsDays && CampaignDays.Contains(selectedDay))
+            {
+                int number = selectedDay;
+                bool restart = restartSelectedDay;
+                selectedDay = 0;
+                restartSelectedDay = false;
+                LoadedOnStart = (!restart && LoadFrom(DayPath(number, false), number, reportError:false)) ||
+                    LoadFrom(DayPath(number, true), number, reportError:false);
+                if (LoadedOnStart || number == 1)
+                {
+                    LoadedOnStart = Save("Vào màn ngày " + number, startOfDay: !LoadedOnStart) || LoadedOnStart;
+                    return;
+                }
+                DaySelectionFailed = true;
+            }
             if(loadOnStart&&File.Exists(SavePath))LoadedOnStart = Load();
-            else day.lastSave="Bản lưu sẽ được tạo khi ngủ hoặc tới 06:00 hôm sau";
+            else day.lastSave=SupportsDays?"Game tự lưu sau khi đóng quán và ngủ qua đêm":"Game tự lưu lúc 06:00";
+            if (loadOnStart && CanSaveDay(day.day))
+            {
+                try
+                {
+                    if (!LoadedOnStart && !File.Exists(DayPath(day.day, true)))
+                        WriteSnapshot(DayPath(day.day, true), JsonUtility.ToJson(Capture(), true));
+                    else if (LoadedOnStart && !TryRead(DayPath(day.day, false), day.day, out _))
+                        WriteSnapshot(DayPath(day.day, false), JsonUtility.ToJson(Capture(), true));
+                }
+                catch (Exception e) { Debug.LogWarning("Không tạo được mốc lưu ngày: " + e.Message); }
+            }
         }
         void RememberSceneLayout()
         {
@@ -119,25 +173,68 @@ namespace FastFoodPrototype
             if(BicycleRide.Active){data.player=BicycleRide.Active.SavedPlayerPosition;data.playerRotation=BicycleRide.Active.transform.rotation;}
             return data;
         }
-        public bool Save(string reason)
+        bool CanSaveDay(int number)
+        {
+            var outcome = GetComponent<GameOutcome>();
+            return SupportsDays && CampaignDays.Contains(number) && outcome && outcome.NightsCleared >= number - 1 &&
+                outcome.Outcome == OutcomeState.None && !outcome.Endless;
+        }
+
+        static void WriteSnapshot(string path, string json)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            string temp = path + ".tmp";
+            File.WriteAllText(temp, json);
+            if (File.Exists(path))
+            {
+                try { File.Replace(temp, path, path + ".bak"); }
+                catch (PlatformNotSupportedException) { File.Copy(path, path + ".bak", true); File.Copy(temp, path, true); File.Delete(temp); }
+            }
+            else File.Move(temp, path);
+        }
+
+        public bool Save(string reason, bool startOfDay = false)
         {
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(SavePath));string temp=SavePath+".tmp";
-                File.WriteAllText(temp,JsonUtility.ToJson(Capture(),true));
-                if(File.Exists(SavePath)){try{File.Replace(temp,SavePath,SavePath+".bak");}catch(PlatformNotSupportedException){File.Copy(SavePath,SavePath+".bak",true);File.Copy(temp,SavePath,true);File.Delete(temp);}}
-                else File.Move(temp,SavePath);
+                string json = JsonUtility.ToJson(Capture(), true);
+                if (CanSaveDay(day.day))
+                {
+                    if (startOfDay || !File.Exists(DayPath(day.day, true)) && day.minutes <= 360)
+                        WriteSnapshot(DayPath(day.day, true), json);
+                    WriteSnapshot(DayPath(day.day, false), json);
+                }
+                WriteSnapshot(SavePath, json);
                 day.lastSave=reason+" · "+DateTime.Now.ToString("HH:mm:ss");return true;
             }
             catch(Exception e){day.lastSave="Lưu thất bại: "+e.Message;Debug.LogError(day.lastSave);return false;}
         }
-        public bool Load()
+        public bool Load() => LoadFrom(SavePath);
+
+        bool TryRead(string path, int expectedDay, out DaySaveData data)
+        {
+            data = null;
+            if(!File.Exists(path))return false;
+            try
+            {
+                data=JsonUtility.FromJson<DaySaveData>(File.ReadAllText(path));
+                if(data==null||data.version!=1||data.scene!=gameObject.scene.path||data.layout==null||data.stock==null) return false;
+                if (expectedDay > 0 && (data.day != expectedDay || (data.outcome?.state ?? 0) != 0 || (data.outcome?.endless ?? false))) return false;
+                if (SupportsDays && (data.outcome?.storyVersion ?? 0) > 0 && (data.outcome?.state ?? 0) == 0 && !(data.outcome?.endless ?? false))
+                    return GameOutcome.ReadNightsCleared(data.outcome) >= data.day - 1;
+                return expectedDay <= 1 || GameOutcome.ReadNightsCleared(data.outcome) >= expectedDay - 1;
+            }
+            catch (Exception) { return false; }
+        }
+
+        bool LoadFrom(string path, int expectedDay = 0, bool reportError = true)
         {
             RememberSceneLayout();
-            if(!File.Exists(SavePath))return false;
-            DaySaveData data;
-            try{data=JsonUtility.FromJson<DaySaveData>(File.ReadAllText(SavePath));if(data==null||data.version!=1||data.scene!=gameObject.scene.path||data.layout==null||data.stock==null)throw new Exception("Bản lưu không đúng scene hoặc phiên bản.");}
-            catch(Exception e){day.lastSave="Không tải được bản lưu: "+e.Message;Debug.LogWarning(day.lastSave);return false;}
+            if (!TryRead(path, expectedDay, out var data))
+            {
+                if (reportError && File.Exists(path)) day.lastSave = "Bản lưu này không hợp lệ hoặc chưa qua đêm để mở ngày đó.";
+                return false;
+            }
             Apply(data);day.lastSave="Đã tải ngày "+day.day+" · "+day.Clock;return true;
         }
         void Apply(DaySaveData data)
@@ -182,7 +279,14 @@ namespace FastFoodPrototype
                 }
             foreach(var item in data.stock.Where(x=>x.spawned))
             {
-                int index=Array.FindIndex(day.delivery.catalogue.products,p=>p.id==item.product);if(index<0)continue;
+                int index=Array.FindIndex(day.delivery.catalogue.products,p=>p.id==item.product);
+                if (index < 0)
+                {
+                    var storeItem = ComputerStore.FindBoxedDecor(item.product);
+                    if (item.package && storeItem != null && CargoDelivery.Current)
+                        CargoDelivery.Current.CreateStorePackage(storeItem, item.sealedBox).GetComponent<PersistIdentity>().id = item.id;
+                    continue;
+                }
                 var go=item.package?CargoDelivery.Current.Create(index,item.sealedBox).gameObject:Instantiate(day.delivery.catalogue.products[index].ingredient.gameObject);Register(go,index);go.GetComponent<PersistIdentity>().id=item.id;
             }
             map=Map();
@@ -201,7 +305,7 @@ namespace FastFoodPrototype
                 {
                     if(!owner.HasRoomFor(item))owner=All<StockSlot>().Where(s=>!s.reserved&&s.HasRoomFor(item)&&!StockArea.IsWarehouse(s))
                         .OrderByDescending(s=>s.allowedIngredients.Length>0).FirstOrDefault();
-                    if(owner)owner.Put(item);
+                    if(owner)owner.Put(item, !(day.delivery&&day.delivery.IsReceivingSlot(owner)));
                     else {item.transform.SetParent(transform,true);item.transform.SetPositionAndRotation(state.position,state.rotation);}
                 }
                 else {item.transform.SetParent(transform,true);item.transform.SetPositionAndRotation(state.position,state.rotation);if(state.dropped&&state.active){item.transform.SetParent(null,true);DroppedItem.PreparePhysics(item.gameObject);var marker=item.GetComponent<DroppedItem>();if(!marker)marker=item.gameObject.AddComponent<DroppedItem>();marker.stock=item;marker.enabled=true;}}

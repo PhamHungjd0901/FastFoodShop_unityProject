@@ -208,7 +208,7 @@ namespace FastFoodPrototype
             look=Shot==1||Shot==4?day.customers.entrance+Vector3.up*1.7f:anchor+Vector3.up*1.25f;
             chapter.text=Chapters[Shot];subtitle.text="<color=#F0C487>HÂN</color>  "+Lines[Shot];
             card.text=Shot==0?"<size=20>THÔNG BÁO KHOẢN VAY</size>\n<color=#F0C487><size=54>$100.000</size></color>\nMột quán nhỏ. Một cơ hội làm lại.":
-                Shot==5?$"<size=44>HÂN</size>\nQUÁN NHỎ, NỢ LỚN\n\n<size=20>NGÀY 1 · Mục tiêu lãi ${day.GetComponent<GameOutcome>().DailyTargetFor(1):N0}\nMỗi ngày tăng ${day.GetComponent<GameOutcome>().DailyTargetFor(2)-day.GetComponent<GameOutcome>().DailyTargetFor(1):N0} · Trả hết nợ để chiến thắng</size>":"";
+                Shot==5?$"<size=44>HÂN</size>\nQUÁN NHỎ, NỢ LỚN\n\n<size=20>NGÀY 1 · Mục tiêu lãi ${day.GetComponent<GameOutcome>().DailyTargetFor(1):N0}\nVượt qua năm ngày và trả hết khoản nợ</size>":"";
             if(Shot==3){SetCooking(CookingTestAction.SelfServing);Tone(880,.15f);}
             if(Shot==0)Tone(660,.35f);
             if(Shot==4)Tone(120,.6f);
