@@ -163,7 +163,7 @@ namespace FastFoodPrototype
             var all = BoundsOf(root); var equipment = root.AddComponent<MovableEquipment>(); equipment.displayName = it.title; equipment.localCenter = all.center; equipment.size = all.size;
             if (!root.GetComponentsInChildren<Collider>().Any(c => !c.isTrigger)) { var box = root.AddComponent<BoxCollider>(); box.center = all.center; box.size = all.size; }
             PersistIdentity.Ensure(root); var identity = root.GetComponent<PersistIdentity>(); identity.spawned = true; identity.productId = DecorPrefix + it.id;
-            root.AddComponent<DemolitionPart>().title = it.title; return root;
+            root.AddComponent<DemolitionPart>().title = it.title; PunkDamage.Purchased(root,it.id);return root;
         }
         // SceneSave gọi khi tải: dựng lại đồ trang bị đã mua theo mã "store/<id>"
         public static GameObject Rebuild(string productId)

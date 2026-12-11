@@ -154,7 +154,7 @@ namespace FastFoodPrototype
             var data=new DaySaveData{scene=gameObject.scene.path,day=day.day,minutes=day.minutes,money=day.shop.Money,revenue=day.revenue,purchases=day.purchases,equipmentPurchases=day.equipmentPurchases,sales=day.sales,missed=day.missed,fixedExpenses=day.fixedExpenses,unpaid=day.unpaid,ingredientCost=day.ingredientCost,report=day.lastReport,
                 player=carry.transform.position,playerRotation=carry.transform.rotation,burgerStep=flow.Step,burgerElapsed=flow.Elapsed,delivered=flow.DeliveredCount,trays=flow.orderBurgers.Select(g=>g.activeSelf).ToArray(),batchCost=flow.batchCost,trayCosts=flow.orderCosts,delivery=day.delivery.Capture(),cart=day.computer.Cart};
             data.layoutRevision=sceneLayoutRevision;
-            data.layout=All<PersistIdentity>().Where(p=>p.GetComponent<MovableEquipment>()||p.GetComponent<DemolitionPart>()).Select(CaptureLayout).ToArray();
+            data.layout=All<PersistIdentity>().Where(p=>p.GetComponent<MovableEquipment>()||p.GetComponent<DemolitionPart>()||p.GetComponent<PunkDamage>()).Select(CaptureLayout).ToArray();
             data.stock=All<StockItem>().Where(i=>i.GetComponent<PersistIdentity>()).Select(i=>
             {
                 var p=i.GetComponent<PersistIdentity>();var slot=slots.FirstOrDefault(s=>s.item==i);

@@ -27,6 +27,12 @@ namespace FastFoodPrototype
                 ControlsMenu.BlocksGameplay || StaffTaskUI.IsModal || BuildMenuUI.IsOpenNow ||
                 interaction.computer && interaction.computer.IsVisible || interaction.placement && interaction.placement.IsPlacing) return;
             if (BicycleRide.Active && (BicycleRide.Active.IsRiding || BicycleRide.Active.IsNear)) return;
+            var damage = GetComponent<PunkDamageControls>();
+            if (damage && damage.Target)
+            {
+                CurrentHint = damage.Target.Hint;
+                return;
+            }
             if (interaction.TrayPlacementHint != null)
             {
                 CurrentHint = GameBindings.FormatHint(interaction.TrayPlacementHint.Replace("[E]", "E ·"));

@@ -428,7 +428,7 @@ namespace FastFoodPrototype.Editor
 
             var fryer=Object.FindObjectsByType<SideDishStation>(FindObjectsSortMode.None).First(s=>s.kind==MealKind.Fries);
             Check(fryer.requireCarriedPotato&&!fryer.StartBatch(),"Fryer refuses to create fries from stock elsewhere without carrying potatoes");
-            var potatoes=day.inventory.StoredSlots.First(s=>s.item.ingredient==IngredientKind.Potato);
+            var potatoes=day.inventory.StoredSlots.First(s=>s.fridge&&s.item.ingredient==IngredientKind.Potato); // kho khô cũng có khoai: chọn đúng tủ đang kiểm tra
             potatoes.fridge.SetOpen(true);
             int potatoTotal=day.inventory.Count(IngredientKind.Potato);
             Check(flow.carry.Take(potatoes)&&flow.carry.Held.units==1&&day.inventory.Count(IngredientKind.Potato)==potatoTotal-1,"Player physically takes one potato portion from the bread/potato fridge");
@@ -454,7 +454,7 @@ namespace FastFoodPrototype.Editor
             yield return Until(()=>lane.workflow.Step==BurgerStep.FirstSide||!cook.worker.IsBusy,50,"Employee loads its carried meat into the actual oven");
             Check(lane.workflow.Step==BurgerStep.FirstSide&&Mathf.Abs(cook.transform.position.x-lane.grillSite.StandPosition.x)<1&&lane.grillSite.transform.position.x<-9,"Employee cooks at the new oven coordinates");
             Check(!lane.grillSite.GetComponentInParent<MovableEquipment>().CanMove(out _),"Cannot move the real oven while a cooking lane is using it");
-            yield return Until(()=>!cook.worker.IsBusy,120,"Employee completes the full recipe through the new grill route");
+            yield return Until(()=>!cook.worker.IsBusy,180,"Employee completes the full recipe through the new grill route"); // tuyến mới gần 120 giây, cần biên cho tránh nhau và hoạt ảnh
             Check(cook.worker.LastJobSucceeded&&lane.workflow.Step==BurgerStep.CompleteOnTable,"Complete employee burger succeeds after the kitchen move");
             var fryCustomer=new GameObject("Fries route customer").AddComponent<CustomerActor>();
             fryCustomer.enabled=false;fryCustomer.director=day.customers;fryCustomer.slot=0;fryCustomer.arrived=fryCustomer.OrderAccepted=true;

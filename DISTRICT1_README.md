@@ -80,18 +80,24 @@ Mỗi prefab có CapsuleCollider. Texture của nhân vật cyberpunk đã đư�
 
 Khách chọn ngẫu nhiên một trong sáu đơn burger/khoai/nước đang có. Chỉ khi nhận đủ món mới thanh toán đúng giá, một lần cho mỗi đơn. Khi thanh toán hoặc bỏ đi vì chờ lâu, khách tạo một đánh giá dựa trên thời gian chờ và vệ sinh trong lượt ghé quán. Điểm hài lòng tích lũy kết hợp với vệ sinh hiện tại để điều chỉnh nhịp khách tới khoảng 0,35–1,8 lần, có dao động ngẫu nhiên; không tăng khách vượt số mâm đang trống.
 
-Bấm **Quán & khách** dưới ô ngày/tiền để xem mức hài lòng, vệ sinh, lượng khách và tiến độ vụ bảo kê. Esc thả con trỏ để bấm nút. Không thêm thanh đo âm lượng.
+Bấm **Quán & khách** dưới ô ngày/tiền để xem mức hài lòng, vệ sinh, lượng khách và tiến độ vụ bảo kê. Alt hiện / ẩn con trỏ để bấm nút. Không thêm thanh đo âm lượng.
+
+Ô tô lưu thông và xe máy có thân va chạm, phanh theo tuyến đường và bấm còi khi dừng trước người đi bộ hoặc người chơi chắn làn. Khi làn trống, xe chạy tiếp. NPC đi bộ có thể tránh xe đứng trước mặt. Xe cảnh sát nhận biết người chơi theo tuyến đường, kể cả ở khúc cua. Khách và nhân viên tới gần cửa trên đường đi sẽ mở cửa, đứng chờ cánh cửa mở đủ rồi mới qua. Cửa không đóng khi có người đứng giữa lối. Menu **Fast Food Prototype → Checks → Traffic and Doors** kiểm tra bằng save riêng, báo cáo ở `Temp/TrafficDoorChecks.txt`.
 
 ## Punk và hai hướng giải quyết
 
-Trong Unity Editor hoặc Development Build, nút **TEST: Tới ngày 2** ở bên phải chuyển tới 10:00 ngày 2, tự mở quán và cho Punk đi vào. Nhấn Esc để thả con trỏ rồi bấm nút. Nút đổi thành **TEST: Lại ngày 2** để thử lại, kể cả khi đã trả bảo kê hoặc bắt Punk. Lượt thử dùng file lưu riêng trong thư mục cache; dừng Play / mở lại game để quay về save chính. Nút và mã thử không được biên dịch vào bản phát hành thường (tắt Development Build).
+Từ chối lần đầu tạo mức cảnh cáo; tiếp tục từ chối nâng lên mức nghiêm trọng. Ngay từ mức cảnh cáo (khi chưa trình báo), Punk đẩy thùng lớn có sẵn ngoài quán ra chặn lối vào; người chơi đến sát bên thùng, giữ Shift + W + chuột trái để đẩy ra. Vị trí thùng được lưu cùng tiến trình. Punk vẫn đánh, đá phá bàn và ghế; không phá cửa. Cửa hỏng hoặc bị bỏ trong bản lưu cũ được khôi phục miễn phí, máy tính không còn bán cửa thay thế. Bàn, ghế hỏng có ngoại hình lệch, sẫm màu và không dùng được. Khi nhìn đồ hỏng, X bỏ đồ và Y sửa: bàn $300, ghế $200. Hai phím vẫn theo thiết lập phím của người chơi. Đồ hỏng và đồ đã bỏ được lưu cùng SceneSave.
 
-Punk ghé ngày chơi **2, 4, 6**, rồi **9, 11, 13**… khi quán mở trong giờ 06:00–22:00. Hắn đi vào quán, cản nhịp khách mới, gây thiệt hại $25 mỗi lần và làm bẩn quán. Lần đầu phải tới gần và nhấn **E** để chọn cách xử lý.
+Ở mức nghiêm trọng, Punk luân phiên phá đồ và đi tới khách để cảnh cáo: “Muốn yên thân thì ra khỏi quán ngay!”. Lời nói hiện trên đầu Punk trước khi khách bỏ đi. Khách đang ngồi sẽ đứng dậy, trả ghế và ra cổng. Đơn chưa thanh toán bị hủy, tính một đơn bỏ lỡ và một đánh giá 0%; không tính lặp khi cùng khách bị yêu cầu rời quán lần nữa.
 
-- **Đồng ý bảo kê:** trả ngay $200; các ngày tiếp theo tự trừ $200 lúc sang ngày mới, gồm cả ngày hắn không ghé. Mỗi ngày chỉ thu một lần; trạng thái thanh toán được lưu. Thiếu tiền thì không trừ một phần, thỏa thuận dừng và Punk sẽ đòi lại trong lượt tới.
-- **Chống lại:** từ chối bảo kê, dùng nút **Gọi cảnh sát** (hoặc lệnh gọi cảnh sát hiện có), chờ cảnh sát đến rồi tới gần nhấn **E**. Cần chọn thống nhất kế hoạch bắt quả tang. Khi Punk đang đe dọa, gọi cảnh sát tới và yêu cầu hắn nhắc lại lời đòi tiền qua hội thoại. Chỉ bắt được khi đã có kế hoạch, người chơi đứng gần Punk và cảnh sát đang có mặt, đủ gần, không bị tường che. Chỉ gọi cảnh sát hoặc chỉ từ chối trả tiền không tự bắt được hắn.
+Trong Unity Editor hoặc Development Build, nút **TEST: Tới ngày 2** ở bên phải chuyển tới 10:00 ngày 2, tự mở quán và cho Punk đi vào. Nhấn Alt để hiện chuột rồi bấm nút; nhấn Alt lần nữa để khóa chuột và xoay camera. Phím hiện / ẩn chuột đổi được trong Cài đặt; Esc mở menu tạm dừng. Nút đổi thành **TEST: Lại ngày 2** để thử lại, kể cả khi đã trả bảo kê hoặc bắt Punk. Lượt thử dùng file lưu riêng trong thư mục cache; dừng Play / mở lại game để quay về save chính. Nút và mã thử không được biên dịch vào bản phát hành thường (tắt Development Build).
 
-Sau khi bắt quả tang, Punk được hộ tống ra ngoài, không quay lại trong các lượt sau và không thu phí nữa. Tiến độ kế hoạch, kết quả bắt giữ, đánh giá quán và lịch thanh toán đều nằm trong save hiện tại. Bản lưu cũ chưa có dữ liệu này dùng trạng thái mới mặc định, giữ các tiến trình còn lại.
+Punk ghé ngày chơi **2, 4, 6**, rồi **9, 11, 13**… khi quán mở trong giờ 06:00–22:00. Tới gần và nhấn **E** để mở khung chat AI. Lần đầu hắn gọi chủ quán ra nói chuyện và đòi $200/ngày. AI trả câu nói cùng `decision` (chấp nhận, thương lượng, từ chối, xúc phạm) và `mood` (bình tĩnh, gay gắt, đe dọa). Game kiểm tra hai trường này trước khi thay đổi thỏa thuận; lỗi kết nối không tự trừ tiền hoặc tăng mức gây rối.
+
+- **Đồng ý bảo kê:** thu phí đã thỏa thuận một lần mỗi ngày, gồm cả ngày hắn không ghé. Các lượt sau đòi **20% lãi hôm trước + $20 mỗi khách**, giới hạn **$1.000–$10.000**. Khi chấp nhận mức mới, chỉ thu thêm phần còn thiếu trong hôm nay. Thiếu tiền thì không trừ một phần và không ký thỏa thuận.
+- **Chống lại:** từ chối lịch sự tạo cảnh cáo; tiếp tục từ chối hoặc xúc phạm làm tình hình nghiêm trọng, có thêm hai đồng bọn đuổi khách và phá đồ. Dùng **Quán & khách → Trình báo → Gọi cảnh sát tới quán** hoặc nút **Gọi cảnh sát**; gạch chặn cổng không cản gọi điện. Đứng gần Punk khi cảnh sát tới, đủ gần và nhìn rõ lời uy hiếp hoặc hành vi phá quán để xử lý; **không cần lập kế hoạch**. Từ ngày 3 có xe tuần tra khu phố, có thể gặp sĩ quan khi xe dừng để trình báo.
+
+Sau khi bắt quả tang, Punk được hộ tống ra ngoài, không quay lại trong các lượt sau và không thu phí nữa. Lịch sử hội thoại, phí yêu cầu, trình báo, kết quả bắt giữ, đánh giá quán và lịch thanh toán đều nằm trong save hiện tại. Bản lưu cũ chưa có dữ liệu này dùng trạng thái mới mặc định, giữ các tiến trình còn lại.
 
 ## Bảng nguyên liệu và nhân viên chờ hàng
 

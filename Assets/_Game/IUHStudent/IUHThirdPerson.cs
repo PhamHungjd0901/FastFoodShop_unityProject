@@ -143,7 +143,7 @@ namespace FastFoodPrototype
                 if (!Physics.CheckCapsule(bottom, top, fullRadius * .98f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) capsule.radius = fullRadius;
             }
             var carry = GetComponent<KitchenCarry>();
-            if (!ctrl && !traversal && !ladder && !HasHandTool && (!carry || carry.HandsFree) && GameBindings.Held(GameAction.Push))
+            if (!ctrl && !ladder && !HasHandTool && (!carry || carry.HandsFree) && GameBindings.Held(GameAction.Push))
             {
                 if (Physics.Raycast(transform.position + Vector3.up * .75f, transform.forward, out var contact, capsule.radius + .5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 {

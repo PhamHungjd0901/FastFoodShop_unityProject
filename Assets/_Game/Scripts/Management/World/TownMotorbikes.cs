@@ -15,7 +15,7 @@ namespace FastFoodPrototype
         // A wheel spins about the bike's right axis through its own centre; the box bike's wheels are already centred,
         // an imported model's wheel nodes have their pivot elsewhere, so their centre is measured once at the start.
         sealed class Wheel { public Transform t; public Vector3 centre,position; public Quaternion rotation; public bool centred,front; public float spin; }
-        sealed class Rider { public Transform body; public TownVehicleBody collision; public Wheel[] wheels; public RoadPath path; public float at, speed, cruise; }
+        sealed class Rider { public Transform body; public Wheel[] wheels; public RoadPath path; public float at, speed,cruise;public VehicleSafety safety; }
         readonly List<Rider> riders = new List<Rider>();
 
         void Start()
@@ -54,14 +54,12 @@ namespace FastFoodPrototype
                 var rider = new Rider
                 {
                     // One speed per loop, so riders on the same loop never run into each other.
-                    body = active[i], path = path, cruise = Mathf.Lerp(minSpeed, maxSpeed, loop / (float)Mathf.Max(1, loops.Length - 1)),
+                    body = active[i], path = path, speed = Mathf.Lerp(minSpeed, maxSpeed, loop / (float)Mathf.Max(1, loops.Length - 1)),
                     at = path.Length * (i / loops.Length) / onLoop + Random.Range(0, 5f),
                     wheels = active[i].GetComponentsInChildren<Transform>(true).Where(t => t.name == "Bánh xe" || (t.name.StartsWith("wheel") && !t.parent.name.StartsWith("wheel"))).Select(t => MakeWheel(active[i], t)).ToArray(),
                 };
-                rider.speed = rider.cruise;
-                rider.collision = TownVehicleBody.Attach(rider.body, .65f, 1.65f);
-                rider.collision.speed = rider.speed;
-                riders.Add(rider); Place(rider);
+                TownVehicleBody.Attach(rider.body, .65f, 1.65f);
+                rider.cruise=rider.speed;rider.safety=new VehicleSafety(rider.body);riders.Add(rider); Place(rider);
             }
         }
 
@@ -86,24 +84,13 @@ namespace FastFoodPrototype
         {
             foreach (var r in riders)
             {
-                float target = r.cruise;
-                float pedestrianGap = r.collision.PedestrianClearance(Mathf.Max(7, r.speed * 1.5f + 2));
-                if (!float.IsPositiveInfinity(pedestrianGap)) target = Mathf.Min(target, Mathf.Clamp((pedestrianGap - .8f) * 1.7f, 0, r.cruise));
-                float gap = float.PositiveInfinity, aheadSpeed = 0;
-                foreach (var other in riders)
-                    if (other != r && other.path == r.path)
-                    {
-                        float distance = Mathf.Repeat(other.at - r.at, r.path.Length);
-                        if (distance < gap) { gap = distance; aheadSpeed = other.speed; }
-                    }
-                if (!float.IsPositiveInfinity(gap)) target = Mathf.Min(target, Mathf.Max(0, (gap - 3f) * 1.2f), aheadSpeed + 1f);
-                r.speed = Mathf.MoveTowards(r.speed, target, (target < r.speed ? 9f : 2.5f) * Time.deltaTime);
-                r.collision.speed = r.speed;
-                float travelled = Mathf.Min(r.speed * Time.deltaTime, pedestrianGap);
-                r.at = Mathf.Repeat(r.at + travelled, r.path.Length);
+                float gap=float.PositiveInfinity;
+                foreach(var other in riders)if(other!=r&&other.path==r.path)gap=Mathf.Min(gap,Mathf.Repeat(other.at-r.at,r.path.Length));
+                float target=Mathf.Min(r.cruise,Mathf.Max(0,(gap-4)*1.2f));
+                r.safety.Step(r.path,ref r.at,ref r.speed,target,true,Mathf.Max(0,gap-3));
                 Place(r);
                 // Wheel radius ~0.28 m: spin to match the ground speed.
-                float degrees = travelled / .28f * Mathf.Rad2Deg;
+                float degrees = r.speed / .28f * Mathf.Rad2Deg * Time.deltaTime;
                 r.path.Sample((r.at+2)%r.path.Length,out var ahead,out var aheadHeading);
                 float steer=Mathf.Clamp(Vector3.SignedAngle(r.body.forward,aheadHeading,Vector3.up)*.65f,-30,30);
                 if(r.wheels.Any(w=>w.front))MaximumWheelSteering=Mathf.Max(MaximumWheelSteering,Mathf.Abs(steer));

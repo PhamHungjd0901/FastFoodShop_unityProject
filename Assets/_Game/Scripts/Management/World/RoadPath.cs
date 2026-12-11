@@ -55,15 +55,102 @@ namespace FastFoodPrototype
         // Drives the whole path at speed, easing off over the last few metres.
         public static IEnumerator Drive(Transform car, RoadPath path, float speed, float turnRate = 150)
         {
-            float at = 0;
+            float at = 0,actualSpeed=0;var safety=new VehicleSafety(car);
             while (at < path.Length)
             {
                 float ease = Mathf.Clamp((path.Length - at) / 4f, .25f, 1);
-                at = Mathf.Min(path.Length, at + speed * ease * Time.deltaTime);
+                safety.Step(path,ref at,ref actualSpeed,speed*ease);
                 path.Sample(at, out var position, out var heading);
                 car.position = position; car.rotation = Quaternion.RotateTowards(car.rotation, Quaternion.LookRotation(heading), turnRate * Time.deltaTime);
                 yield return null;
             }
+        }
+    }
+    // Phanh theo khoảng cách dọc tuyến đường và giữ xe đứng yên tới khi làn trống.
+    public sealed class VehicleSafety
+    {
+        readonly Transform car;readonly Bounds footprint;bool honked;float hornUntil;
+        readonly List<Bounds> people = new List<Bounds>();
+        readonly bool yieldsToPedestrians;
+        public VehicleSafety(Transform vehicle)
+        {
+            car = vehicle;
+            var townBody = car.GetComponent<TownVehicleBody>();
+            if (townBody)
+            {
+                var collider = townBody.Collider;
+                var scale = car.lossyScale;
+                footprint = new Bounds(Vector3.Scale(collider.center, scale),
+                    Vector3.Scale(collider.size, new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z))));
+                yieldsToPedestrians = true;
+                return;
+            }
+            bool found=false;var bounds=new Bounds();
+            foreach(var renderer in car.GetComponentsInChildren<Renderer>(true))
+            {
+                if(!(renderer is MeshRenderer)&&!(renderer is SkinnedMeshRenderer)||renderer.GetComponent<TMPro.TMP_Text>())continue;
+                var local=renderer.localBounds;
+                for(int i=0;i<8;i++)
+                {
+                    var corner=local.center+Vector3.Scale(local.extents,new Vector3((i&1)==0?-1:1,(i&2)==0?-1:1,(i&4)==0?-1:1));
+                    var point=car.InverseTransformPoint(renderer.transform.TransformPoint(corner));if(!found){bounds=new Bounds(point,Vector3.zero);found=true;}else bounds.Encapsulate(point);
+                }
+            }
+            footprint=found?bounds:new Bounds(Vector3.up*.8f,new Vector3(2,1.6f,4));
+            if(!car.GetComponent<BoxCollider>()){var collider=car.gameObject.AddComponent<BoxCollider>();collider.center=footprint.center;collider.size=footprint.size;}
+        }
+        public float Clearance(RoadPath path,float at,float horizon,bool loop=false)
+        {
+            people.Clear();
+            var day = ShopDay.Current;
+            var player = day && day.burger ? day.burger.carry : null;
+            if (player)
+            {
+                var controller = player.GetComponent<CharacterController>();
+                people.Add(controller && controller.enabled ? controller.bounds :
+                    new Bounds(player.transform.position + Vector3.up * .9f, new Vector3(.6f, 1.8f, .6f)));
+            }
+            if (yieldsToPedestrians)
+            {
+                float range = horizon + footprint.center.magnitude + footprint.extents.magnitude + 2;
+                foreach (var npc in NpcTalkable.All)
+                {
+                    if (!npc || (npc.transform.position - car.position).sqrMagnitude > range * range ||
+                        !npc.GetComponentInParent<TownPedestrians>()) continue;
+                    people.Add(new Bounds(npc.transform.position + Vector3.up * .9f, new Vector3(.56f, 1.75f, .56f)));
+                }
+            }
+            if (people.Count == 0) return float.PositiveInfinity;
+            float limit=loop?horizon:Mathf.Min(horizon,path.Length-at);
+            for(float travel=0;travel<=limit+.001f;travel+=.25f)
+            {
+                path.Sample(loop?Mathf.Repeat(at+travel,path.Length):at+travel,out var point,out var forward);
+                var right = Vector3.Cross(Vector3.up, forward);
+                foreach (var body in people)
+                {
+                    if (body.max.y < point.y + footprint.min.y || body.min.y > point.y + footprint.max.y + .1f) continue;
+                    var delta = body.center - point;
+                    float radius = Mathf.Max(body.extents.x, body.extents.z);
+                    float x = Vector3.Dot(delta, right), z = Vector3.Dot(delta, forward);
+                    if (Mathf.Abs(x - footprint.center.x) < footprint.extents.x + radius + .25f &&
+                        z >= footprint.min.z - radius && z <= footprint.max.z + radius + 1)
+                        return Mathf.Max(0, travel - .25f);
+                }
+            }
+            return float.PositiveInfinity;
+        }
+        public void Step(RoadPath path,ref float at,ref float speed,float target,bool loop=false,float trafficClearance=float.PositiveInfinity)
+        {
+            float clearance=Clearance(path,at,Mathf.Max(16,speed*speed/20+6),loop);
+            bool blocked=!float.IsPositiveInfinity(clearance);
+            clearance=Mathf.Min(clearance,trafficClearance);
+            target=Mathf.Min(target,Mathf.Sqrt(20*clearance));if(Time.time<hornUntil)target=0;
+            float before=speed;speed=Mathf.MoveTowards(speed,target,(target<speed?10:3)*Time.deltaTime);
+            float requested=speed*Time.deltaTime;float movement=Mathf.Min(requested,clearance);if(clearance<requested||clearance<.001f)speed=0;
+            at=loop?Mathf.Repeat(at+movement,path.Length):Mathf.Min(path.Length,at+movement);
+            if(blocked&&before>.5f&&speed<=.5f&&!honked)
+            {honked=true;float duration=RestaurantAudio.Current?RestaurantAudio.Current.PlayCarHornBurst(car.position):0;hornUntil=Time.time+Mathf.Max(1.2f,duration);}
+            if(!blocked&&Time.time>hornUntil+.5f)honked=false;
         }
     }
 }

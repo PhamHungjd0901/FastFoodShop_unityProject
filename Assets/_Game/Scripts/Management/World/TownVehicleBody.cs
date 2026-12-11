@@ -7,10 +7,10 @@ namespace FastFoodPrototype
     public sealed class TownVehicleBody : MonoBehaviour
     {
         public static readonly List<TownVehicleBody> Active = new List<TownVehicleBody>();
-        public float speed;
         public float halfWidth, halfLength;
         BoxCollider body;
         Vector3 centerOffset;
+        internal BoxCollider Collider => body;
 
         void OnEnable() { if (!Active.Contains(this)) Active.Add(this); }
         void OnDisable() => Active.Remove(this);
@@ -58,28 +58,7 @@ namespace FastFoodPrototype
             return Mathf.Abs(local.x) <= halfWidth + padding && Mathf.Abs(local.z) <= halfLength + padding && Mathf.Abs(local.y) < 2.5f;
         }
 
-        // Clearance from the front bumper to the nearest person who is actually in this lane.
-        public float PedestrianClearance(float lookAhead)
-        {
-            float nearest = ClearanceTo(NpcTalkable.Player, lookAhead);
-            foreach (var person in NpcTalkable.All)
-            {
-                if (!person || !person.GetComponentInParent<TownPedestrians>()) continue;
-                nearest = Mathf.Min(nearest, ClearanceTo(person.transform, lookAhead));
-            }
-            return nearest;
-        }
-
         Vector3 RelativeToBody(Vector3 position) =>
             Quaternion.Inverse(transform.rotation) * (position - transform.position) - centerOffset;
-
-        float ClearanceTo(Transform person, float lookAhead)
-        {
-            if (!person) return float.PositiveInfinity;
-            Vector3 local = RelativeToBody(person.position);
-            if (Mathf.Abs(local.x) > halfWidth + .55f || Mathf.Abs(local.y) > 2.5f ||
-                local.z < -halfLength - .4f || local.z > halfLength + lookAhead) return float.PositiveInfinity;
-            return Mathf.Max(0, local.z - halfLength - .35f);
-        }
     }
 }

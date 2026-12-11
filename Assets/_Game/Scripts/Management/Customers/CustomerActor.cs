@@ -27,15 +27,18 @@ namespace FastFoodPrototype
         public CustomerSeat Seat { get; private set; }
         public ServingTray DiningTray { get; internal set; }
         public bool TimerRunning { get; private set; }
+        public bool Frightened {get;private set;}
         public float ServiceRating=>CustomerReputation.RatingForWait(waited,InitialPatience);
         public string ReviewText { get; private set; }
         Coroutine routine;
         bool reached, mealReady, saleRecorded;
         bool reviewed;float waited,cleanlinessSum,cleanlinessTime;
         Vector3 seatApproach;
+        InteractiveDoor[] doors;
 
         public void Begin()
         {
+            doors=FindObjectsByType<InteractiveDoor>(FindObjectsSortMode.None);
             InitialPatience = patience;
             Phase = CustomerPhase.Entering;
             routine = StartCoroutine(Visit());
@@ -206,10 +209,14 @@ namespace FastFoodPrototype
             agent.isStopped = false;
             animationDriver.Walk();
             if (!agent.SetDestination(target)) yield break;
-            float elapsed = 0;
+            float elapsed = 0;bool doorWaiting=false;
             while (elapsed < 45)
             {
                 if (!agent || !agent.enabled || !agent.isOnNavMesh) yield break;
+                bool wait=InteractiveDoor.WaitForPassage(agent,doors);
+                if(wait){agent.isStopped=true;agent.velocity=Vector3.zero;animationDriver.Play(animationDriver.motions.idle);}
+                else if(doorWaiting){agent.isStopped=false;animationDriver.Walk();}
+                doorWaiting=wait;
                 elapsed += Time.deltaTime;
                 if (!agent.pathPending)
                 {
@@ -288,6 +295,15 @@ namespace FastFoodPrototype
             yield return Exit();
         }
 
+        public void ScaredAway(string text)
+        {
+            if(Frightened||Phase==CustomerPhase.Leaving)return;
+            Frightened=true;leaving=true;TimerRunning=false;
+            if(!saleRecorded){director.day.missed++;Review(false);if(ticket&&RestaurantTasks.Current)RestaurantTasks.Current.CancelTicket(ticket);}
+            orderReceiver=null;if(routine!=null)StopCoroutine(routine);
+            if(bubble)bubble.Set(CustomerSpeechBubble.Mood.Angry,text,0,1,false);
+            Notify("Khách rời quán vì bị Punk đe dọa · uy tín giảm.");routine=StartCoroutine(LeaveNormally());
+        }
         public void Leave(string text)
         {
             if (leaving) return;
@@ -303,7 +319,6 @@ namespace FastFoodPrototype
             Phase = CustomerPhase.Leaving;
             // Chỉ ra bằng cổng chính: areaMask của khách bỏ khu nhân viên, nên đường về luôn qua phòng ăn ra cửa trước
             if (agent) agent.areaMask = CustomerDirector.CustomerAreaMask;
-            foreach (var door in FindObjectsByType<InteractiveDoor>(FindObjectsSortMode.None)) if (door.transform.position.z < 5) door.SetOpen(true);
             yield return Navigate(director.entrance);
             if (director && slot >= 0 && slot < director.actors.Length && director.actors[slot] == this) director.actors[slot] = null;
             Destroy(gameObject);

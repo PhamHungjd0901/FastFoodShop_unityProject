@@ -177,7 +177,7 @@ namespace FastFoodPrototype
             var box=Rect("Window",dim,new Vector2(.06f,.055f),new Vector2(.94f,.945f),Vector2.zero,Vector2.zero);box.gameObject.AddComponent<Image>().color=new Color(.055f,.075f,.105f,.99f);
             var title=Rect("Title",box,new Vector2(0,1),Vector2.one,new Vector2(18,-55),new Vector2(-80,-10));Text("Title text",title,"ĐIỀU KHIỂN · ENTER ĐỂ ĐÓNG",25);
             var close=Rect("Close",box,Vector2.one,Vector2.one,new Vector2(-62,-53),new Vector2(-16,-13));Button("X",close,"X",Close);
-            var note=Rect("Note",box,new Vector2(0,1),Vector2.one,new Vector2(18,-102),new Vector2(-18,-57));Text("Instructions",note,"Chọn phím hiện tại → nhấn phím mới → LƯU. Chưa lưu sẽ được bỏ khi đóng.\nDi chuột: xoay góc nhìn · Cuộn chuột: gần / xa · Enter luôn mở / đóng bảng.",16);
+            var note=Rect("Note",box,new Vector2(0,1),Vector2.one,new Vector2(18,-102),new Vector2(-18,-57));Text("Instructions",note,"Chọn phím hiện tại → nhấn phím mới → LƯU. Chưa lưu sẽ được bỏ khi đóng.\n"+GameBindings.Label(GameAction.ToggleCursor)+": hiện / ẩn chuột · Cuộn chuột: gần / xa · Enter mở / đóng bảng.",16);
             var headings=Rect("Columns",box,new Vector2(0,1),Vector2.one,new Vector2(18,-135),new Vector2(-30,-107));
             var h1=Rect("Action column",headings,Vector2.zero,new Vector2(.53f,1),Vector2.zero,Vector2.zero);Text("Action",h1,"CHỨC NĂNG",15);
             var h2=Rect("Default column",headings,new Vector2(.53f,0),new Vector2(.76f,1),Vector2.zero,Vector2.zero);Text("Default",h2,"MẶC ĐỊNH",15);

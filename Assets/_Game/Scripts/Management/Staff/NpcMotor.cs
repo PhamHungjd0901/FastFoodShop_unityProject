@@ -28,7 +28,7 @@ namespace FastFoodPrototype
         public IEnumerator WalkTo(Vector3 target,bool precise=false)
         {
             Arrived=false;BlockedReason=null;Halt();
-            if(ShopDay.Current&&ShopDay.Current.customers&&!ShopDay.Current.customers.EnsureNavigation()){BlockedReason="Chưa tạo được đường đi trong quán.";yield break;}
+            if(ShopDay.Current&&ShopDay.Current.customers&&!ShopDay.Current.customers.EnsureNavigation()&&!(CityLifeController.Current&&CityLifeController.Current.blockade&&CityLifeController.Current.blockade.IsBlocking)){BlockedReason="Chưa tạo được đường đi trong quán.";yield break;}
             if((!agent.enabled||!agent.isOnNavMesh)&&!Place(transform.position)){BlockedReason="Nhân viên đang ngoài vùng đi được.";yield break;}
             if(!NavMesh.SamplePosition(target,out var hit,1.1f,NavMesh.AllAreas)){BlockedReason="Chỗ đứng trước trạm bị chắn; chừa lối rồi nhân viên sẽ thử lại.";yield break;}
             var path=new NavMeshPath();if(!agent.CalculatePath(hit.position,path)||path.status!=NavMeshPathStatus.PathComplete){BlockedReason="Không có đường tới trạm; chừa lối rồi nhân viên sẽ thử lại.";yield break;}
@@ -42,14 +42,9 @@ namespace FastFoodPrototype
             agent.autoRepath=true;agent.SetPath(path);yield return null;float elapsed=0,travel=0,stuck=0;var progress=transform.position;
             while(agent.enabled&&agent.isOnNavMesh)
             {
-                bool wait=paused;
-                foreach(var door in doors)
-                {
-                    if(!door||!door.gameObject.activeInHierarchy)continue;
-                    Vector3 delta=door.transform.position-transform.position;delta.y=0;
-                    if(delta.sqrMagnitude<2.6f){door.SetOpen(true);if(!door.IsFullyOpen)wait=true;}
-                }
+                bool wait=paused||InteractiveDoor.WaitForPassage(agent,doors);
                 agent.isStopped=wait;
+                if(wait)agent.velocity=Vector3.zero;
                 if(!paused){elapsed+=Time.deltaTime;travel+=Time.deltaTime;}
                 if(elapsed>pathTimeout||travel>travelBudget){BlockedReason="Lối đi hoặc cửa bị chắn quá lâu; đã dừng để thử lại, giữ món đang làm.";break;}
                 if(!wait)

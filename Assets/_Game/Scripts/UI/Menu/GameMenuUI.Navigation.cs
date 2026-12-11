@@ -86,7 +86,7 @@ namespace FastFoodPrototype
                 else if (page == Page.StageDetail) StageList();
                 else if (page == Page.Stages) BackFromStages();
             }
-            else if (Cursor.lockState == CursorLockMode.Locked) Pause();
+            else Pause();
         }
 
         void LateUpdate()

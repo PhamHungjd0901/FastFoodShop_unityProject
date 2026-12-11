@@ -5,8 +5,10 @@ namespace FastFoodPrototype
     public sealed class IUHPushable : MonoBehaviour
     {
         public float pushSpeed = 1;
+        public Transform reservedBy;
         public bool TryPush(Vector3 direction, float deltaTime, Transform actor)
         {
+            if(reservedBy&&reservedBy!=actor)return false;
             direction.y = 0; direction.Normalize();
             float distance = pushSpeed * deltaTime;
             var box = GetComponent<BoxCollider>();
