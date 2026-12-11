@@ -14,6 +14,44 @@ namespace FastFoodPrototype
         readonly List<ServingTray> trays = new List<ServingTray>();
         public static OrderTrayService Current { get; private set; }
         public int DirtyCount => trays.Count(t => t && t.IsOnTable && t.Dirty);
+        StockSlot cleanShelf;
+        public KitchenAppliance WashStation => FindObjectsByType<KitchenAppliance>(FindObjectsSortMode.None)
+            .Where(a => a.process == KitchenProcess.Wash && a.workPoint)
+            .OrderBy(a => Vector3.Distance(a.transform.position, meals.day.burger.transform.position)).FirstOrDefault();
+
+        StockSlot CleanShelf()
+        {
+            if (cleanShelf) return cleanShelf;
+            var wash = WashStation;
+            if (!wash) return null;
+            cleanShelf = FindObjectsByType<StockSlot>(FindObjectsSortMode.None)
+                .Where(s => s.storage == SlotStorage.Utensils && !s.item && !s.reserved && !StockArea.IsWarehouse(s))
+                .OrderBy(s => Vector3.Distance(s.transform.position, wash.workPoint.position)).FirstOrDefault();
+            return cleanShelf;
+        }
+
+        public bool CanWashTray(ServingTray tray, KitchenAppliance wash) =>
+            tray && tray.Dirty && wash && wash == WashStation && CleanShelf();
+
+        public bool TryWashTray(ServingTray tray, KitchenAppliance wash)
+        {
+            if (!CanWashTray(tray, wash)) return false;
+            var shelf = CleanShelf();
+            if (meals.day.burger.carry.HeldTray == tray) meals.day.burger.carry.HeldTray = null;
+            tray.Wash();
+            StackClean(tray, shelf);
+            return true;
+        }
+
+        void StackClean(ServingTray tray, StockSlot shelf)
+        {
+            cleanShelf = shelf;
+            shelf.reserved = true;
+            int count = trays.Count(t => t && t != tray && t.CleanStored && t.surface == shelf.transform);
+            var anchor = shelf.anchor ? shelf.anchor : shelf.transform;
+            tray.CleanStored = true;
+            tray.SetDown(shelf.transform, anchor.position + Vector3.up * (.025f * count), anchor.rotation);
+        }
 
         internal void Bind(MealService service)
         {
@@ -112,6 +150,17 @@ namespace FastFoodPrototype
                 counter[tray.counterSlot] = null;
             }
             carry.HeldTray = tray;
+            var shelf = tray.surface ? tray.surface.GetComponent<StockSlot>() : null;
+            tray.CleanStored = false;
+            if (shelf)
+            {
+                var remaining = trays.Where(t => t && t != tray && t.CleanStored && t.surface == shelf.transform)
+                    .OrderBy(t => t.transform.position.y).ToArray();
+                shelf.reserved = remaining.Length > 0;
+                var anchor = shelf.anchor ? shelf.anchor : shelf.transform;
+                for (int i = 0; i < remaining.Length; i++)
+                    remaining[i].transform.SetPositionAndRotation(anchor.position + Vector3.up * (.025f * i), anchor.rotation);
+            }
             tray.Carry(carry.transform);
             return true;
         }
@@ -203,6 +252,11 @@ namespace FastFoodPrototype
                 start.y = .15f;
                 if (!NavMesh.SamplePosition(start, out var hit, .6f, agent.areaMask) ||
                     !agent.CalculatePath(hit.position, path) || path.status != NavMeshPathStatus.PathComplete) continue;
+                var eye = hit.position + Vector3.up * 1.5f;
+                var sight = contact - eye;
+                if (Physics.Raycast(eye, sight.normalized, out var obstacle, sight.magnitude,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) &&
+                    obstacle.distance < sight.magnitude - .45f) continue;
                 float distance = (hit.position - agent.transform.position).sqrMagnitude;
                 if (distance >= best) continue;
                 approach = hit.position;
@@ -216,7 +270,7 @@ namespace FastFoodPrototype
             var playerTray = meals.day.burger.carry.HeldTray;
             return trays.Where(t => t && t.counterSlot < 0 && (t.IsOnTable || t == playerTray)).Select(t => new ServingTraySave
             {
-                dirty = t.Dirty || t.diner, held = t == playerTray, plate = t.HasPlate,
+                dirty = t.Dirty || t.diner, held = t == playerTray, plate = t.HasPlate, cleanStored = t.CleanStored,
                 position = t.transform.position, rotation = t.transform.rotation
             }).ToArray();
         }
@@ -227,6 +281,8 @@ namespace FastFoodPrototype
         {
             var carry = meals.day.burger.carry;
             carry.HeldTray = null;
+            if (cleanShelf) cleanShelf.reserved = false;
+            cleanShelf = null;
             foreach (var tray in trays.Where(t => t && t.counterSlot < 0).ToArray())
             {
                 tray.gameObject.SetActive(false);
@@ -248,6 +304,11 @@ namespace FastFoodPrototype
                 var tray = Create(item.position, item.rotation);
                 if (item.plate) tray.AddDiningPlate(null);
                 if (item.dirty) tray.FinishDining();
+                if (item.cleanStored && CleanShelf())
+                {
+                    StackClean(tray, CleanShelf());
+                    continue;
+                }
                 if (item.held && !carry.HeldTray)
                 {
                     carry.HeldTray = tray;

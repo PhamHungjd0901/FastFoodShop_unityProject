@@ -150,16 +150,18 @@ namespace FastFoodPrototype
                 trayRotation = tray.transform.rotation;
                 yield return worker.PerformCooking(CookingTestAction.SelfServing, .7f, trayPosition);
                 tray.Carry(transform);
-                var wash = FindObjectsByType<KitchenAppliance>(FindObjectsSortMode.None)
-                    .Where(a => a.process == KitchenProcess.Wash && a.workPoint)
-                    .OrderBy(a => (a.transform.position - transform.position).sqrMagnitude).FirstOrDefault();
-                bool reachesSink = wash && OrderTrayService.TryApproach(wash.workPoint.position, agent, out _);
-                Vector3 drop = new Vector3(tasks.day.customers.queues[0].x, .15f, 18.65f);
-                if (reachesSink) OrderTrayService.TryApproach(wash.workPoint.position, agent, out drop);
+                var service = OrderTrayService.Current;
+                var wash = service ? service.WashStation : null;
+                if (!service || !service.CanWashTray(tray, wash) ||
+                    !OrderTrayService.TryApproach(wash.workPoint.position, agent, out var drop))
+                {
+                    activity = "Chưa có lối tới bồn rửa hoặc kệ dụng cụ chưa có chỗ";
+                    retry = Time.time + 4;
+                    yield break;
+                }
                 yield return Walk(drop, "Mang mâm về khu rửa");
                 if (!arrived) yield break;
-                if (reachesSink) yield return worker.PerformCooking(CookingTestAction.WashingLoop, 1.2f, wash.workPoint.position);
-                if (OrderTrayService.Current) OrderTrayService.Current.ClearWashedTray(tray);
+                if (!service.TryWashTray(tray, wash)) yield break;
                 clearingTray = null;
                 activity = "Đã dọn mâm trên bàn";
             }

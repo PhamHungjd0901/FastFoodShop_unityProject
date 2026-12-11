@@ -6,7 +6,7 @@ namespace FastFoodPrototype
     [Serializable]
     public sealed class ServingTraySave
     {
-        public bool dirty, held, plate;
+        public bool dirty, held, plate, cleanStored;
         public Vector3 position;
         public Quaternion rotation;
     }
@@ -23,6 +23,7 @@ namespace FastFoodPrototype
         Transform diningPlate, platedFood;
         Vector3 plateLocalPosition;
         public bool Dirty { get; private set; }
+        public bool CleanStored { get; internal set; }
         internal bool HasPlate => diningPlate;
         public bool IsOnTable => !carrier && counterSlot < 0;
         BoxCollider body;
@@ -89,6 +90,17 @@ namespace FastFoodPrototype
             if (food) Destroy(food.gameObject);
             diner = null;
             Dirty = true;
+        }
+
+        internal void Wash()
+        {
+            var food = transform.Find("Món đã giao");
+            if (food) Destroy(food.gameObject);
+            if (platedFood) Destroy(platedFood.gameObject);
+            platedFood = null;
+            diner = null;
+            cleaner = null;
+            Dirty = false;
         }
 
         internal void AddDiningPlate(Transform food)

@@ -517,17 +517,17 @@ namespace FastFoodPrototype
             AlignToolWrist(false,palmDown);
             tool.SetPositionAndRotation(GripPoint(false),rotation);
         }
-        public void HoldGripAtContact(bool left,Vector3 target)
+        public void HoldGripAtContact(bool left,Vector3 target,bool palmDown=false)
         {
             var hand=Hand(left);
             for(int i=0;i<8;i++)
             {
-                AlignToolWrist(left);
+                AlignToolWrist(left,palmDown);
                 SolveLimb(Bone(left?HumanBodyBones.LeftUpperArm:HumanBodyBones.RightUpperArm),
                     Bone(left?HumanBodyBones.LeftLowerArm:HumanBodyBones.RightLowerArm),hand,
                     hand.position+target-GripPoint(left),-actor.transform.up+actor.transform.right*(left?-.35f:.35f),true);
             }
-            AlignToolWrist(left);
+            AlignToolWrist(left,palmDown);
         }
         public void HoldCarriedCup(Transform carriedCup,Vector3 gripTarget,Quaternion upright)
         {

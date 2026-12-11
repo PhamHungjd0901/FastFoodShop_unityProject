@@ -14,6 +14,7 @@ namespace FastFoodPrototype
         RaycastHit trayHit;
         Transform trayTable;
         bool trayFits, counterFits;
+        KitchenAppliance trayWash;
         void Awake()
         {
             if(!GetComponent<ContextInteractionHint>())gameObject.AddComponent<ContextInteractionHint>();
@@ -34,14 +35,28 @@ namespace FastFoodPrototype
             if (carry && carry.HeldTray)
             {
                 trayFits = counterFits = false;
+                trayWash = null;
                 if (Physics.Raycast(ray, out trayHit, interactionDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 {
                     trayTable = ServingSurface.TableOf(trayHit.collider.transform);
+                    trayWash = trayHit.collider.GetComponentInParent<KitchenAppliance>();
                     counterFits = OrderTrayService.Current && OrderTrayService.Current.CanSetBackAtCounter(carry.HeldTray, trayHit);
                     trayFits = trayTable && trayHit.normal.y > .75f &&
                         ServingSurface.HasSpace(trayTable, trayHit.point + Vector3.up * .005f, TrayRotation, ServingTray.HalfSize);
                 }
-                TrayPlacementHint = trayFits || counterFits ? "[E] Đặt mâm xuống" : "Nhắm vào chỗ còn trống trên mặt bàn";
+                var vegetableSink = OrderTrayService.Current ? OrderTrayService.Current.WashStation : null;
+                if (!trayWash && vegetableSink)
+                {
+                    var contact = vegetableSink.workPoint.position;
+                    float along = Vector3.Dot(contact - ray.origin, ray.direction);
+                    if (along > 0 && along <= interactionDistance && Vector3.Distance(ray.GetPoint(along), contact) < .4f &&
+                        (!trayHit.collider || trayHit.distance >= along - .4f))
+                        trayWash = vegetableSink;
+                }
+                if (trayWash && trayWash.process == KitchenProcess.Wash && carry.HeldTray.Dirty)
+                    TrayPlacementHint = OrderTrayService.Current.CanWashTray(carry.HeldTray, trayWash)
+                        ? "[E] Đặt mâm vào bồn · Sạch ngay và xếp lên kệ" : "Kệ dụng cụ chưa có chỗ trống";
+                else TrayPlacementHint = trayFits || counterFits ? "[E] Đặt mâm xuống" : "Nhắm vào chỗ còn trống trên mặt bàn";
                 return;
             }
             if (Physics.Raycast(ray, out var hit, interactionDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
@@ -76,6 +91,13 @@ namespace FastFoodPrototype
             var carry = GetComponent<KitchenCarry>();
             var tray = carry.HeldTray;
             if (!tray) return;
+            if (trayWash && trayWash.process == KitchenProcess.Wash && tray.Dirty)
+            {
+                if (OrderTrayService.Current.TryWashTray(tray, trayWash))
+                    carry.Tell("Mâm đã sạch và được xếp lên kệ dụng cụ.");
+                else carry.Tell("Cần chỗ trống trên kệ dụng cụ.");
+                return;
+            }
             if (counterFits && OrderTrayService.Current.TrySetBackAtCounter(tray, trayHit))
             {
                 carry.HeldTray = null;

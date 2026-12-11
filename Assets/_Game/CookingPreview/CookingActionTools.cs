@@ -60,16 +60,14 @@ namespace FastFoodPrototype
                 Show(knife);
                 if(playerCutting)
                 {
-                    contact.HoldGripAtContact(true,point-Root.right*.065f+Root.up*.045f);
+                    contact.HoldGripAtContact(true,point-Root.right*.065f+Root.up*.045f,true);
                     float lift=.025f+(1-Mathf.Cos(contact.ActionTime*Mathf.PI*3))*.025f;
-                    contact.HoldToolAtContact(knife,frame,new Vector3(0,-.025f,.07f),point+Root.right*.02f+Root.up*lift);
+                    contact.HoldToolAtContact(knife,frame,new Vector3(0,-.025f,.07f),point+Root.right*.02f+Root.up*lift,true);
                     return;
                 }
-                contact.ReachGrip(true,point-Root.right*.085f+Root.up*.04f);
-                Hold(knife,false,frame,Vector3.zero);
+                contact.HoldGripAtContact(true,point-Root.right*.085f+Root.up*.04f,true);
                 float chopLift=Mathf.Clamp(.035f+motion.y*1.6f,.005f,.12f);
-                TipReach(knife,new Vector3(0,-.025f,.07f),point+Root.right*.02f+Root.up*(.02f+chopLift));
-                Hold(knife,false,frame,Vector3.zero);
+                contact.HoldToolAtContact(knife,frame,new Vector3(0,-.025f,.07f),point+Root.right*.02f+Root.up*(.02f+chopLift),true);
             }
             else if(washing)
             {
