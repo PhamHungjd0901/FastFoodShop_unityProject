@@ -42,16 +42,16 @@ namespace FastFoodPrototype
                 UnlockCursor();
                 return;
             }
-            bool cursorLocked = Cursor.lockState == CursorLockMode.Locked;
+            bool cursorLocked = MobileControls.Current || Cursor.lockState == CursorLockMode.Locked;
             if (!cursorLocked && GameBindings.Pressed(GameAction.Primary))
             {
                 LockCursor();
                 cursorLocked = true;
             }
             if (cursorLocked && ignoreLookFrames > 0) ignoreLookFrames--;
-            else if (cursorLocked && mouse != null)
+            else if (cursorLocked && (mouse != null || MobileControls.Current))
             {
-                Vector2 delta = mouse.delta.ReadValue() * mouseSensitivity;
+                Vector2 delta = (MobileControls.Current ? MobileControls.Current.Look : mouse.delta.ReadValue()) * mouseSensitivity;
                 transform.Rotate(Vector3.up, delta.x);
                 pitch = Mathf.Clamp(pitch - delta.y, -80f, 80f);
                 cameraTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f);

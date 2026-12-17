@@ -217,9 +217,9 @@ namespace FastFoodPrototype
         static bool Extra(GameAction a) => a <= GameAction.Narrow || a == GameAction.Primary || a == GameAction.Secondary;
         public static void Consume(GameAction a) { EnsureLoaded(); consumed = active[a]; consumedFrame = Time.frameCount; }
         static bool Consumed(GameAction a) => consumedFrame == Time.frameCount && active[a].Same(consumed);
-        public static bool Held(GameAction a) { EnsureLoaded(); return !ControlsMenu.BlocksGameplay && !Consumed(a) && active[a].Held(Extra(a)); }
-        public static bool Pressed(GameAction a) { EnsureLoaded(); return !ControlsMenu.BlocksGameplay && !Consumed(a) && active[a].Pressed(Extra(a)); }
-        public static bool Released(GameAction a) { EnsureLoaded(); return !ControlsMenu.BlocksGameplay && active[a].Released(); }
+        public static bool Held(GameAction a) { EnsureLoaded(); return !ControlsMenu.BlocksGameplay && !Consumed(a) && (MobileControls.Current && MobileControls.Current.Held(a) || active[a].Held(Extra(a))); }
+        public static bool Pressed(GameAction a) { EnsureLoaded(); return !ControlsMenu.BlocksGameplay && !Consumed(a) && (MobileControls.Current && MobileControls.Current.Pressed(a) || active[a].Pressed(Extra(a))); }
+        public static bool Released(GameAction a) { EnsureLoaded(); return !ControlsMenu.BlocksGameplay && (MobileControls.Current && MobileControls.Current.Released(a) || active[a].Released()); }
         public static Vector2 Movement
         {
             get
@@ -242,6 +242,8 @@ namespace FastFoodPrototype
                     if (stick.sqrMagnitude > best.sqrMagnitude) best = stick;
                 }
                 var joystick = Joystick.current;
+                if (MobileControls.Current && MobileControls.Current.Movement.sqrMagnitude > best.sqrMagnitude)
+                    best = MobileControls.Current.Movement;
                 if (joystick != null)
                 {
                     Vector2 stick = joystick.stick.ReadValue();
