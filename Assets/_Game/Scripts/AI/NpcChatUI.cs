@@ -18,19 +18,19 @@ namespace FastFoodPrototype
         public NpcTalkable Target { get; private set; }
 
         const string SceneName = "Restaurant_District1";
-        const string BaseUrl = "http://127.0.0.1:8011";
-        #if UNITY_EDITOR
+        const string BaseUrl = "https://fastfoodshop-unityproject.onrender.com";
+#if UNITY_EDITOR
         public static string TestBaseUrl;
 #endif
         static string Endpoint
         {
             get
             {
-                string root=BaseUrl;
+                string root = BaseUrl;
 #if UNITY_EDITOR
                 if(!string.IsNullOrEmpty(TestBaseUrl))root=TestBaseUrl;
 #endif
-                return root+(StaffCloudAI.UseTestEndpoint?"/npc/test":"/npc");
+                return root + (StaffCloudAI.UseTestEndpoint ? "/npc/test" : "/npc");
             }
         }
         const int MaxHistory = 6;
@@ -39,7 +39,7 @@ namespace FastFoodPrototype
         NpcTalkable talking;
         Coroutine pending;
         GameObject panel;
-        TMP_Text title, body,guidance;
+        TMP_Text title, body, guidance;
         TMP_InputField input;
         GameObject inviteButton;
         const string Pedestrian = "Người đi đường";
@@ -88,7 +88,7 @@ namespace FastFoodPrototype
 
             if (IsOpen)
             {
-                if (!talking||!talking.gameObject.activeInHierarchy) { Close(); return; } // khách đã rời quán / bị xoá
+                if (!talking || !talking.gameObject.activeInHierarchy) { Close(); return; } // khách đã rời quán / bị xoá
                 if (GameBindings.Pressed(GameAction.Cancel)) Close();
                 return;
             }
@@ -115,7 +115,7 @@ namespace FastFoodPrototype
             NpcTalkable best = null; float bestDot = .75f; // phải nhìn gần đúng hướng
             foreach (var npc in NpcTalkable.All)
             {
-                if(!npc.canChat)continue;
+                if (!npc.canChat) continue;
                 var flat = npc.transform.position - transform.position; flat.y = 0;
                 if (flat.sqrMagnitude > 2.6f * 2.6f) continue; // xa hơn 2,6 m thì thôi
                 var toNpc = (npc.transform.position + Vector3.up * 1.4f - cam.transform.position).normalized;
@@ -160,13 +160,13 @@ namespace FastFoodPrototype
 
             var hello = npc.kind == "Khách trong quán" ? CustomerHello : PedestrianHello;
             string line = hello[UnityEngine.Random.Range(0, hello.Length)];
-            var city=CityLifeController.Current;
-            if(npc.kind=="Punk"&&city){line=city.PunkOpening;if(city.data.greetedDay!=city.day.day){Remember(npc,"npc",line);city.data.greetedDay=city.day.day;}}
+            var city = CityLifeController.Current;
+            if (npc.kind == "Punk" && city) { line = city.PunkOpening; if (city.data.greetedDay != city.day.day) { Remember(npc, "npc", line); city.data.greetedDay = city.day.day; } }
             title.text = TitleOf(npc);
-            if(guidance)guidance.text=npc.kind=="Punk"?"Enter để trả lời · Esc để kết thúc · Trình báo qua mục Quán & khách":"Enter để gửi · Esc để kết thúc · Chào mời khéo giúp khách muốn ghé quán";
+            if (guidance) guidance.text = npc.kind == "Punk" ? "Enter để trả lời · Esc để kết thúc · Trình báo qua mục Quán & khách" : "Enter để gửi · Esc để kết thúc · Chào mời khéo giúp khách muốn ghé quán";
             if (inviteButton) inviteButton.SetActive(CanInvite(npc));
             var lines = StaffCloudAI.ChatLines(npc.history, npc.displayName); // nói chuyện lần trước vẫn còn
-            if(npc.kind!="Punk")lines.Add(StaffCloudAI.ChatLine(npc.displayName, line, false));
+            if (npc.kind != "Punk") lines.Add(StaffCloudAI.ChatLine(npc.displayName, line, false));
             body.text = StaffCloudAI.FitChat(body, lines);
             npc.Say(line);
             panel.SetActive(true);
@@ -195,11 +195,11 @@ namespace FastFoodPrototype
         class NpcChatRequest
         {
             public string name, kind, personality, situation, message;
-            public int hour;public int demand=200,visit_day,escalation;
+            public int hour; public int demand = 200, visit_day, escalation;
             public bool shop_open;
             public StaffCloudAI.ChatTurn[] history;
         }
-        [Serializable] class NpcAnswer { public string reply; public int interest = -1; public bool invite;public string decision,mood; }
+        [Serializable] class NpcAnswer { public string reply; public int interest = -1; public bool invite; public string decision, mood; }
 
         static bool CanInvite(NpcTalkable npc)
         {
@@ -209,7 +209,7 @@ namespace FastFoodPrototype
         static string TitleOf(NpcTalkable npc)
         {
             string text = npc.displayName + " · " + npc.kind;
-            if(npc.kind=="Punk"&&CityLifeController.Current)return "Punk · Đòi $"+CityLifeController.Current.data.demand+"/ngày";
+            if (npc.kind == "Punk" && CityLifeController.Current) return "Punk · Đòi $" + CityLifeController.Current.data.demand + "/ngày";
             if (npc.kind != Pedestrian) return text;
             if (npc.acceptedInvite) return text + " · <color=#7f7>đã đồng ý ghé quán</color>";
             if (npc.interest >= 0) return text + $" · hứng thú vào quán {npc.interest}%";
@@ -262,11 +262,16 @@ namespace FastFoodPrototype
             var day = ShopDay.Current;
             var payload = new NpcChatRequest
             {
-                name = npc.displayName, kind = npc.kind, personality = npc.personality,
-                situation = npc.Situation, message = message,
+                name = npc.displayName,
+                kind = npc.kind,
+                personality = npc.personality,
+                situation = npc.Situation,
+                message = message,
                 hour = day ? day.Hour : 12,
                 shop_open = day && day.shop && day.shop.IsOpen,
-                demand=npc.kind=="Punk"&&CityLifeController.Current?CityLifeController.Current.data.demand:200,visit_day=day?day.day:1,escalation=CityLifeController.Current?CityLifeController.Current.data.escalation:0,
+                demand = npc.kind == "Punk" && CityLifeController.Current ? CityLifeController.Current.data.demand : 200,
+                visit_day = day ? day.day : 1,
+                escalation = CityLifeController.Current ? CityLifeController.Current.data.escalation : 0,
                 history = npc.history.ToArray()
             };
             string reply = null; NpcAnswer answer = null;
@@ -275,7 +280,7 @@ namespace FastFoodPrototype
                 request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(JsonUtility.ToJson(payload)));
                 request.downloadHandler = new DownloadHandlerBuffer();
                 request.SetRequestHeader("Content-Type", "application/json");
-                request.timeout = 25;
+                request.timeout = 50;
                 yield return request.SendWebRequest();
                 if (request.result == UnityWebRequest.Result.Success)
                 {
@@ -286,7 +291,7 @@ namespace FastFoodPrototype
             }
             pending = null;
             bool failed = string.IsNullOrWhiteSpace(reply);
-            if (failed) reply = npc.kind=="Punk"?"Tôi chưa nghe rõ. Cô nói lại đi.":FallbackLines[UnityEngine.Random.Range(0, FallbackLines.Length)];
+            if (failed) reply = npc.kind == "Punk" ? "Tôi chưa nghe rõ. Cô nói lại đi." : FallbackLines[UnityEngine.Random.Range(0, FallbackLines.Length)];
             else
             {
                 Remember(npc, "player", message);
@@ -294,7 +299,7 @@ namespace FastFoodPrototype
             }
             if (!npc) yield break;
             npc.Say(reply, 6);
-            string verdict = failed ? null : npc.kind=="Punk"&&CityLifeController.Current?CityLifeController.Current.ApplyPunkReply(answer.decision,answer.mood,reply):TryInvite(npc, answer);
+            string verdict = failed ? null : npc.kind == "Punk" && CityLifeController.Current ? CityLifeController.Current.ApplyPunkReply(answer.decision, answer.mood, reply) : TryInvite(npc, answer);
             if (talking != npc) yield break; // người chơi đã đóng hội thoại
             title.text = TitleOf(npc);
             if (inviteButton) inviteButton.SetActive(CanInvite(npc));
@@ -355,7 +360,7 @@ namespace FastFoodPrototype
             var send = Panel("Nút gửi", box, new Vector2(740, -350), new Vector2(136, 54), new Color(.12f, .25f, .3f));
             send.gameObject.AddComponent<Button>().onClick.AddListener(() => Send(input.text));
             Text("Chữ", send, new Vector2(0, -10), new Vector2(136, 34), "Gửi", 20).alignment = TextAlignmentOptions.Center;
-            guidance=Text("Gợi ý", box, new Vector2(24, -410), new Vector2(850, 24), "Enter để gửi · Esc để kết thúc · Lời mời càng khéo, AI chấm tỉ lệ khách vào quán càng cao", 16);guidance.color = new Color(1, 1, 1, .55f);
+            guidance = Text("Gợi ý", box, new Vector2(24, -410), new Vector2(850, 24), "Enter để gửi · Esc để kết thúc · Lời mời càng khéo, AI chấm tỉ lệ khách vào quán càng cao", 16); guidance.color = new Color(1, 1, 1, .55f);
             panel.SetActive(false);
         }
 

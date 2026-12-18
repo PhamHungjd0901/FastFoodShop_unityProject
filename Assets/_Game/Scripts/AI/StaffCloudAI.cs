@@ -14,7 +14,7 @@ namespace FastFoodPrototype
     {
         // true = gọi /chat/test (không tốn lượt AI, đoán lệnh bằng từ khóa) · false = gọi AI thật
         public static bool UseTestEndpoint = false;
-        const string BaseUrl = "http://127.0.0.1:8011";
+        const string BaseUrl = "https://fastfoodshop-unityproject.onrender.com";
         static string Endpoint => BaseUrl + (UseTestEndpoint ? "/chat/test" : "/chat");
         const int MaxHistory = 6; // nhớ 6 câu gần nhất (3 lượt hỏi-đáp) cho mỗi nhân viên
 
@@ -148,7 +148,7 @@ namespace FastFoodPrototype
                 request.uploadHandler = new UploadHandlerRaw(body);
                 request.downloadHandler = new DownloadHandlerBuffer();
                 request.SetRequestHeader("Content-Type", "application/json");
-                request.timeout = 25;
+                request.timeout = 50;
 
                 yield return request.SendWebRequest();
 
